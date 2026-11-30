@@ -8,10 +8,8 @@
   const contextPickers = [seasonPicker, viewerPicker].filter(Boolean);
   const pickerHome = contextPickers[0]?.parentElement;
   const releaseButton = document.getElementById('whats-new-button');
-  const leadingActions = [
-    document.querySelector('[data-site-search-open]'),
-    document.querySelector('[data-live-open-active]')
-  ].filter(Boolean);
+  const searchButton = document.querySelector('[data-site-search-open]');
+  const liveButton = document.querySelector('[data-live-open-active]');
 
   function getToggle(root) {
     return root.querySelector('[data-global-actions-toggle]');
@@ -95,14 +93,16 @@
     window.closeViewerMenu?.();
     roots.forEach(root => {
       const list = getList(root);
+      const account = list?.querySelector('[data-auth-open]');
       if (mobileViewport.matches) {
-        if (releaseButton) list?.prepend(...leadingActions);
-        const account = list?.querySelector('[data-auth-open]');
+        if (searchButton) list?.prepend(searchButton);
+        if (liveButton) searchButton?.after(liveButton);
         account?.before(...contextPickers);
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
-        releaseButton?.after(...leadingActions);
+        if (liveButton) releaseButton?.after(liveButton);
+        if (searchButton) account?.before(searchButton);
         pickerHome?.append(...contextPickers);
         setListInteractive(root, true);
       }
