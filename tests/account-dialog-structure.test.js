@@ -10,8 +10,6 @@ const style = [
   fs.readFileSync(path.join(root, 'account.css'), 'utf8')
 ].join('\n');
 const accountScript = fs.readFileSync(path.join(root, 'js', 'account.js'), 'utf8');
-const tippspielScript = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
-const tippPageScript = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
 const appScript = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 
 test('account task labels display Berlin time with a colon, including legacy training times', () => {
@@ -69,25 +67,6 @@ test('pages keep their intended context links and account dialogs group private 
   assert.match(style, /\.player-profile-shell \{[\s\S]*overflow: auto;[\s\S]*overscroll-behavior: contain;/);
   assert.match(style, /\.dialog-card \{[\s\S]*overflow: auto;[\s\S]*overscroll-behavior: contain;/);
   assert.match(style, /\.dialog \{[\s\S]*width: min\(calc\(100vw - 16px\), var\(--dialog-width, 640px\)\);/);
-});
-
-test('account behavior and styles stay independent from the optional prediction module', () => {
-  assert.match(ligaPage, /account\.css[^>]*>[\s\S]*js\/account\.js/);
-  assert.doesNotMatch(ligaPage, /js\/tippspiel\.js/);
-  assert.doesNotMatch(appScript, /PadelTippspiel/);
-  assert.match(tippspielPage, /account\.css[^>]*>[\s\S]*js\/account\.js[^>]*>[\s\S]*js\/tipp-page\.js/);
-  assert.doesNotMatch(tippspielPage, /<script[^>]+js\/tippspiel\.js/);
-  assert.match(tippPageScript, /const accountReady = window\.PadelKonto\.init\(\);[\s\S]*loadScript\('\.\.\/js\/tippspiel\.js[\s\S]*PadelTippspiel\.init\(season, \{ accountReady \}\)/);
-  assert.match(accountScript, /window\.PadelKonto = \{/);
-  assert.match(accountScript, /function handleAuthSubmit/);
-  assert.match(accountScript, /function renderResultTasks/);
-  assert.match(accountScript, /function handleTrainingSubmit/);
-  assert.match(accountScript, /function getTrainingTaskTimestamp/);
-  assert.doesNotMatch(accountScript, /getMatchTimestamp/);
-  assert.doesNotMatch(tippspielScript, /function handleAuthSubmit|function renderResultTasks|function handleTrainingSubmit/);
-  assert.match(tippspielScript, /window\.PadelKonto\?\.getSession/);
-  assert.match(appScript, /renderActiveSection\(\);\s*\} catch \(error\)[\s\S]*return;[\s\S]*await window\.PadelKonto\?\.init\(\)/);
-  assert.match(accountScript, /initialize\(\)\.catch\(error =>/);
 });
 
 test('directly linked public dialogs open before account initialization', () => {

@@ -24,22 +24,31 @@
   }
 
   const SECTION_PATHS = Object.freeze({ start: '', rangliste: 'rangliste', partien: 'partien', rechner: 'rechner', verlauf: 'statistik', infos: 'infos' });
+  const TIP_SECTION_PATHS = Object.freeze({ tippstart: '', tippuebersicht: 'rangliste', tipptabelle: 'uebersicht', tippen: 'tippabgabe', tippinfos: 'infos' });
 
-  function getRequestedSection() {
+  function getRequestedSection(area = 'league') {
+    const paths = area === 'tipp' ? TIP_SECTION_PATHS : SECTION_PATHS;
     const requested = new URLSearchParams(window.location.search).get('bereich');
-    if (Object.hasOwn(SECTION_PATHS, requested)) return requested;
-    const base = getAreaBaseUrl('league');
+    if (Object.hasOwn(paths, requested)) return requested;
+    const base = getAreaBaseUrl(area);
     const relative = window.location.pathname.startsWith(base.pathname)
       ? window.location.pathname.slice(base.pathname.length) : '';
     const segments = relative.split('/').filter(Boolean);
     if (getSeasons().some(season => season.route === segments[0])) segments.shift();
-    return Object.keys(SECTION_PATHS).find(section => SECTION_PATHS[section] === segments[0]) || 'start';
+    const section = Object.keys(paths).find(key => paths[key] === segments[0]);
+    if (section) return section;
+    if (area === 'tipp') {
+      const legacy = window.location.hash.slice(1);
+      return Object.hasOwn(paths, legacy) ? legacy : 'tippstart';
+    }
+    return 'start';
   }
 
   function getSectionUrl(seasonId, section = 'start', options = {}) {
-    const url = getSeasonUrl(seasonId, 'league', { ...options, clearDetails: true });
-    url.searchParams.delete('bereich');
-    const slug = SECTION_PATHS[section] || '';
+    const area = options.area || 'league';
+    const paths = area === 'tipp' ? TIP_SECTION_PATHS : SECTION_PATHS;
+    const url = getSeasonUrl(seasonId, area, { ...options, clearDetails: true });
+    const slug = paths[section] || '';
     if (usesQueryRoutes(url)) {
       if (slug) url.searchParams.set('bereich', section);
       return url;
@@ -92,7 +101,7 @@
       if (area === 'tipp') return isTipBase ? base : new URL('tipp/index.html', base);
       return isTipBase ? new URL('../index.html', base) : base;
     }
-    if (area === 'tipp') return isTipBase ? base : new URL('tipp/', base);
+    if (area === 'tipp') return isTipBase ? (usesQueryRoutes(base) ? base : new URL('./', base)) : new URL('tipp/', base);
     return isTipBase ? new URL('../', base) : base;
   }
 
@@ -288,6 +297,16 @@
 
   function normalizeCurrentUrl(area = 'league') {
     const requested = new URLSearchParams(window.location.search).get('saison');
+    if (area === 'tipp') {
+      if (window.location.protocol === 'file:') return false;
+      const legacyHash = Object.hasOwn(TIP_SECTION_PATHS, window.location.hash.slice(1));
+      if (!requested && !legacyHash) return false;
+      const url = getSectionUrl(getRequestedSeasonId(), getRequestedSection(area), {
+        area, preserveSearch: true, preserveHash: !legacyHash
+      });
+      replaceCurrentUrl(url);
+      return true;
+    }
     if (!requested) return false;
     const normalized = normalizeSeasonId(requested);
     const url = getSeasonUrl(normalized, area, { preserveSearch: true, preserveHash: true });
@@ -297,6 +316,7 @@
 
   window.PadelSeasonRouting = Object.freeze({
     SECTION_PATHS,
+    TIP_SECTION_PATHS,
     getRequestedSection,
     getSectionUrl,
     ensureDocumentBase,

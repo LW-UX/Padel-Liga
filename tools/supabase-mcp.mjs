@@ -333,6 +333,17 @@ if (command === 'list-tools') {
       await managementRequest(`/functions/${slug}`, { method: 'DELETE' });
     }
   }
+} else if (command === 'set-booking-mail-assignment-alias') {
+  const mailbox = (argument || '').trim().toLowerCase();
+  const account = (originalRecipientsArgument || '').trim().toLowerCase();
+  const email = /^[^\s@,=]+@[^\s@,=]+\.[^\s@,=]+$/;
+  if (!email.test(mailbox) || !email.test(account) || mailbox === account || mailbox === 'no-reply@playtomic.io') {
+    fail('Eine separate Postfachadresse und die zugehörige Liga-Kontoadresse werden benötigt.');
+  }
+  await managementRequest('/secrets', { method: 'POST', body: JSON.stringify([
+    { name: 'RESEND_BOOKING_ASSIGNMENT_ALIAS', value: `${mailbox}=${account}` }
+  ]) });
+  console.log('Buchungsmail-Postfach dem Liga-Konto zugeordnet.');
 } else if (['list-booking-mail', 'inspect-booking-mail', 'inspect-booking-access', 'normalize-booking-mail', 'configure-booking-mail', 'replay-booking-mail'].includes(command)) {
   const slug = 'resend-booking-setup';
   const files = (await readFunctionFiles(requireFunctionPath(slug))).map(file => ({ ...file, name: `${slug}/${file.name}` }));

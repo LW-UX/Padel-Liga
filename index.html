@@ -43,7 +43,7 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-11-27-ranking-columns">
+  <link rel="stylesheet" href="style.css?v=2026-11-30-league-home">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
   <link rel="stylesheet" href="account.css?v=2026-11-27-training-actions">
   <link rel="stylesheet" href="court-availability.css?v=2026-11-17-compact-calendar-error">
@@ -66,7 +66,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-11-19-joni-alias"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
-  <script defer src="js/season-routing.js?v=2026-11-19-short-match-anchors"></script>
+  <script defer src="js/season-routing.js?v=2026-11-30-tab-links"></script>
   <script defer src="data/training-matches.js"></script>
   <script defer src="data/info.js?v=2026-11-18-training-hall-code"></script>
   <script defer src="data/supabase-config.js"></script>
@@ -77,13 +77,13 @@
   <script defer src="js/whats-new.js?v=2026-10-30-mobile-page"></script>
   <script defer src="js/elo-forecast.js?v=2026-11-04-elo-chain"></script>
   <script defer src="js/score-input.js?v=2026-09-22-unified-score-counters"></script>
-  <script defer src="js/table-core.js?v=2026-10-30-diff-zero"></script>
+  <script defer src="js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="js/live-ticker.js?v=2026-11-11-match-parts-3b"></script>
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-11-27-training-courts"></script>
   <script defer src="js/home-matchday.js?v=2026-11-12-two-line-court"></script>
-  <script defer src="js/account.js?v=2026-11-27-training-courts"></script>
+  <script defer src="js/account.js?v=2026-11-30-invite-greeting"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -97,8 +97,8 @@
   <script defer src="js/prediction-badge.js?v=2026-11-19-open-tips"></script>
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
-  <script defer src="js/site-search.js?v=2026-11-30-search-order"></script>
-  <script defer src="js/app.js?v=2026-11-27-standalone-text-links"></script>
+  <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
+  <script defer src="js/app.js?v=2026-11-30-league-home"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -206,21 +206,6 @@
           <h3>Jetzt auch als App!</h3>
           <p class="home-notice-text">Diese Webseite auf dem Handy öffnen, im Browser-Menü auf Teilen drücken und zum Home-Bildschirm hinzufügen. Name vergeben, speichern und schon ist die App auf dem Handy für uneingeschränkten Zugriff.</p>
         </article>
-        <article class="widget-articles">
-          <div id="home-articles">
-            <div class="loading-skeleton skeleton-article skeleton-article-large" aria-hidden="true">
-              <span class="skeleton-line skeleton-line-kicker"></span>
-              <span class="skeleton-line skeleton-line-title"></span>
-              <span class="skeleton-line"></span>
-              <span class="skeleton-line"></span>
-              <span class="skeleton-line skeleton-line-medium"></span>
-            </div>
-          </div>
-          <button class="text-link" data-nav-target="infos">Zum PadelPost-Archiv</button>
-        </article>
-      </div>
-
-      <div class="home-side">
         <article class="widget home-final-four-cta" id="home-final-four-cta" hidden>
           <div class="eyebrow">Übersicht</div>
           <h2>Final Four</h2>
@@ -253,7 +238,9 @@
           </div>
           <button class="text-link" data-nav-target="partien">Zum Spielplan</button>
         </article>
+      </div>
 
+      <div class="home-side">
         <article class="widget">
           <h3>Letzte Partien</h3>
           <div id="home-recent-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
@@ -271,7 +258,7 @@
             <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
             <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
           </div>
-          <a class="text-link" id="home-prediction-ranking-link" href="tipp/#tippuebersicht">Zur Tipprangliste</a>
+          <a class="text-link" id="home-prediction-ranking-link" href="tipp/index.html?bereich=tippuebersicht">Zur Tipprangliste</a>
         </article>
 
         <article class="widget">

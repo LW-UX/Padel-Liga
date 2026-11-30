@@ -27,22 +27,14 @@ function resolveBase(href) {
   return document.created?.href;
 }
 
-test('404 page resolves assets from the project root on deep GitHub Pages paths', () => {
-  assert.equal(
-    resolveBase('https://lw-ux.github.io/Padel-Liga/wi26/partie/unbekannt/'),
-    '/Padel-Liga/'
-  );
-});
-
-test('404 page uses the domain root on the custom domain', () => {
-  assert.equal(resolveBase('https://padelliga.envidual.com/wi26/unbekannt/'), '/');
-});
-
-test('404 page keeps local file assets beside the page', () => {
-  assert.equal(
-    resolveBase('file:///Users/example/Padel-Liga/404.html'),
-    'file:///Users/example/Padel-Liga/'
-  );
+test('404 assets resolve at the site root for GitHub Pages, custom domains and local files', () => {
+  for (const [href, expected] of [
+    ['https://lw-ux.github.io/Padel-Liga/wi26/partie/unbekannt/', '/Padel-Liga/'],
+    ['https://padelliga.envidual.com/wi26/unbekannt/', '/'],
+    ['file:///Users/example/Padel-Liga/404.html', 'file:///Users/example/Padel-Liga/']
+  ]) {
+    assert.equal(resolveBase(href), expected, href);
+  }
 });
 
 test('404 page offers recovery, branding and no application bootstrap', () => {

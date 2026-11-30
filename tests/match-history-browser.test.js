@@ -9,7 +9,7 @@ test('league history tabs, admin entry and saving work on desktop and mobile', {
  const {chromium} = await import(pathToFileURL(process.env.PADEL_PLAYWRIGHT_MODULE).href);
  const root = path.resolve(__dirname,'..');
  const data=fixture('analysis');data.matchId='m';data.result='6:0, 0:6 – 10:0';data.historyVersion=0;
- const scripts=['elo-forecast','table-core','preview-window','player-images','match-history','panel-layout','match-statistics'];
+ const scripts=['elo-forecast','table-core','preview-window','player-images','match-history','panel-layout','match-court','match-statistics'];
  let html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  html=html.replace('</head>',`<script>
   window.testData=${JSON.stringify(data)};window.savedHistory=null;
@@ -35,6 +35,7 @@ test('league history tabs, admin entry and saving work on desktop and mobile', {
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(`http://127.0.0.1:${server.address().port}/`);
    await page.evaluate(()=>window.PadelMatchStatistics.open('m',{updateUrl:false}));
+   assert.equal(await page.locator('[data-statistics-retry]').count(),0,'Partiestatistik sollte erfolgreich laden');
    assert.equal(await page.locator('[data-statistics-tab]').count(),0);
    await page.locator('[data-history-edit]').click();
    await page.locator('[data-history-reason]').fill('Spielverlauf nachgetragen');

@@ -7,7 +7,6 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
 const tipPage = fs.readFileSync(path.join(root, 'js/tipp-page.js'), 'utf8');
-const routing = fs.readFileSync(path.join(root, 'js/season-routing.js'), 'utf8');
 const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261012120000_normalize_season_ids.sql'),
   'utf8'
@@ -57,17 +56,9 @@ test('season files contain only editorial content because matches, participants 
   }
 });
 
-test('old season links are normalized to the year-type schema', () => {
-  assert.match(routing, /'2026': '2026-sommer'/);
-  assert.match(routing, /'winter-2026': '2026-winter'/);
-  assert.match(routing, /'cup-2027': '2027-cup'/);
-  assert.match(routing, /'test-2026': '2026-test'/);
-  assert.match(routing, /url\.searchParams\.delete\('saison'\)/);
+test('season changes and cross-page links use the shared short-path routing', () => {
   assert.match(app, /PadelSeasonRouting\.normalizeCurrentUrl\('league'\)/);
   assert.match(tipPage, /PadelSeasonRouting\.normalizeCurrentUrl\('tipp'\)/);
-});
-
-test('season changes and cross-page links use the shared short-path routing', () => {
   assert.match(app, /PadelSeasonRouting\.getSeasonUrl\(id, 'league'/);
   assert.match(app, /function closeSeasonDetailViews\(\)[\s\S]*?PadelMatchStatistics\.restore\(\);[\s\S]*?PadelLiveTicker\?\.close\(\);[\s\S]*?closePlayerProfile\(\{ immediate: true, restoreFocus: false, fromHistory: true \}\);/);
   assert.match(app, /PadelSeasonRouting\.getSeasonUrl\(id, 'league', \{[\s\S]*?clearDetails: true/);

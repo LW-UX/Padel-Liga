@@ -29,6 +29,13 @@ Bereitstellungs- und Verbindungsstand steht in `docs/PROJECT_STATUS.md`.
      ursprüngliche Mail-Empfänger für Umleitungen. Auch hier gelten aktuelle
      bestätigte Kontoadressen automatisch. Ohne einen passenden ursprünglichen
      `To`-Empfänger wird eine Mail von Playtomic nicht automatisch importiert.
+   - `RESEND_BOOKING_ASSIGNMENT_ALIAS`: optionales, ausdrücklich freigegebenes
+     Paar `Buchungspostfach=Ligakonto`. Das Postfach ist ursprünglicher Empfänger
+     authentifizierter Playtomic-Umleitungen und darf selbst authentifizierte
+     manuelle Weiterleitungen senden. Deren Partieanweisungen unterliegen der
+     aktuellen Berechtigungsprüfung des bestätigten Ligakontos.
+     `set-booking-mail-assignment-alias <Buchungspostfach> <Ligakonto>` setzt nur
+     dieses Function-Secret.
    - `RESEND_BOOKING_RECIPIENT`: optional, Standard
      `buchungen@kiroimyon.resend.app`.
    `SUPABASE_URL` und `SUPABASE_SERVICE_ROLE_KEY` stellt Supabase bereit.
@@ -47,7 +54,8 @@ Repository oder Chat hinterlegt.
 
 `list-booking-mail` zeigt ausschließlich die jüngsten Buchungs- und
 Stornierungsmails an die konfigurierte Empfangsadresse. Die Ausgabe enthält
-nur ID, Absender, Betreff und Eingangszeit; Rohinhalte werden nicht ausgegeben.
+ID, Absender, Betreff und Eingangszeit der Buchungsmails sowie einen Hinweis auf
+Gmails Weiterleitungsbestätigung. Rohinhalte und Bestätigungslinks werden nicht ausgegeben.
 `inspect-booking-mail` ergänzt bei ausdrücklich gewählten Mails die ursprüngliche
 Datumszeile und die Reservierungsdaten ohne Zahlungsinformationen.
 
@@ -75,7 +83,7 @@ In Outlook können die bisherigen Absender-, Betreff- und Clubfilter erhalten
 bleiben. Eine tatsächliche Umleitung muss im Resend-Eingang samt DMARC und
 Originalempfänger geprüft werden; bei einer normalen Weiterleitung werden
 stattdessen die Freigabe des äußeren Kontos, dessen DMARC-Prüfung und der
-vollständige Outlook-Originalkopf verlangt. Neu registrierte bestätigte Konten
+vollständige Outlook- oder Gmail-Originalkopf verlangt. Neu registrierte bestätigte Konten
 sind automatisch dabei; unregistrierte Sonderadressen benötigen weiterhin
 eine ausdrückliche Einzel-Freigabe.
 
@@ -101,7 +109,7 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
   Weiterleitungen mit Kalenderanhang. MIME wird mit PostalMime dekodiert.
 - Der Originalzeitpunkt stammt aus dem Original-`Date`-Header oder bei einer
   weitergeleiteten Bestätigung aus `DTSTAMP` im validierten Kalenderanhang.
-  Deutsche und englische Outlook-Weiterleitungsköpfe werden ebenfalls gelesen.
+  Deutsche und englische Outlook- und Gmail-Weiterleitungsköpfe werden ebenfalls gelesen.
   Originalabsender, Datum, Empfänger und Betreff müssen in genau einem
   vollständigen Block stehen. Die Datumszeile unterstützt
   `Freitag, 20. November 2026 um 08:48` und
@@ -116,10 +124,10 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
   Zeitumstellungsstunden und widersprüchliche Angaben ändern nichts.
 - Normale manuelle Weiterleitungen benötigen keine zusätzliche Partienummer.
   Mit aktivierter automatischer Ligapartiezuordnung reichen die ursprünglichen
-  Buchungsdaten und der vollständige Outlook-Kopf für den Namens-/Terminabgleich.
+  Buchungsdaten und der vollständige Weiterleitungskopf für den Namens-/Terminabgleich.
   Eigene Notizen oberhalb des Kopfs sind optional.
 - Eine normale erneute Weiterleitung kann im äußeren Betreff oder als eigene
-  Zeile oberhalb des Outlook-Kopfs `Partie <Nummer> | <Saison>` enthalten. Nur
+  Zeile oberhalb des Weiterleitungskopfs `Partie <Nummer> | <Saison>` enthalten. Nur
   dieser äußere Bereich wird als Anweisung gelesen; zitierter Originalinhalt
   nie. Nach der transaktionalen Zuordnung ruft der Empfänger `racket-booking`
   intern mit der Service-Rolle und dem bereits autorisierten Konto auf. Ein

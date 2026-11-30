@@ -25,10 +25,11 @@ weiterhin `record_court_booking`.
   der Zeitpunkt einer späteren Weiterleitung. Ältere oder identische Ereignisse
   werden idempotent ignoriert.
 - `p_source_precision_seconds`: `1` für Originalheader/Kalenderzeitpunkt,
-  `60` für die minutengenaue deutsche Outlook-Datumszeile; Standard ist `1`.
+  `60` für den minutengenauen Outlook- oder Gmail-Weiterleitungskopf; Standard ist `1`.
   Zeitlich überlappende, widersprüchliche Ereignisse benötigen eine Prüfung.
 - `p_forwarder_email`: authentifizierter äußerer Absender einer normalen
-  Weiterleitung; bei einer Playtomic-Umleitung `null`.
+  Weiterleitung oder das bestätigte Liga-Konto eines ausdrücklich zugeordneten
+  Buchungspostfachs. Bei einer Playtomic-Umleitung ist der Wert `null`.
 - `p_match_number` und `p_season_hint`: ausschließlich aus der äußeren
   Anweisung `Partie <Nummer> | <Saison>` gelesen. Ohne Anweisung sind beide
   Werte `null`; bei einer erkannten ungültigen oder widersprüchlichen Anweisung wird `p_match_number = -1` übergeben, um auch den zeitbasierten Ersatzabgleich zu sperren. Die Saison darf fehlen; dann wird in aktiver Liga und zusätzlich aktivem Cup nach einem berechtigten Treffer gesucht. Bei mehrfach vorhandener Partienummer entscheiden der Berliner Buchungstag und danach der geringste Abstand zur Buchungszeit. Bei gleichem Abstand gewinnt der frühere Termin; identische am besten passende Termine oder fehlende Datumstreffer bleiben unverknüpft.

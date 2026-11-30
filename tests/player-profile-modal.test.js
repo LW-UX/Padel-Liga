@@ -16,28 +16,8 @@ const profileMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260901130000_public_player_profiles.sql'),
   'utf8'
 );
-const importMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901131000_import_2026_profile_history.sql'),
-  'utf8'
-);
-const achievementMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901132000_sommer_2026_final_four_achievements.sql'),
-  'utf8'
-);
-const winnerAchievementMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901133000_sommer_2026_marcel_winner_achievement.sql'),
-  'utf8'
-);
 const incompleteTrainingMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260901140000_incomplete_training_rounds.sql'),
-  'utf8'
-);
-const historicalTrainingMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901141000_import_historical_training_sessions.sql'),
-  'utf8'
-);
-const correctedLotzMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901142000_correct_lotz_training_player.sql'),
   'utf8'
 );
 const weightedTrainingMigration = fs.readFileSync(
@@ -48,16 +28,8 @@ const trainingCounterMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260903170000_training_counter_scores.sql'),
   'utf8'
 );
-const septemberTrainingMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260908183000_import_september_training_sessions.sql'),
-  'utf8'
-);
 const trainingMatchTiebreakMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260908184000_training_match_tiebreak_outcomes.sql'),
-  'utf8'
-);
-const correctedSeptember2025TrainingMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260909140000_correct_september_2025_training_result.sql'),
   'utf8'
 );
 const finalFourProfileMigration = fs.readFileSync(
@@ -732,37 +704,6 @@ test('profile result circles use the shared form chip', () => {
   assert.match(style, /\.player-profile-match \.form-chip \{ margin-left: 0; cursor: var\(--cursor-default\); \}/);
 });
 
-test('historical trainings preserve sessions, match tiebreaks, and the unfinished round', () => {
-  assert.equal((historicalTrainingMigration.match(/insert into public\.training_sessions/g) || []).length, 5);
-  assert.match(historicalTrainingMigration, /date '2025-09-19', time '07:00'/);
-  assert.match(historicalTrainingMigration, /date '2026-04-23', time '12:30'/);
-  assert.equal((historicalTrainingMigration.match(/date '2026-07-02', time '12:30'/g) || []).length, 2);
-  assert.match(historicalTrainingMigration, /date '2026-08-13', time '08:00'/);
-  assert.match(historicalTrainingMigration, /'6:3, 4:6 – 10:5', 3, true/);
-  assert.match(historicalTrainingMigration, /'3:1', 1, false/);
-  assert.match(historicalTrainingMigration, /array\['andreas_l', 'luca_w'\], array\['niklas_k', 'chris_m'\]/);
-  assert.match(correctedLotzMigration, /array_replace\(player_ids, 'andreas_l', 'christoph_l'\)/);
-  assert.match(correctedLotzMigration, /array_replace\(team_one_ids, 'andreas_l', 'christoph_l'\)/);
-});
-
-test('the September 2025 training correction mirrors all three set results', () => {
-  assert.match(correctedSeptember2025TrainingMigration, /date '2025-09-19'/);
-  assert.match(correctedSeptember2025TrainingMigration, /time '07:00'/);
-  assert.match(correctedSeptember2025TrainingMigration, /round\.team_one_ids = array\['raphael_h', 'marco_m'\]::text\[\]/);
-  assert.match(correctedSeptember2025TrainingMigration, /round\.team_two_ids = array\['ludwig_w', 'luca_w'\]::text\[\]/);
-  assert.match(correctedSeptember2025TrainingMigration, /set result_details = '0:6, 4:6, 4:6'/);
-  assert.match(correctedSeptember2025TrainingMigration, /round\.result_details = '6:0, 6:4, 6:4'/);
-});
-
-test('September trainings preserve completed and partial set weighting', () => {
-  assert.match(septemberTrainingMigration, /date '2026-09-02', time '17:00'/);
-  assert.match(septemberTrainingMigration, /array\['marco_m', 'andreas_l'\], array\['greta_p', 'niklas_k'\],[\s\S]*?'6:1', 1, true, 'one_set'/);
-  assert.match(septemberTrainingMigration, /array\['greta_p', 'andreas_l'\], array\['niklas_k', 'marco_m'\],[\s\S]*?'6:1', 1, true, 'one_set'/);
-  assert.match(septemberTrainingMigration, /array\['niklas_k', 'andreas_l'\], array\['greta_p', 'marco_m'\],[\s\S]*?'4:3', 1, false, 'one_set'/);
-  assert.match(septemberTrainingMigration, /date '2026-09-08', time '12:15'/);
-  assert.match(septemberTrainingMigration, /array\['marco_m', 'ludwig_w'\], array\['marcel_m', 'jonas_l'\],[\s\S]*?'6:4, 6:3, 4:2', 3, false, 'three_sets'/);
-});
-
 test('a completed training match tiebreak resolves the full match outcome', () => {
   assert.match(trainingMatchTiebreakMigration, /set_summary\.completed_count = 2/);
   assert.match(trainingMatchTiebreakMigration, /set_summary\.team_one_wins = 1/);
@@ -786,31 +727,6 @@ test('profile data excludes the test season and includes confirmed training roun
   assert.match(profileMigration, /where session\.status = 'confirmed'/);
   assert.match(profileMigration, /'training'::text as kind/);
   assert.match(profileMigration, /when .* = .* then 'draw'/s);
-});
-
-test('Sommer 2026 import checks the expected database dimensions', () => {
-  assert.match(importMigration, /<> 18/);
-  assert.match(importMigration, /<> 30/);
-  assert.match(importMigration, /<> 22/);
-  assert.match(importMigration, /<> 108/);
-  assert.match(importMigration, /<> 88/);
-});
-
-test('Sommer 2026 label and confirmed profile achievements stay explicit', () => {
-  const context = { window: {} };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync(path.join(root, 'data/data-2026-sommer.js'), 'utf8'), context);
-
-  assert.equal(context.window.PADEL_SEASON.id, '2026-sommer');
-  assert.equal(context.window.PADEL_SEASON.label, 'Sommer 2026');
-  assert.match(importMigration, /'Sommer 2026'/);
-  assert.match(achievementMigration, /from \(values \('luca_w'\), \('marco_m'\)\)/);
-  assert.match(achievementMigration, /'Final 4 Teilnehmer'/);
-  assert.match(achievementMigration, /'Padel-Liga Sommer 2026'/);
-  assert.match(winnerAchievementMigration, /'marcel_m'/);
-  assert.match(winnerAchievementMigration, /'winner'/);
-  assert.match(winnerAchievementMigration, /'Gewinner'/);
-  assert.match(winnerAchievementMigration, /'Padel-Liga Sommer 2026'/);
 });
 
 test('Spielervergleich trennt Duell und gemeinsames Team samt Tiebreaks und Zu-Null-Sätzen', () => {

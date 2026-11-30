@@ -192,7 +192,7 @@ test('home feed shows one non-detail training card with profile links', () => {
   assert.match(style, /\.mini-training-player\.viewer-player[\s\S]*?color: var\(--accent2\)/);
   assert.match(app, /nextMatchEntries, \.\.\.nextTrainingEntries/);
   assert.match(app, /recentMatchEntries, \.\.\.recentTrainingEntries/);
-  const trainingCard = app.match(/function renderHomeTrainingCard[\s\S]*?(?=\nfunction getCurrentArticle)/)?.[0] || '';
+  const trainingCard = app.match(/function renderHomeTrainingCard[\s\S]*?\n\}/)?.[0] || '';
   assert.doesNotMatch(trainingCard, /data-match-statistics|data-live|data-training-detail/);
 });
 

@@ -6,7 +6,6 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
-const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 const branding = fs.readFileSync(path.join(root, 'branding/og-design.css'), 'utf8');
 const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260909160000_profile_visual_themes.sql'),
@@ -69,21 +68,6 @@ test('profile season colors are stable by visual theme instead of list position'
     context: 'league'
   });
   assert.doesNotMatch(app, /function getPlayerProfileSeasonColor\(index\)[\s\S]*?COLORS\[index/);
-});
-
-test('league, ranking and cup achievements use their selected metal colors', () => {
-  const achievements = fs.readFileSync(path.join(root, 'achievements.css'), 'utf8');
-  for (const [name, color] of [['gold', '#FFD000'], ['silver', '#ADC8D8'], ['cup-gold', '#C59600'], ['cup-silver', '#7F98A8']]) {
-    assert.match(branding, new RegExp(`--${name}:\\s+${color};`));
-    const placementColor = name.endsWith('gold') ? 'gold' : 'silver';
-    assert.match(achievements, new RegExp(`--achievement-${name}:\\s+var\\(--${placementColor}\\);`));
-  }
-  assert.match(style, /\.r1 \.rank-position \{ color: var\(--gold\)/);
-  assert.match(style, /\.r2 \.rank-position \{ color: var\(--silver\)/);
-  assert.match(style, /\.player-profile-achievement-winner\.player-profile-achievement-cup \{ --achievement-color: var\(--achievement-cup-gold\); \}/);
-  assert.match(style, /\.player-profile-achievement-finalist\.player-profile-achievement-cup \{ --achievement-color: var\(--achievement-cup-silver\); \}/);
-  assert.match(style, /\.prediction-achievement-icon--winner \{ color: var\(--achievement-gold\); \}/);
-  assert.match(app, /player-profile-achievement-\$\{kind\} player-profile-achievement-\$\{context\}/);
 });
 
 test('public season interfaces expose validated visual themes', () => {

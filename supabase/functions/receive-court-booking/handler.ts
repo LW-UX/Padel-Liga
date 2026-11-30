@@ -1,11 +1,14 @@
 import { parsePlaytomicBookingMail, type BookingMail } from "../_shared/playtomic-booking-mail.ts";
-import { outlookFromHeader, readOutlookForward } from "./outlook-forward.ts";
+import { gmailForwardMarker, outlookFromHeader, readBookingForward } from "./outlook-forward.ts";
 
 type MimeMail = {
   subject?: string; text?: string; date?: string; from?: { address?: string }; to?: unknown;
   attachments?: { filename?: string; mimeType?: string; content: ArrayBuffer | Uint8Array | string }[];
 };
-type Config = { apiKey: string; signingSecret: string; recipient: string; forwarders: string[]; originalRecipients?: string[] };
+type Config = {
+  apiKey: string; signingSecret: string; recipient: string; forwarders: string[]; originalRecipients?: string[];
+  assignmentAlias?: { mailbox: string; account: string };
+};
 type Dependencies = {
   verify: (body: string, headers: Record<string, string>, secret: string) => unknown;
   parseMime: (raw: Uint8Array) => Promise<MimeMail>;
@@ -24,13 +27,14 @@ const bytes = (value: ArrayBuffer | Uint8Array | string) => typeof value === "st
 
 export type MatchAssignmentReference = { matchNumber: number; seasonHint: string | null };
 
-// Only the outer subject and the note above an Outlook forward are commands.
+// Only the outer subject and the note above a forward are commands.
 // The quoted Playtomic mail remains booking evidence and can never instruct an
 // assignment by mentioning an unrelated match in its original content.
 export function readMatchAssignmentReference(subject = "", text = ""): MatchAssignmentReference | null {
   const normalizedText = text.normalize("NFC").replace(/\r\n?/g, "\n");
-  const firstForwardHeader = normalizedText.search(outlookFromHeader);
-  const outerNote = firstForwardHeader < 0 ? normalizedText : normalizedText.slice(0, firstForwardHeader);
+  const forwardBoundary = Math.min(...[outlookFromHeader, gmailForwardMarker]
+    .map(pattern => normalizedText.search(pattern)).filter(index => index >= 0), normalizedText.length);
+  const outerNote = normalizedText.slice(0, forwardBoundary);
   const input = `${subject.normalize("NFC")}\n${outerNote}`;
   const pattern = /\bPartie\s*(?:Nr\.?\s*)?#?(\d{1,3})\b(?:\s*(?:[|·;,]\s*|\s+)(?:Saison\s*:?\s*)?((?:Winter|Sommer|Test)\s+20\d{2}|20\d{2}-(?:winter|sommer|test)|Cup\s+20\d{2}|20\d{2}-cup))?/giu;
   const references = [...input.matchAll(pattern)].map(match => ({
@@ -98,7 +102,8 @@ function originalTimestamp(mail: MimeMail, calendar: string | undefined, direct:
 export function createBookingWebhook(config: Config, deps: Dependencies) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-    if (!config.apiKey || !config.signingSecret || !config.recipient || (!config.forwarders.length && !deps.hasRegisteredEmail)) {
+    if (!config.apiKey || !config.signingSecret || !config.recipient
+      || (!config.forwarders.length && !config.assignmentAlias && !deps.hasRegisteredEmail)) {
       return json({ error: "not_configured" }, 503);
     }
     let event: any;
@@ -130,7 +135,9 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       if (received.authentication?.dmarc !== "pass") {
         return json({ status: "needs_review", reason: "sender_authentication" });
       }
-      const explicitlyAllowed = config.forwarders.map(address).includes(sender);
+      const alias = config.assignmentAlias;
+      const fromAssignmentAlias = !!alias && sender === alias.mailbox && sender !== "no-reply@playtomic.io";
+      const explicitlyAllowed = fromAssignmentAlias || config.forwarders.map(address).includes(sender);
       const registeredSender = !explicitlyAllowed && sender !== "no-reply@playtomic.io" && sender
         && deps.hasRegisteredEmail ? await deps.hasRegisteredEmail([sender]) : false;
       if (!explicitlyAllowed && !registeredSender) {
@@ -141,6 +148,9 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       const response = await deps.fetch(url.toString(), { redirect: "error", signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error("raw_unavailable");
       let mail = await deps.parseMime(await limitedBody(response, MAX_BYTES));
+      if (fromAssignmentAlias && address(mail.from?.address || "") !== sender) {
+        return json({ status: "needs_review", reason: "sender_authentication" });
+      }
       let assignmentReference: MatchAssignmentReference | null = null;
       let invalidAssignmentReference = false;
       if (sender !== "no-reply@playtomic.io") {
@@ -156,6 +166,7 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
         // sent directly to the publicly known Resend address.
         const to = Array.isArray(mail.to) ? mail.to.flatMap(item => item?.group || [item]) : [];
         const allowed = (config.originalRecipients || []).map(address);
+        if (alias) allowed.push(alias.mailbox);
         const originals = [...new Set(to.filter(item => typeof item?.address === "string")
           .map(item => address(item.address)))].filter(email => email !== config.recipient.toLowerCase());
         if (address(mail.from?.address || "") !== sender || !originals.length || originals.length > 50) {
@@ -178,7 +189,7 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       const calendar = calendars.length ? new TextDecoder().decode(bytes(calendars[0].content)) : undefined;
       let params: Record<string, unknown>;
       try {
-        const forwarded = !direct ? readOutlookForward(mail.text || "") : null;
+        const forwarded = !direct ? readBookingForward(mail.text || "") : null;
         const booking = parsePlaytomicBookingMail({ subject: forwarded?.subject || mail.subject || "",
           text: forwarded?.text || mail.text || "", calendar });
         if (![60, 90].includes(booking.duration)) return json({ status: "needs_review", reason: "unsupported_duration" });
@@ -189,7 +200,7 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
           p_court_name: booking.court, p_organizer: booking.organizer,
           p_starts_at: start, p_ends_at: end, p_cancelled: booking.state === "cancelled",
           p_source_occurred_at: source.occurredAt, p_source_precision_seconds: source.precisionSeconds,
-          p_forwarder_email: sender === "no-reply@playtomic.io" ? null : sender,
+          p_forwarder_email: sender === "no-reply@playtomic.io" ? null : fromAssignmentAlias ? alias.account : sender,
           // An invalid explicit instruction must not fall back to time matching.
           p_match_number: invalidAssignmentReference ? -1 : assignmentReference?.matchNumber ?? null,
           p_season_hint: assignmentReference?.seasonHint ?? null };

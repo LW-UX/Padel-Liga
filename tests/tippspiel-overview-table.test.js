@@ -92,6 +92,92 @@ test('overview focus follows the latest played confirmed result, not the match n
   assert.equal(context.getLastConfirmedMatchId([{ id: 'partie-7' }]), null);
 });
 
+test('overview date sorting groups matches across matchdays using the official Berlin date', () => {
+  const matches = [
+    { id: 'partie-1', spieltag: 1, matchAt: '2026-11-20T18:00:00Z' },
+    { id: 'partie-2', spieltag: 1, matchAt: '2026-11-15T18:00:00Z', notOpen: true },
+    { id: 'partie-3', spieltag: 2 },
+    { id: 'partie-4', spieltag: 2 },
+    { id: 'partie-5', spieltag: 3, notOpen: true }
+  ];
+  const context = createContext(new Map([
+    ['partie-1', { match_at: '2026-11-15T23:30:00Z', actual_sets: '2:0' }],
+    ['partie-2', { match_at: null }],
+    ['partie-3', { match_at: '2026-11-16T17:00:00Z' }],
+    ['partie-4', { match_at: '2026-11-14T17:00:00Z' }],
+    ['partie-5', { cancelled_at: '2026-11-02T12:00:00Z' }]
+  ]));
+  Object.assign(context.state, {
+    season: { matches, matchdays: [{ spieltag: 3, startDate: '2026-11-12' }] },
+    tableSortMode: 'date',
+    tableSortDescending: false
+  });
+  Object.assign(context, {
+    renderPredictionTableMatchHeader: (match, focus) => `<th data-match="${match.id}">${focus ? 'Fokus' : ''}</th>`,
+    getPredictionAccountPlayerId: () => null,
+    getPredictionTableEntry: () => null,
+    getPredictionTableRowClass: () => '',
+    renderPredictionTableAccountCell: () => '<th>Name</th>',
+    renderPredictionTableTotals: () => '<td>Bonus</td><td>Gesamt</td>'
+  });
+  vm.runInContext([
+    fn('getBerlinMatchAtParts'),
+    fn('groupMatchesByDate'),
+    fn('getPredictionTableMatches'),
+    fn('getPredictionTableGroupPoints'),
+    fn('getPredictionTableGroupBestPoints'),
+    fn('renderPredictionMatchTable')
+  ].join('\n'), context);
+  const render = () => context.renderPredictionMatchTable([{ user_id: 'tipper' }]);
+  const order = html => Array.from(html.matchAll(/data-match="([^"]+)"/g), match => match[1]);
+  const ascending = render();
+  assert.deepEqual(order(ascending), ['partie-4', 'partie-1', 'partie-3', 'partie-2', 'partie-5']);
+  assert.match(ascending, /colspan="2" class="prediction-table-group">16\.11\./);
+  assert.match(ascending, /data-match="partie-1">Fokus/);
+  assert.match(ascending, /Ohne Termin/);
+  assert.doesNotMatch(ascending, /Spieltag|Σ/);
+  assert.equal(ascending.split('<tbody>')[1].match(/<td\b/g).length, matches.length + 2);
+
+  context.state.tableSortDescending = true;
+  assert.deepEqual(order(render()), ['partie-3', 'partie-1', 'partie-4', 'partie-5', 'partie-2']);
+  const entryDates = context.groupMatchesByDate(matches, true, { useCancelledMatchday: true });
+  assert.deepEqual(Array.from(entryDates.keys()), ['2026-11-16', '2026-11-14', '2026-11-12', null]);
+
+  context.state.tableSortMode = 'matchday';
+  context.state.tableSortDescending = false;
+  const byMatchday = render();
+  assert.deepEqual(order(byMatchday), ['partie-1', 'partie-2', 'partie-3', 'partie-4', 'partie-5']);
+  assert.match(byMatchday, /class="prediction-table-group-total" title="Punkte Spieltag 1">Σ/);
+  assert.match(byMatchday, /class="prediction-table-group-total is-not-open" title="Punkte Spieltag 3">Σ/);
+});
+
+test('tipping date sorting keeps the active competition phase first and undated league matches last', () => {
+  const matches = [
+    { id: 'partie-1', spieltag: 1, stage: 'league', sieger: 1, saetze: '2:0', matchAt: '2026-11-15T18:00:00Z' },
+    { id: 'partie-2', spieltag: 2, stage: 'league', sieger: 2, saetze: '1:2', matchAt: '2026-11-14T18:00:00Z' },
+    { id: 'partie-3', spieltag: 2, stage: 'league', cancelledAt: '2026-11-16T12:00:00Z' },
+    { id: 'partie-4', spieltag: 3, stage: 'semifinal', matchAt: '2026-11-18T18:00:00Z' },
+    { id: 'partie-5', spieltag: 3, stage: 'semifinal' }
+  ];
+  const context = createContext();
+  context.state.season = { matches, competition: { regularScheduleLocked: true, tournamentMode: 'top8-semifinals' } };
+  vm.runInContext([
+    fn('getBerlinMatchAtParts'),
+    fn('groupMatchesByDate'),
+    fn('renderMatchGroup'),
+    fn('renderMatchesByDate')
+  ].join('\n'), context);
+  const render = () => context.renderMatchesByDate(matches, match => `<article>${match.id}</article>`);
+  const order = html => Array.from(html.matchAll(/<article>([^<]+)/g), match => match[1]);
+  const ascending = render();
+  assert.match(ascending, /^<section[^>]*><h3><span>Halbfinale/);
+  assert.match(ascending, /Samstag, 14\. November/);
+  assert.match(ascending, /Offen<\/span><span>Ohne Termin/);
+  assert.deepEqual(order(ascending), ['partie-4', 'partie-5', 'partie-2', 'partie-1', 'partie-3']);
+  context.state.sortDescending = true;
+  assert.deepEqual(order(render()), ['partie-4', 'partie-5', 'partie-1', 'partie-2', 'partie-3']);
+});
+
 test('overview query hides tip values until the deadline on every call', () => {
   assert.match(migration, /match\.match_at is not null and match\.match_at <= now\(\)/);
   assert.match(migration, /case when scored\.is_visible then scored\.prediction end/);
@@ -111,7 +197,7 @@ test('mobile overview rows use player initials or the first letters of first and
   assert.equal(context.getPredictionAccountShortLabel({ display_name: 'Kontakt', is_player: false }), 'KO');
 });
 
-test('overview headers mute matches that are not yet open for tips', () => {
+test('overview headers link active matches with teams and mute matches outside the tip window', () => {
   const now = Date.now();
   const context = vm.createContext({
     state: {
@@ -120,35 +206,40 @@ test('overview headers mute matches that are not yet open for tips', () => {
         ['played', { actual_sets: '2:0' }],
         ['scheduled', { betting_open: true, match_at: new Date(now + 86400000).toISOString() }],
         ['window', { betting_open: true }],
+        ['started', { betting_open: false, match_at: new Date(now - 60000).toISOString() }],
         ['later', { betting_open: true }],
         ['closed', { betting_open: false }]
       ])
     },
     Date,
-    isOutsidePreviewWindow: match => match.id === 'later'
+    isOutsidePreviewWindow: match => match.id === 'later',
+    getActualPredictionValue: match => match.id === 'played' ? '2:0' : '',
+    formatMatchDate: () => '–',
+    renderPredictionTableTeams: () => 'Team 1 vs. Team 2',
+    getMatchDetailHref: match => `/partie/${match.id}/`,
+    escapeHtml: String
   });
   vm.runInContext([
     fn('getActualSets'),
     fn('isCancelledMatch'),
-    fn('isPredictionTableMatchActive')
+    fn('isPredictionTableMatchActive'),
+    fn('renderPredictionTableMatchHeader')
   ].join('\n'), context);
-  const active = id => context.isPredictionTableMatchActive({ id, sieger: null });
-  assert.equal(active('played'), true);
-  assert.equal(active('scheduled'), true);
-  assert.equal(active('window'), true);
-  assert.equal(active('later'), false);
-  assert.equal(active('closed'), false);
-});
-
-test('overview headers link only matches that are open, started or played', () => {
-  const header = fn('renderPredictionTableMatchHeader');
-  assert.match(header, /const inner = hasTeams && isActive\s*\?\s*`<a /);
-});
-
-test('overview group sums become active as soon as one match of the group is active', () => {
-  const table = fn('renderPredictionMatchTable');
-  assert.match(table, /groupMatches\.some\(isPredictionTableMatchActive\)/);
-  assert.match(table, /<td class="\$\{group\.totalClass\}">/);
+  const team1 = { playerIds: ['a', 'b'], spieler: ['Ada', 'Ben'] };
+  const team2 = { playerIds: ['c', 'd'], spieler: ['Chris', 'Dana'] };
+  for (const id of ['played', 'scheduled', 'window', 'started']) {
+    const header = context.renderPredictionTableMatchHeader({ id, sieger: null, team1, team2 }, false);
+    assert.match(header, /<a class="prediction-table-match-link"/, id);
+    assert.doesNotMatch(header, /is-not-open/, id);
+  }
+  for (const id of ['later', 'closed']) {
+    const header = context.renderPredictionTableMatchHeader({ id, sieger: null, team1, team2 }, false);
+    assert.doesNotMatch(header, /<a\b/, id);
+    assert.match(header, /is-not-open/, id);
+  }
+  assert.doesNotMatch(context.renderPredictionTableMatchHeader({
+    id: 'scheduled', sieger: null, team1, team2: { playerIds: [] }
+  }, false), /<a\b/);
 });
 
 test('overview groups accent shared best scores after the first confirmed result and exclude the benchmark', () => {

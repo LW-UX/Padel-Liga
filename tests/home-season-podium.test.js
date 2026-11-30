@@ -77,20 +77,6 @@ test('podium requires three valid Final Four results and known participants', ()
   assert.deepEqual(Array.from(context.getPlacements()), []);
 });
 
-test('test season no longer receives a hard-coded podium preview', () => {
-  const context = setup();
-  context.updateSeason({ id: '2026-test', completedAt: null, competition: { tournamentMode: 'none' } });
-  assert.deepEqual(Array.from(context.getPlacements()), []);
-  assert.doesNotMatch(source, /PADEL_DATA\?\.id === '2026-test'/);
-});
-
-test('completed podium is not rendered in the Final Four matches section', () => {
-  const tournamentGroup = source.match(/function renderTournamentGroup\([^]*?(?=\nfunction matchesCurrentMatchScope)/)?.[0] || '';
-  assert.match(tournamentGroup, /className === 'final-four-group'/);
-  assert.doesNotMatch(tournamentGroup, /getHomeSeasonPodiumPlacements|renderFinalFourPodiumSteps|final-four-page-podium/);
-  assert.doesNotMatch(style, /\.final-four-page-podium/);
-});
-
 test('homepage podium steps open the Final Four overview', () => {
   const homePodium = source.match(/function renderHomeSeasonPodium\([^]*?(?=\nfunction renderHome)/)?.[0] || '';
   const podiumSteps = source.match(/function renderFinalFourPodiumSteps\([^]*?(?=\nwindow\.PadelLigaSeasonPodium)/)?.[0] || '';

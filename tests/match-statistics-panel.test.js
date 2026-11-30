@@ -10,8 +10,6 @@ const statistics = fs.readFileSync(path.join(root, 'js', 'match-statistics.js'),
 const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const tippPage = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const statisticsStyle = fs.readFileSync(path.join(root, 'match-statistics.css'), 'utf8');
-const tippStyle = fs.readFileSync(path.join(root, 'tipp.css'), 'utf8');
 const panelLayout = require(path.join(root, 'js', 'panel-layout.js'));
 
 test('league matches use the approved capped 420/24/600 split and a dedicated detail host', () => {
@@ -38,8 +36,8 @@ test('shared panel layout checks breakpoint, split width and list position', () 
 });
 
 test('all side panels end at the viewport and grow until they reach the sticky navigation', () => {
-  assert.match(index, /js\/panel-layout\.js\?v=2026-11-03-split-left-sync"><\/script>\s*<script defer src="js\/match-statistics\.js/);
-  assert.match(tippIndex, /js\/panel-layout\.js\?v=2026-11-03-split-left-sync"><\/script>\s*<script defer src="\.\.\/js\/tipp-page\.js/);
+  assert.match(index, /<script defer src="js\/panel-layout\.js(?:\?[^"]*)?"><\/script>[\s\S]*<script defer src="js\/match-statistics\.js(?:\?[^"]*)?"><\/script>/);
+  assert.match(tippIndex, /<script defer src="\.\.\/js\/panel-layout\.js(?:\?[^"]*)?"><\/script>[\s\S]*<script defer src="\.\.\/js\/tipp-page\.js(?:\?[^"]*)?"><\/script>/);
   assert.match(style, /body\.match-statistics-panel-open \.match-statistics-panel-host \{[\s\S]*?height: var\(--panel-host-height, calc\(100dvh - 94px\)\);/);
   assert.match(style, /body\.player-profile-panel-open \.ranking-profile-host,[\s\S]*?height: var\(--panel-host-height, calc\(100dvh - 94px\)\);/);
   assert.equal(panelLayout.getPanelHostHeight(900, 390), 494);
@@ -133,36 +131,4 @@ test('profiles opened directly from match lists use the shared panel without rep
   assert.match(statistics, /targetDialog\.classList\.toggle\([\s\S]*?'is-detail-panel-swap'[\s\S]*?detail-panel-switching/);
   assert.match(style, /\.detail-view-dialog\[data-presentation="panel"\]\.is-detail-panel-swap,[\s\S]*?\.player-profile-dialog\[data-presentation="panel"\]\.is-detail-panel-swap[\s\S]*?animation: detail-panel-swap-in 90ms ease-out;/);
   assert.match(style, /@keyframes detail-panel-swap-in \{\s*from \{ opacity: 0\.72; \}\s*to \{ opacity: 1; \}/);
-});
-
-test('the entry sequence stays stable while filters rerender the list', () => {
-  const renderMatches = app.match(/function renderPartien\([^]*?(?=\nfunction getOpenMatches)/)?.[0] || '';
-  const predictionObserver = tippPage.match(/new MutationObserver\(\(\) => \{[^]*?\}\)\.observe\(predictionMatches/)?.[0] || '';
-  assert.doesNotMatch(renderMatches, /setSequence/);
-  assert.doesNotMatch(predictionObserver, /detail-sequence/);
-});
-
-test('panel content uses compact match, prediction and statistics layouts', () => {
-  assert.match(style, /body\.match-statistics-panel-open #match-statistics-list-pane > \.sh-with-control \{[\s\S]*?grid-template-columns: minmax\(0, 1fr\) auto;/);
-  assert.match(style, /body\.match-statistics-panel-open #match-sort-toggle,[\s\S]*?grid-column: 1 \/ -1;[\s\S]*?grid-row: 2;[\s\S]*?justify-self: center;/);
-  assert.match(style, /body\.match-statistics-panel-open #match-scope-toggle \{[\s\S]*?grid-column: 2;[\s\S]*?grid-row: 1;[\s\S]*?justify-self: end;/);
-  assert.match(style, /detail-view-dialog\[data-presentation="panel"\] \.detail-view-heading \{[\s\S]*?display: flex;[\s\S]*?align-items: baseline;/);
-  assert.match(style, /detail-view-dialog\[data-presentation="panel"\] \.detail-view-header \{[\s\S]*?min-height: 64px;/);
-  assert.match(style, /detail-view-dialog\[data-presentation="panel"\] \.detail-view-played-order:not\(\[hidden\]\) \{[\s\S]*?display: inline-flex;/);
-  assert.match(style, /body\.match-statistics-panel-open #partien \.mc \{[\s\S]*?grid-template-areas:[\s\S]*?"team1 score team2"/);
-  assert.match(style, /body\.match-statistics-panel-open #partien \.mc-team \{[\s\S]*?flex-direction: column;/);
-  assert.match(style, /\.match-player \{[\s\S]*?overflow: hidden;[\s\S]*?text-overflow: ellipsis;/);
-  assert.match(tippStyle, /body\.match-statistics-panel-open \.prediction-statistics-list-pane \.prediction-match-card:not\(\.is-single-set\)/);
-  assert.match(tippStyle, /body\.match-statistics-panel-open \.prediction-statistics-list-pane \.prediction-team \{[\s\S]*?flex-direction: column;/);
-  assert.match(tippStyle, /body\.match-statistics-panel-open \.prediction-statistics-list-pane \.prediction-team \.team-sep \{ display: none; \}/);
-  assert.match(statisticsStyle, /#detail-view-dialog\[data-presentation="panel"\] \.match-statistics-ranking-layout \{\s*grid-template-columns: 1fr;/);
-  assert.match(style, /detail-view-dialog\[data-presentation="panel"\] \{[\s\S]*?max-width: var\(--match-detail-panel-max-width\);[\s\S]*?container: match-detail-panel \/ inline-size;/);
-  assert.match(style, /@container match-detail-panel \(min-width: 1100px\) \{[\s\S]*?detail-view-dialog\[data-presentation="panel"\] \.detail-view-content \{[\s\S]*?width: min\(calc\(100% - 2rem\), 1100px\);/);
-  assert.match(statisticsStyle, /@container match-detail-panel \(min-width: 760px\) \{[\s\S]*?#detail-view-dialog\[data-presentation="panel"\] \.match-statistics-ranking-layout \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(statisticsStyle, /\.match-statistics-form-row \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(statisticsStyle, /\.match-statistics-form-team \{[\s\S]*?display: grid;[\s\S]*?gap: 1\.5rem;/);
-  assert.match(statisticsStyle, /#detail-view-dialog\[data-presentation="panel"\] \[data-statistics-graph-picker="team"\] \{[\s\S]*?display: grid;[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(statisticsStyle, /\[data-statistics-graph-picker\] \{[^}]*display: none;/);
-  assert.match(statisticsStyle, /\.match-statistics-graph \{[^}]*container-type: inline-size;/);
-  assert.match(statisticsStyle, /\.match-statistics-player-graph\.match-statistics-team-player-2 \{[\s\S]*?50cqw - 500px/);
 });

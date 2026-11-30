@@ -102,6 +102,39 @@ test('local tab URLs use existing entry files and clear detail parameters', () =
     'http://localhost:4173/?saison=2026-winter&spielerprofil=agnes_k');
 });
 
+test('PadelTipp tabs round-trip through default and explicit season paths', () => {
+  const base = 'https://lw-ux.github.io/Padel-Liga/tipp/';
+  for (const [seasonPath, seasonId] of [['', '2026-winter'], ['so26/', '2026-sommer'], ['wi26/', '2026-winter']]) {
+    for (const [section, slug] of [
+      ['tippstart', ''], ['tippuebersicht', 'rangliste/'], ['tipptabelle', 'uebersicht/'],
+      ['tippen', 'tippabgabe/'], ['tippinfos', 'infos/']
+    ]) {
+      const { routing } = loadRouting(`${base}${seasonPath}${slug}`, base);
+      assert.equal(routing.getRequestedSection('tipp'), section);
+      assert.equal(routing.getRequestedSeasonId(), seasonPath ? seasonId : null);
+      assert.equal(routing.getSectionUrl(seasonId, section, { area: 'tipp' }).href,
+        `${base}${seasonPath === 'wi26/' ? '' : seasonPath}${slug}`);
+    }
+  }
+});
+
+test('legacy PadelTipp links keep their season and tab when normalized', () => {
+  const base = 'https://liga.test/tipp/';
+  const { routing, history } = loadRouting(`${base}?saison=sommer-2026&ref=x#tipptabelle`, base);
+  assert.equal(routing.normalizeCurrentUrl('tipp'), true);
+  assert.equal(history.replaced, '/tipp/so26/uebersicht/?ref=x');
+
+  const local = loadRouting('http://localhost:4173/tipp/?saison=2026-sommer&bereich=tippen', 'http://localhost:4173/tipp/');
+  assert.equal(local.routing.getRequestedSection('tipp'), 'tippen');
+  assert.equal(local.routing.getSectionUrl('2026-sommer', 'tippinfos', { area: 'tipp' }).href,
+    'http://localhost:4173/tipp/?saison=2026-sommer&bereich=tippinfos');
+
+  const file = 'file:///example/tipp/index.html';
+  const localFile = loadRouting(file, file);
+  assert.equal(localFile.routing.getSectionUrl('2026-winter', 'tippen', { area: 'tipp' }).href,
+    `${file}?saison=2026-winter&bereich=tippen`);
+});
+
 test('local file navigation keeps using real index files with query parameters', () => {
   const { routing } = loadRouting(
     'file:///Users/example/Padel-Liga/index.html',
@@ -192,13 +225,18 @@ test('short match paths resolve the season and the underlying stable match id', 
 });
 
 test('legacy query links are replaced by the canonical short path and keep detail parameters', () => {
-  const { routing, history } = loadRouting(
-    'https://lw-ux.github.io/Padel-Liga/?saison=winter-2026&partie=42',
-    'https://lw-ux.github.io/Padel-Liga/'
-  );
-  assert.equal(routing.getRequestedSeasonId(), '2026-winter');
-  assert.equal(routing.normalizeCurrentUrl('league'), true);
-  assert.equal(history.replaced, '/Padel-Liga/?partie=42');
+  const base = 'https://lw-ux.github.io/Padel-Liga/';
+  for (const [legacyId, seasonId, path] of [
+    ['2026', '2026-sommer', 'so26/'],
+    ['winter-2026', '2026-winter', ''],
+    ['test-2026', '2026-test', 'test/'],
+    ['cup-2027', '2027-cup', 'cup27/']
+  ]) {
+    const { routing, history } = loadRouting(`${base}?saison=${legacyId}&partie=42`, base);
+    assert.equal(routing.getRequestedSeasonId(), seasonId, legacyId);
+    assert.equal(routing.normalizeCurrentUrl('league'), true, legacyId);
+    assert.equal(history.replaced, `/Padel-Liga/${path}?partie=42`, legacyId);
+  }
 });
 
 test('leaving the root page for a short path keeps relative scripts at the site root', () => {
@@ -299,6 +337,13 @@ test('deployment generation creates direct entry pages with the correct base pat
   const liveOverview = fs.readFileSync(path.join(output, 'so26', 'live', 'index.html'), 'utf8');
   const liveMatch = fs.readFileSync(path.join(output, 'so26', 'live', '28', 'index.html'), 'utf8');
   const tipping = fs.readFileSync(path.join(output, 'tipp', 'wi26', 'index.html'), 'utf8');
+  for (const prefix of ['', 'wi26', 'so26', 'cup27', 'test']) {
+    for (const slug of ['rangliste', 'uebersicht', 'tippabgabe', 'infos']) {
+      const html = fs.readFileSync(path.join(output, 'tipp', prefix, slug, 'index.html'), 'utf8');
+      assert.ok(html.includes(`<base href="${prefix ? '../../' : '../'}">`), `${prefix}/${slug}`);
+      assert.match(html, /Padel<em>Tipp<\/em>/);
+    }
+  }
   const profile = fs.readFileSync(path.join(output, 'wi26', 'spieler', 'agnes_k', 'index.html'), 'utf8');
   assert.match(profile, /<base href="\.\.\/\.\.\/\.\.\/">/);
   assert.match(league, /<base href="\.\.\/">/);

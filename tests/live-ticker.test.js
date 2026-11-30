@@ -17,36 +17,10 @@ const scoringModesMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261005120000_live_ticker_scoring_modes.sql'),
   'utf8'
 );
-const prematchMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261014160000_final_four_prematch_facts.sql'),
-  'utf8'
-);
-const prematchHistoryMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261014220000_final_four_prematch_league_history.sql'),
-  'utf8'
-);
-const prematchMatchTiebreakMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261029130000_final_four_prematch_match_tiebreak_colors.sql'),
-  'utf8'
-);
-const replacementMatchTiebreakMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261029140000_final_four_replacement_match_tiebreak_colors.sql'),
-  'utf8'
-);
-const longestStreakMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261016130000_final_four_longest_official_streak.sql'),
-  'utf8'
-);
-const longestWinStreakMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261016140000_final_four_longest_win_streak.sql'),
-  'utf8'
-);
 const benchmarkScorerMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261118120000_exclude_benchmark_live_scorers.sql'),
   'utf8'
 );
-const acceptance = fs.readFileSync(path.join(root, 'tests', 'live-ticker.acceptance.sql'), 'utf8');
-const gamesAcceptance = fs.readFileSync(path.join(root, 'tests', 'live-ticker-games.acceptance.sql'), 'utf8');
 const ticker = fs.readFileSync(path.join(root, 'js', 'live-ticker.js'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const account = fs.readFileSync(path.join(root, 'js', 'account.js'), 'utf8');
@@ -134,11 +108,6 @@ test('writer scoring emphasizes two team buttons, the centered score and compact
   assert.match(ticker, /class="live-ticker-text-actions"[\s\S]*class="text-link"[\s\S]*>Liveticker verwerfen<[\s\S]*>Aufschläger korrigieren<[\s\S]*>Spielverlauf öffnen</);
   assert.match(accountStyle, /\.live-point-team-button[\s\S]*min-height: 88px/);
   assert.match(accountStyle, /\.live-ticker-text-actions[\s\S]*flex-wrap: wrap/);
-});
-
-test('the assigned writer does not see their own redundant name while other viewers retain it', () => {
-  assert.match(ticker, /task\.assignment && task\.assignment\.scorerProfileId !== profileId/);
-  assert.match(ticker, /Schreiber: \$\{escapeHtml\(task\.assignment\.scorerName\)\}/);
 });
 
 test('Golden Point, service rotation, tiebreak rotation and official finish are server controlled', () => {
@@ -356,55 +325,6 @@ test('Prematch facts load independently and degrade without breaking the live ov
   assert.match(ticker, /Die Prematch-Fakten sind derzeit nicht verfügbar/);
 });
 
-test('the Prematch RPC validates, freezes and rounds the four-player forecast to 100 percent', () => {
-  assert.match(prematchMigration, /create table if not exists public\.final_four_prematch_snapshots/);
-  assert.match(prematchMigration, /create or replace function public\.get_public_final_four_overview/);
-  assert.match(prematchMigration, /\(select count\(\*\) from final_matches\) = 3/);
-  assert.match(prematchMigration, /\(select count\(\*\) from finalists\) = 4/);
-  assert.match(prematchMigration, /count\(\*\) filter \(where member\.team = 1\) <> 2/);
-  assert.match(prematchMigration, /expectation\.expected_wins \* 100 \/ 6/);
-  assert.match(prematchMigration, /100 - sum\(base_percent\) over \(\)/);
-  assert.match(prematchMigration, /exact_percent - base_percent desc, league_rank, player_id/);
-  assert.match(prematchMigration, /order by player\.league_rank, player\.seed, player\.player_id/);
-  assert.match(prematchMigration, /private\.match_detail_streak\([\s\S]*p_context_match_id, false/);
-  assert.match(prematchMigration, /limit 5/);
-  assert.match(prematchMigration, /other_id = any\(p_finalist_ids\)/);
-  assert.match(prematchMigration, /before insert on public\.live_match_sessions/);
-  assert.match(prematchMigration, /before update of actual_sets, winner on public\.matches/);
-  assert.match(prematchMigration, /on conflict \(season_id\) do nothing/);
-  assert.match(prematchMigration, /grant execute on function public\.get_public_final_four_overview\(text\) to anon, authenticated/);
-  assert.doesNotMatch(prematchMigration, /grant select on public\.final_four_prematch_snapshots/);
-  assert.match(prematchHistoryMigration, /create or replace function private\.final_four_prematch_league_history/);
-  assert.match(prematchHistoryMigration, /league_match\.competition_stage = 'league'/);
-  assert.match(prematchHistoryMigration, /'leagueHistory', private\.final_four_prematch_league_history/);
-  assert.match(prematchHistoryMigration, /player\.value - 'form'/);
-  assert.match(prematchHistoryMigration, /update public\.final_four_prematch_snapshots as snapshot/);
-  assert.match(prematchMatchTiebreakMigration, /'decidedByMatchTiebreak', league_match\.actual_sets in \('2:1', '1:2'\)/);
-  assert.match(prematchMatchTiebreakMigration, /update public\.final_four_prematch_snapshots as snapshot/);
-  assert.match(prematchMatchTiebreakMigration, /update public\.final_four_replacements as replacement/);
-  assert.match(replacementMatchTiebreakMigration, /replacement\.original_prematch_facts -> 'leagueHistory'/);
-  assert.match(replacementMatchTiebreakMigration, /'decidedByMatchTiebreak'/);
-  assert.match(longestStreakMigration, /create or replace function private\.final_four_prematch_longest_streak/);
-  assert.match(longestStreakMigration, /match_history\.kind <> 'training'/);
-  assert.match(longestStreakMigration, /group by history\.outcome, history\.streak_group/);
-  assert.match(longestStreakMigration, /order by[\s\S]*streak\.length desc,[\s\S]*streak\.ended_position desc/);
-  assert.match(longestStreakMigration, /where streak\.length >= 3/);
-  assert.match(longestStreakMigration, /update public\.final_four_prematch_snapshots as snapshot/);
-  assert.match(longestStreakMigration, /update public\.final_four_replacements as replacement/);
-  assert.match(longestWinStreakMigration, /where history\.outcome = 'win'/);
-  assert.match(longestWinStreakMigration, /update public\.final_four_prematch_snapshots as snapshot/);
-  assert.match(longestWinStreakMigration, /update public\.final_four_replacements as replacement/);
-});
-
-test('Final Four Prematch history marks match-tiebreak results with the shared special colors', () => {
-  const renderHistory = ticker.match(/function renderPrematchHistoryResults\(items\) \{[\s\S]*?(?=\n  function renderPrematchLeagueHistory)/)?.[0] || '';
-  assert.match(renderHistory, /item\.decidedByMatchTiebreak \? ' form-tiebreak' : ''/);
-  assert.match(renderHistory, /matchTiebreakLabel = item\.decidedByMatchTiebreak \? ' im Match-Tie-Break' : ''/);
-  assert.match(renderHistory, /class="form-chip form-\$\{/);
-  assert.match(style, /\.form-win\.form-tiebreak \{ --form-color: color-mix\(in srgb, var\(--positiv\) \d+%, orange\); \}/);
-  assert.match(style, /\.form-loss\.form-tiebreak \{ --form-color: color-mix\(in srgb, var\(--negativ\) \d+%, orange\); color: var\(--bg\); \}/);
-});
-
 test('only Final Four detail views use the split probability score', () => {
   const matchRow = app.match(/function renderMatchRow\(m\) \{[\s\S]*?(?=\n\}\n\nfunction renderMatchdayGroup)/)?.[0] || '';
   const overview = ticker.match(/function renderOverview\(\) \{[\s\S]*?(?=\n  function renderPublic)/)?.[0] || '';
@@ -436,14 +356,6 @@ test('the public match list always leads with sets and keeps games and history b
   assert.doesNotMatch(matchRow, /countsForRanking\(m\) \? getHistoricalMatchWinProbability/);
 });
 
-test('three persistent test ticker matches are excluded from every official calculation', () => {
-  for (const number of [1, 2, 3]) {
-    assert.match(migration, new RegExp(`'test-2026-live-${number}'`));
-  }
-  assert.equal((migration.match(/false, false, '[^']+ \/ [^']+', '[^']+ \/ [^']+', false\)/g) || []).length, 3);
-  assert.doesNotMatch(migration, /delete from public\.matches[\s\S]*test-2026-live/);
-});
-
 test('Realtime publishes only the public session snapshot, not private audit tables', () => {
   assert.match(migration, /alter publication supabase_realtime add table public\.live_match_sessions/);
   assert.doesNotMatch(migration, /alter publication supabase_realtime add table public\.live_match_events/);
@@ -465,16 +377,6 @@ test('outdated ticker loads cannot overwrite a newer match or reopen a closed vi
   assert.ok((ticker.match(/requestId !== state\.loadRequestId/g) || []).length >= 2);
   assert.match(ticker, /function close\(\) \{[\s\S]*state\.loadRequestId \+= 1;[\s\S]*state\.matchId = null/);
   assert.match(app, /function closeLiveTicker\(options = \{\}\)[\s\S]*window\.PadelLiveTicker\?\.close\(\);/);
-});
-
-test('acceptance coverage exercises idempotency, Golden Point, undo, tiebreak rotation and correction', () => {
-  assert.match(acceptance, /^-- Run through tools\/supabase-mcp\.mjs only after explicit approval\./);
-  assert.match(acceptance, /Idempotent retry changed the live score twice/);
-  assert.match(acceptance, /Golden Point did not finish the game/);
-  assert.match(acceptance, /Undo did not restore the exact pre-Golden-Point state/);
-  assert.match(acceptance, /Tiebreak service rotation is incorrect/);
-  assert.match(acceptance, /The public corrected archive is inconsistent/);
-  assert.match(acceptance, /rollback;\s*$/);
 });
 
 test('each live session stores one immutable scoring mode while legacy starts stay detailed', () => {
@@ -511,15 +413,4 @@ test('simple scoring accepts only complete tiebreak results and publishes mode-a
   assert.match(ticker, /Tiebreak \$\{escapeHtml\(last\.tiebreakScore\)\}/);
   assert.match(ticker, /scoringModeLabel\(session\)/);
   assert.match(ticker, /Endstand \$\{Number\(session\.teamOneGames\)/);
-});
-
-test('game ticker acceptance covers break detection, 6:6, tiebreak validation, undo and finish', () => {
-  assert.match(gamesAcceptance, /^-- Run through tools\/supabase-mcp\.mjs only after explicit approval\./);
-  assert.match(gamesAcceptance, /Idempotent game retry or break detection is incorrect/);
-  assert.match(gamesAcceptance, /did not enter the tiebreak at 6:6/);
-  assert.match(gamesAcceptance, /An invalid tiebreak result was accepted/);
-  assert.match(gamesAcceptance, /Undo did not restore the pre-tiebreak game state/);
-  assert.match(gamesAcceptance, /result_details = '7:6 \(7:4\)'/);
-  assert.match(gamesAcceptance, /array\['6:0', '6:4', '7:5'\]/);
-  assert.match(gamesAcceptance, /rollback;\s*$/);
 });

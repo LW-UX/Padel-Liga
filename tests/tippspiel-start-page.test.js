@@ -34,7 +34,7 @@ test('PadelTipp opens on the start page without adding a start menu item', () =>
   const navigation = page.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   assert.match(
     navigation,
-    /data-tip-nav="tippuebersicht">Tipprangliste[\s\S]*data-tip-nav="tippen">Tippabgabe[\s\S]*data-tip-nav="tippinfos">Infos/
+    /data-section="tippuebersicht">Tipprangliste<\/a>[\s\S]*data-section="tippen">Tippabgabe<\/a>[\s\S]*data-section="tippinfos">Infos<\/a>/
   );
   assert.doesNotMatch(navigation, /data-tip-nav="tippstart"|>Start<\/button>/);
   assert.match(page, /<section id="tippstart" class="section active">[\s\S]*id="prediction-overview"/);
@@ -56,14 +56,14 @@ test('the start page stays a summary instead of duplicating match cards', () => 
 
 test('league home shows a Top 4 prediction ranking below recent matches', () => {
   assert.match(ligaPage, /Letzte Partien[\s\S]*Top 4 · Tipprangliste[\s\S]*id="home-prediction-ranking"/);
-  assert.match(ligaPage, /id="home-prediction-ranking-link"[^>]*href="tipp\/#tippuebersicht"[^>]*>Zur Tipprangliste<\/a>/);
+  assert.match(ligaPage, /id="home-prediction-ranking-link"[^>]*href="tipp\/index\.html\?bereich=tippuebersicht"[^>]*>Zur Tipprangliste<\/a>/);
   assert.match(ligaScript, /get_prediction_leaderboard/);
   assert.match(ligaScript, /getHomePredictionRankingEntries\(homePredictionLeaderboard, authenticatedUserId\)/);
   assert.match(ligaScript, /entry\.display_name/);
   assert.match(ligaScript, /Number\(entry\.points\) \|\| 0/);
   assert.match(ligaScript, /PadelSeasonRouting\.getSeasonUrl\(selectedSeason\.id, 'tipp'\)/);
-  assert.match(ligaScript, /predictionRankingUrl\.hash = 'tippuebersicht'/);
-  assert.match(pageScript, /\['tippstart', 'tippuebersicht', 'tipptabelle', 'tippen', 'tippinfos'\]\.includes\(requestedSection\)/);
+  assert.match(ligaScript, /PadelSeasonRouting\.getSectionUrl\(\s*selectedSeason\.id, 'tippuebersicht', \{ area: 'tipp' \}/);
+  assert.match(pageScript, /showSection\(window\.PadelSeasonRouting\.getRequestedSection\('tipp'\)\)/);
   assert.match(decisions, /direkt unter „Letzte Partien“ eine Top-4-Kurzrangliste[\s\S]*angemeldete Konto außerhalb der Top 4/);
 });
 
@@ -127,27 +127,7 @@ test('prediction rankings reuse company badges with short labels only', () => {
   assert.match(decisions, /Firmen-Icon/);
 });
 
-test('prediction rankings show only the previous PadelTipp winner achievement', () => {
-  assert.match(previousWinnerMigration, /previous_prediction_winner boolean/);
-  assert.match(previousWinnerMigration, /previous_prediction_season_label text/);
-  assert.match(previousWinnerMigration, /season\.completed_at is not null/);
-  assert.match(previousWinnerMigration, /season\.counts_for_profile/);
-  assert.match(previousWinnerMigration, /season\.visual_theme <> 'cup'/);
-  assert.match(previousWinnerMigration, /order by season\.starts_on desc nulls last, season\.completed_at desc, season\.id[\s\S]*limit 1/);
-  assert.match(previousWinnerMigration, /cross join lateral private\.get_prediction_leaderboard_rows\(previous_season\.id\)/);
-  assert.match(previousWinnerMigration, /previous_entry\.points desc,[\s\S]*previous_entry\.exact_count desc,[\s\S]*previous_entry\.tendency_count desc/);
-  assert.doesNotMatch(previousWinnerMigration, /player_achievements|previous_league_achievement|final_four/);
-  assert.match(script, /previous_prediction_rank/);
-  assert.match(script, /prediction-account-type-icon\$\{podiumClass\}/);
-  assert.doesNotMatch(script, /renderPreviousPredictionWinnerIcon/);
-  assert.match(style, /\.prediction-account-type-icon\.r1 \{ color: var\(--gold\); \}/);
-  assert.match(style, /\.prediction-account-type-icon\.r2 \{ color: var\(--silver\); \}/);
-  assert.match(style, /\.prediction-account-type-icon\.r3 \{ color: var\(--bronze\); \}/);
-  assert.match(style, /\.prediction-rank-account \.prediction-company-badge \{[\s\S]*margin-left: 4px;/);
-  assert.match(decisions, /Firmen-Icon/);
-});
-
-test('prediction rankings show only the previous PadelTipp winner achievement', () => {
+test('prediction rankings highlight the previous PadelTipp podium', () => {
   assert.match(previousWinnerMigration, /previous_prediction_winner boolean/);
   assert.match(previousWinnerMigration, /previous_prediction_season_label text/);
   assert.match(previousWinnerMigration, /season\.completed_at is not null/);
@@ -270,13 +250,6 @@ test('dashboard uses independent left and right columns and keeps the start page
   assert.match(pageScript, /const sections = \[\s*'tippstart',/);
   assert.match(decisions, /Startseite steht als nicht eigens beschrifteter erster Bereich davor/);
   assert.match(decisions, /aktuelle veröffentlichte PadelPost-Artikel[\s\S]*„Weiterlesen“ klappt ihn direkt auf der Tippseite vollständig aus/);
-});
-
-test('the dashboard follows the containerless four-rem layout', () => {
-  const blockStyle = style.match(/\.prediction-overview-block \{[^}]*\}/)?.[0] || '';
-  assert.doesNotMatch(blockStyle, /border|background|padding|border-radius/);
-  assert.match(style, /\.prediction-overview-grid \{[\s\S]*?gap: var\(--section-gap\);/);
-  assert.match(decisions, /freie Blöcke ohne Kartenhintergründe oder Außenrahmen und mit vier Rem Abstand/);
 });
 
 test('tipping styles stay a separate stylesheet that only the tipping page loads', () => {

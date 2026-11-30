@@ -46,8 +46,13 @@ test('PostgreSQL: booking order, rebooking, precision, permissions and shared ca
     await db.exec("set request.jwt.claim.role = 'authenticated'");
     await assert.rejects(record('unauthorized', false, '2099-10-05T12:00:00Z'));
     await db.exec("set request.jwt.claim.role = 'service_role'");
-    assert.equal((await db.query(`select has_function_privilege('anon',
-      'public.record_court_booking(text,text,text,text,timestamptz,timestamptz,boolean,timestamptz,integer)', 'execute') as allowed`)).rows[0].allowed, false);
+    for (const role of ['anon', 'authenticated']) {
+      const { rows: [permissions] } = await db.query(`select
+        has_function_privilege($1, 'public.record_court_booking(text,text,text,text,timestamptz,timestamptz,boolean,timestamptz,integer)', 'execute') as record,
+        has_function_privilege($1, 'public.record_court_booking_with_match(text,text,text,text,timestamptz,timestamptz,boolean,timestamptz,integer,text,integer,text)', 'execute') as assign,
+        has_table_privilege($1, 'private.court_bookings', 'select') as read`, [role]);
+      assert.deepEqual(permissions, { record: false, assign: false, read: false }, role);
+    }
     // An assigned booking creates one shared task, resolved by any participant.
     await db.exec(`insert into auth.users (id, email, email_confirmed_at) values
         ('00000000-0000-0000-0000-000000000001', 'p1@example.com', now()),
@@ -66,6 +71,7 @@ test('PostgreSQL: booking order, rebooking, precision, permissions and shared ca
     const cancellation = await record(null, true, '2099-10-05T14:00:00Z', 1, 90, 'Indoor H3', 'Headsquare United');
     assert.equal(cancellation.bookingId, assigned.bookingId);
     assert.equal(cancellation.status, 'cancelled');
+    assert.equal((await db.query("select * from public.get_my_court_bookings('2099-10-06'::date)")).rows.some(row => row.booking_id === assigned.bookingId), false);
     assert.equal((await db.query('select * from public.get_my_court_booking_cancellation_tasks()')).rows.length, 1);
     await db.exec(`insert into auth.users (id, email, email_confirmed_at) values
       ('00000000-0000-0000-0000-000000000003', 'admin@example.com', now()),

@@ -5,14 +5,16 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+const profileComparisonSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'profile-comparison.js'), 'utf8');
 const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
 
 test('result overview neither loads nor renders per-match Elo adjustments', () => {
   // Nur der Profilvergleich liest Elo-Stände direkt, um Elo vor der Partie und aktuelles Elo zu bestimmen.
-  const eloChangeQueries = appSource.match(/\.from\(['"]match_elo_changes['"]\)/g) || [];
-  assert.equal(eloChangeQueries.length, 1);
-  const compareLoader = appSource.slice(appSource.indexOf('async function loadPlayerProfileCompareElo('));
-  assert.match(compareLoader.slice(0, compareLoader.indexOf('\n}\n')), /\.from\(['"]match_elo_changes['"]\)/);
+  const eloChangeQuery = /\.from\(['"]match_elo_changes['"]\)/;
+  assert.doesNotMatch(appSource, eloChangeQuery);
+  assert.equal(Array.from(profileComparisonSource.matchAll(new RegExp(eloChangeQuery, 'g'))).length, 1);
+  const compareLoader = profileComparisonSource.match(/^async function loadPlayerProfileCompareElo\([\s\S]*?^\}/m)?.[0] || '';
+  assert.match(compareLoader, eloChangeQuery);
   assert.doesNotMatch(appSource, /mc-elo-changes/);
   assert.doesNotMatch(styleSource, /mc-elo-changes/);
 });
@@ -111,7 +113,11 @@ test('account tasks require four distinct players assigned as two complete teams
       }
     }
   };
-  const context = vm.createContext({ state, isPlayerAccount: () => true, renderTrainingForm() {} });
+  const context = vm.createContext({
+    state,
+    isPlayerAccount: () => true,
+    document: { getElementById: () => null }
+  });
   for (const name of ['hasCompleteMatchLineup', 'loadPlayerTools']) {
     const fn = source.match(new RegExp(`  (?:async )?function ${name}\\([^]*?\\n  }`));
     assert.ok(fn);

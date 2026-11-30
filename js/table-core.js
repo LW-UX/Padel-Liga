@@ -29,6 +29,11 @@
     });
   }
 
+  function getVisibleRankingSortMode(table, sortAttribute, activeMode) {
+    const header = table.querySelector(`[${sortAttribute}="${activeMode}"]`)?.closest('th');
+    return header && window.getComputedStyle(header).display === 'none' ? 'points' : activeMode;
+  }
+
   function getRankingRowPositions(container, rowSelector, entryDatasetKey = 'rankingEntry') {
     if (!container?.querySelectorAll) return null;
 
@@ -83,6 +88,7 @@
   const api = Object.freeze({
     renderPlayerProfileRowAttributes,
     updateSortHeaders,
+    getVisibleRankingSortMode,
     getRankingRowPositions,
     animateRankingRows,
     getDeltaClass,

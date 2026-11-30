@@ -12,30 +12,6 @@ function loadWindowScript(file) {
   return window;
 }
 
-test('Winter 2026 is the repository default season', () => {
-  const { PADEL_SEASONS } = loadWindowScript('data/seasons.js');
-  const winter = PADEL_SEASONS.find(season => season.default);
-
-  assert.equal(winter?.id, '2026-winter');
-  assert.equal(winter.databaseId, 'winter-2026');
-  assert.equal(winter.label, 'Winter 2026');
-});
-
-test('the cleanup removes Winter participants and the automation keeps Sommer active', () => {
-  const cleanupMigration = fs.readFileSync(
-    path.join(repositoryRoot, 'supabase/migrations/20260922110000_clear_winter_2026_players.sql'),
-    'utf8'
-  );
-  const automationMigration = fs.readFileSync(
-    path.join(repositoryRoot, 'supabase/migrations/20260902120000_season_tournament_automation.sql'),
-    'utf8'
-  );
-
-  assert.match(cleanupMigration, /delete from public\.season_players\s+where season_id = 'winter-2026'/);
-  assert.match(automationMigration, /tournament_mode = 'direct_final_four'[\s\S]*is_active = true[\s\S]*where id = '2026'/);
-  assert.match(automationMigration, /tournament_mode = 'top8_semifinals'[\s\S]*regular_schedule_locked = false[\s\S]*is_active = false[\s\S]*where id = 'winter-2026'/);
-});
-
 test('the test season is hidden from pickers but remains available by direct URL', () => {
   const { PADEL_SEASONS } = loadWindowScript('data/seasons.js');
   const testSeason = PADEL_SEASONS.find(season => season.id === '2026-test');

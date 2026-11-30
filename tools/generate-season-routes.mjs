@@ -53,9 +53,14 @@ writeLeaguePage('', 'konto');
 
 for (const season of context.window.PADEL_SEASONS || []) {
   if (!season.route) continue;
-  writePage('tipp/index.html', path.join(outputRoot, 'tipp', season.route, 'index.html'), '../');
   const seasonMatches = await loadDatabaseMatches(season);
   for (const route of season.default ? [season.route, ''] : [season.route]) {
+    for (const slug of Object.values(context.window.PadelSeasonRouting.TIP_SECTION_PATHS)) {
+      const segments = [route, slug].filter(Boolean);
+      if (segments.length) {
+        writePage('tipp/index.html', path.join(outputRoot, 'tipp', ...segments, 'index.html'), '../'.repeat(segments.length));
+      }
+    }
     // Die Startseite liegt bereits im Repository; nur die zusätzlichen Einstiege erzeugen.
     if (route) writeLeaguePage(route);
     for (const slug of Object.values(context.window.PadelSeasonRouting.SECTION_PATHS).filter(Boolean)) {

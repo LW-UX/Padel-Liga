@@ -514,6 +514,11 @@ function isCompletedSeasonMatch(match) {
     && match?.saetze !== null && match?.saetze !== undefined);
 }
 
+function getLeagueMatchProgress() {
+  const matches = PADEL_DATA.matches.filter(match => getMatchStage(match) === 'league');
+  return `${matches.filter(isCompletedSeasonMatch).length}/${matches.length}`;
+}
+
 function hasAssignedMatchPlayers(match) {
   return match?.team1?.playerIds?.length === 2 && match?.team2?.playerIds?.length === 2;
 }
@@ -1062,9 +1067,9 @@ function applySeasonMetadata() {
   window.PadelPredictionBadge?.setSeason(PADEL_DATA, selectedSeason.databaseId || selectedSeason.id);
   const homePredictionRankingLink = document.getElementById('home-prediction-ranking-link');
   if (homePredictionRankingLink) {
-    const predictionRankingUrl = window.PadelSeasonRouting.getSeasonUrl(selectedSeason.id, 'tipp');
-    predictionRankingUrl.hash = 'tippuebersicht';
-    homePredictionRankingLink.href = predictionRankingUrl.href;
+    homePredictionRankingLink.href = window.PadelSeasonRouting.getSectionUrl(
+      selectedSeason.id, 'tippuebersicht', { area: 'tipp' }
+    ).href;
   }
   window.dispatchEvent(new CustomEvent('padel:season-ready', {
     detail: {
@@ -3780,12 +3785,6 @@ document.addEventListener('click', event => {
     return;
   }
 
-  const homeArticleControl = event.target.closest('[data-expand-home-article]');
-  if (homeArticleControl) {
-    expandHomeArticle();
-    return;
-  }
-
   const infoArticleControl = event.target.closest('[data-expand-info-article]');
   if (infoArticleControl) {
     expandInfoArticle(Number(infoArticleControl.dataset.expandInfoArticle));
@@ -4972,16 +4971,17 @@ function getDrawFactorAdjustedRank(player, rankMap, referenceRankMap) {
 }
 
 function renderRanking() {
-  updateRankingSortHeaders();
   updateRankingViewToggle();
   const table = document.getElementById('ranking-table');
   const tableWrap = table.closest('.ranking-main-wrap');
   const body = document.getElementById('rl-body');
   const previousPositions = getRankingRowPositions(body, '.ranking-row');
-  table.dataset.rankingSort = rankingSortMode;
   tableWrap.dataset.rankingView = rankingViewMode;
   table.classList.toggle('expanded', rankingViewMode === 'expanded');
   table.classList.toggle('compact', rankingViewMode === 'compact');
+  rankingSortMode = window.PadelTable.getVisibleRankingSortMode(table, 'data-ranking-sort', rankingSortMode);
+  table.dataset.rankingSort = rankingSortMode;
+  updateRankingSortHeaders();
 
   const withStats = getRankedPlayers(PADEL_DATA.matches, rankingSortMode);
   const rankMap = getRankingPositionMap('points');
@@ -4991,7 +4991,7 @@ function renderRanking() {
   const gamesNote = maximumLeagueMatches > 0 ? `Spiele: ${maximumLeagueMatches}` : '';
   const withGamesNote = (...parts) => parts.filter(Boolean).join('  |  ');
   const showMarcoAbsence = normalizeSeasonId(PADEL_DATA.id) === '2026-sommer';
-  document.getElementById('rl-meta').textContent = withStats.length + ' Spieler';
+  document.getElementById('rl-meta').textContent = getLeagueMatchProgress();
   const sortNotes = {
     points: getCompetitionConfig().qualificationPlaces
       ? withGamesNote(`Top ${getCompetitionConfig().qualificationPlaces}: Qualifikationsplätze`, gamesNote, 'Sortierung: Punkte · Spiel-Differenz · gewonnene Spiele')
@@ -5238,11 +5238,12 @@ function renderAllTimeRanking() {
 
   const previousPositions = getRankingRowPositions(body, '.ranking-row');
   updateAllTimeRankingViewToggle();
-  updateAllTimeRankingSortHeaders();
-  table.dataset.rankingSort = allTimeRankingSortMode;
   tableWrap.dataset.rankingView = allTimeRankingViewMode;
   table.classList.toggle('expanded', allTimeRankingViewMode === 'expanded');
   table.classList.toggle('compact', allTimeRankingViewMode === 'compact');
+  allTimeRankingSortMode = window.PadelTable.getVisibleRankingSortMode(table, 'data-all-time-ranking-sort', allTimeRankingSortMode);
+  table.dataset.rankingSort = allTimeRankingSortMode;
+  updateAllTimeRankingSortHeaders();
 
   const isLeagueScope = allTimeRankingScope === 'league';
   document.querySelectorAll('[data-all-time-ranking-scope]').forEach(button => {
@@ -5556,30 +5557,6 @@ function renderHomeTrainingCard(training, { recent = false } = {}) {
     <div class="mini-training-players">${participantLinks.join('')}</div>
     <div class="hint mini-training-summary">${recent ? `${escapeHtml(roundLabel)} · ${escapeHtml(setLabel)}` : '4 Teilnehmer'}</div>
   </div>`;
-}
-
-function getCurrentArticle() {
-  const articles = PADEL_DATA.articles || [];
-  const todayKey = toDateKey(new Date());
-  const publishedArticles = articles.filter(article => Array.isArray(article.body) && article.body.length);
-  const current = publishedArticles.find(article => {
-    if (!article.startDate && !article.endDate) return false;
-    const start = article.startDate || '0000-01-01';
-    const end = article.endDate || '9999-12-31';
-    return start <= todayKey && todayKey <= end;
-  });
-
-  if (current) return current;
-
-  return publishedArticles.reduce((latest, article) => {
-    const articleStart = article.startDate || article.endDate;
-    if (articleStart && articleStart > todayKey) return latest;
-    if (!latest) return article;
-
-    const articleDate = article.endDate || article.startDate || '';
-    const latestDate = latest.endDate || latest.startDate || '';
-    return articleDate >= latestDate ? article : latest;
-  }, null) || publishedArticles[0] || null;
 }
 
 function formatArticleMeta(meta) {
@@ -5925,13 +5902,6 @@ function renderHome() {
     if (finalFourEntryMatchId) finalFourLink.dataset.liveOpenMatch = finalFourEntryMatchId;
     else delete finalFourLink.dataset.liveOpenMatch;
   }
-
-  document.getElementById('home-articles').innerHTML = `
-    <div class="home-article-preview" id="home-article-preview">
-      ${getCurrentArticle() ? renderArticleCard(getCurrentArticle()) : '<div class="hint">Noch keine PadelPost-Ausgabe für diese Saison.</div>'}
-    </div>
-    <button class="text-link article-readmore" id="article-readmore" data-expand-home-article>Weiterlesen</button>
-  `;
 
   const homeRankingEntries = getHomeRankingEntries(
     getRankedPlayers(),
@@ -6713,11 +6683,6 @@ function renderStatistik() {
   renderSetDominance();
 }
 
-function expandHomeArticle() {
-  document.getElementById('home-article-preview').classList.add('expanded');
-  document.getElementById('article-readmore').style.display = 'none';
-}
-
 function sectionId(title) {
   return title.toLowerCase()
     .replace(/ä/g, 'ae')
@@ -7276,9 +7241,7 @@ function renderPartien({ animateSort = false } = {}) {
     return;
   }
 
-  const regularMatches = PADEL_DATA.matches.filter(match => getMatchStage(match) === 'league');
-  const played = regularMatches.filter(isCompletedSeasonMatch).length;
-  document.getElementById('sp-meta').textContent = `${played}/${regularMatches.length}`;
+  document.getElementById('sp-meta').textContent = getLeagueMatchProgress();
   const visibleMatches = PADEL_DATA.matches.filter(matchesCurrentMatchScope);
   const spielplan = document.getElementById('spielplan');
   const spielplanHtml = matchSortMode === 'date'
@@ -9552,6 +9515,7 @@ mobileViewportQuery.addEventListener?.('change', () => {
       .forEach(matchPlan => matchPlan.classList.remove('played-details-visible'));
   }
   invalidateSections(['rangliste']);
+  if (renderedSections.has('verlauf') && isAllTimeStatistics()) renderAllTimeRanking();
   renderActiveSection();
 });
 

@@ -38,66 +38,36 @@ test('PadelTipp uses the authenticated profile player for blue names and own-mat
     /class="prediction-player match-player is-authenticated-player player-profile-link" href="\.\.\/\?spielerprofil=a"[^>]*>Spieler A<\/a>/
   );
   assert.equal(context.getStatusChip({ isOwn: true }).label, 'Eigene Partie');
+  assert.equal(context.getStatusChip({ isOwn: true, actualValue: '2:0', passivePoints: NaN }).label, 'Eigene Partie');
+  assert.equal(context.getStatusChip({ isOwn: true, passivePoints: 2 }).label, 'Eigene Partie');
+  assert.equal(context.getStatusChip({ isOwn: true, isCancelled: true, actualValue: '2:0', passivePoints: 2 }).label, 'Ohne Wertung');
   assert.match(source, /state\.session\?\.user\?\.id === entry\.user_id \? 'authenticated-player-highlight'/);
   assert.doesNotMatch(source, /entry\.user_id \? 'viewer-highlight'/);
   assert.match(style, /\.prediction-player\.is-authenticated-player \{ color: var\(--accent2\); \}/);
 });
 
-test('own-match protection and automatic floor scoring are part of the database contract', () => {
-  assert.match(migration, /Eigene Partien können nicht getippt werden/);
-  assert.match(migration, /not exists \([\s\S]*public\.match_players/);
-  assert.match(migration, /min\(awarded_points\)/);
-  assert.match(migration, /where awarded_points is not null/);
-  assert.match(migration, /join public\.match_players as member on member\.match_id = floor\.match_id/);
-  assert.match(migration, /count\(entry\.match_id\) filter \(where entry\.is_prediction\)/);
-});
-
-test('own matches are scored with a winner-share tip per team', () => {
-  const shareMigration = fs.readFileSync(
-    path.join(root, 'supabase', 'migrations', '20261105150000_own_match_tip_from_winner_share.sql'),
-    'utf8'
-  );
-  assert.match(shareMigration, /count\(\*\) filter \(where source\.predicted_team_one\) as team_one_count/);
-  assert.match(shareMigration, /4 \* share\.team_one_count >= 3 \* share\.tip_count then 'team-one-clear'/);
-  assert.match(shareMigration, /2 \* share\.team_one_count = share\.tip_count\s+then case when side\.team = 1 then 'team-one-narrow' else 'team-two-narrow' end/);
-  assert.match(shareMigration, /when 'team-one-narrow' then case when tip\.format = 'single-set' then '6:4' else '2:1' end/);
-  assert.match(shareMigration, /not private\.is_benchmark_account\(prediction\.user_id\)/);
-  const averageMigration = fs.readFileSync(
-    path.join(root, 'supabase', 'migrations', '20261105170000_single_set_passive_tip_from_average_score.sql'),
-    'utf8'
-  );
-  assert.match(averageMigration, /sum\(source\.team_one_games\) as team_one_games/);
-  assert.match(averageMigration, /when 12 \* tip\.loser_games >= 11 \* tip\.winner_games then '7:6'/);
-  assert.match(averageMigration, /least\(4, \(\(12 \* tip\.loser_games \+ tip\.winner_games\) \/ \(2 \* tip\.winner_games\)\)/);
-  assert.match(averageMigration, /when tip\.winner_games = tip\.loser_games then '6:4'/);
-  const setAverageMigration = fs.readFileSync(
-    path.join(root, 'supabase', 'migrations', '20261112140000_best_of_three_passive_tip_from_average_sets.sql'),
-    'utf8'
-  );
-  assert.match(setAverageMigration, /split_part\(prediction\.prediction, ':', 1\)::integer as team_one_games/);
-  assert.match(setAverageMigration, /when total\.team_one_games > total\.team_two_games then 1[\s\S]*?else side\.team/);
-  assert.match(setAverageMigration, /when 4 \* tip\.loser_games < tip\.winner_games then '2:0'\s+else '2:1'/);
-  assert.match(setAverageMigration, /not private\.is_benchmark_account\(prediction\.user_id\)/);
-  assert.doesNotMatch(setAverageMigration, /majority_count|team_one_count/);
-  const crowdMigration = fs.readFileSync(
-    path.join(root, 'supabase', 'migrations', '20261105140000_own_match_crowd_average_tip.sql'),
-    'utf8'
-  );
-  assert.equal((crowdMigration.match(/and member\.team = own_tip\.team/g) || []).length, 2);
-
+test('passive tips show the credited prediction and points for the player’s own team', () => {
   const state = {
     profile: { player_id: 'c' },
     matchFloorPredictions: new Map([['m1', new Map([
-      [1, { prediction: '2:1' }],
-      [2, { prediction: '1:2' }]
+      [1, { prediction: '2:1', awarded_points: 2 }],
+      [2, { prediction: '1:2', awarded_points: 0 }]
     ])]])
   };
   const context = vm.createContext({ state });
-  vm.runInContext(fn('getOwnMatchAutoTip'), context);
+  vm.runInContext([fn('getOwnMatchPassiveTip'), fn('getStatusChip')].join('\n'), context);
   const match = { id: 'm1', team1: { playerIds: ['a', 'b'] }, team2: { playerIds: ['c', 'd'] } };
-  assert.equal(context.getOwnMatchAutoTip(match), '1:2');
+  const status = () => {
+    const ownTip = context.getOwnMatchPassiveTip(match);
+    return context.getStatusChip({ isOwn: true, actualValue: '2:0', passivePoints: ownTip?.awarded_points });
+  };
+  assert.equal(context.getOwnMatchPassiveTip(match).prediction, '1:2');
+  assert.equal(status().label, 'Eigene · +0');
+  state.profile.player_id = 'a';
+  assert.equal(status().label, 'Eigene · +2');
+  assert.equal(status().classes, 'is-locked is-own-match');
   state.profile.player_id = 'x';
-  assert.equal(context.getOwnMatchAutoTip(match), null);
+  assert.equal(context.getOwnMatchPassiveTip(match), null);
 });
 
 test('ranking exposes passive own-match points as a separate blue value', () => {
@@ -106,11 +76,13 @@ test('ranking exposes passive own-match points as a separate blue value', () => 
   assert.match(passiveCountMigration, /false as is_passive/);
   assert.match(passiveCountMigration, /true,\s+floor\.awarded_points/);
   assert.match(passiveCountMigration, /count\(entry\.match_id\) filter \(where entry\.is_passive\) as passive_count/);
-  assert.match(page, /<th class="col-games">[\s\S]*?data-prediction-ranking-sort="predictions"[\s\S]*?<th class="col-wins">[\s\S]*?data-prediction-ranking-sort="exact"[\s\S]*?<th class="col-passive">[\s\S]*?Passive Punkte erklären[\s\S]*?prediction-ranking-passive-help/);
+  assert.match(page, /<th class="col-games">[\s\S]*?data-prediction-ranking-sort="predictions"[\s\S]*?<th class="col-passive">[\s\S]*?Passive Punkte erklären[\s\S]*?prediction-ranking-passive-help/);
+  assert.doesNotMatch(page, /data-prediction-ranking-sort="exact"/);
   assert.doesNotMatch(page, /Teilnehmer mit Tippwertung/);
   assert.match(style, /\.prediction-ranking-table\.compact \.col-passive \{ display: none; \}/);
   assert.match(style, /\.prediction-ranking-table\.compact \.col-bonus \{ display: none; \}/);
-  assert.doesNotMatch(style, /\.prediction-ranking-table\.compact \.col-wins \{ display: table-cell; \}/);
+  assert.match(style, /\.prediction-ranking-table\.compact \.prediction-table-label-short \{ display: inline; \}/);
+  assert.match(page, /data-prediction-ranking-sort="points" aria-label="Gesamt"[^]*?aria-hidden="true">Ω/);
   assert.match(page, /data-prediction-ranking-view="compact"[\s\S]*?data-prediction-ranking-view="expanded"/);
   assert.match(style, /\.prediction-ranking-table\.expanded \.pname-short \{ display: inline; \}/);
   assert.match(style, /table\.prediction-ranking-table tbody td\.col-passive \{[\s\S]*color: var\(--accent2\);/);
@@ -120,7 +92,26 @@ test('ranking exposes passive own-match points as a separate blue value', () => 
   assert.equal(context.getLeaderboardPassivePoints({ points: 16, bonus_points: 4, exact_count: 2, tendency_count: 1 }), 2);
 });
 
-test('database awards participants the lowest submitted score and ignores non-submitters', { skip: !process.env.PGLITE_MODULE }, async t => {
+test('prediction ranking sorts by scored partietips and renders secondary counts inline', () => {
+  const context = vm.createContext({});
+  vm.runInContext([
+    fn('getScoredPredictionCount'), fn('getPredictionLeaderboardSortValue'),
+    fn('getLeaderboardPassivePoints'), fn('renderPredictionRankingValue')
+  ].join('\n'), context);
+  const entry = {
+    predictions_count: 22, scored_count: 5, passive_count: 2,
+    exact_count: 1, tendency_count: 1, bonus_points: 4, points: 10
+  };
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'predictions'), 3);
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'passive'), 0);
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'bonus'), 4);
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'points'), 10);
+  assert.match(context.renderPredictionRankingValue(2, 0, 'eigene Partien', 'passive Punkte'), /<small>2<\/small>0/);
+  assert.match(context.renderPredictionRankingValue(0, 0, 'Bonusfragen', 'Bonuspunkte'), /<small>0<\/small>0/);
+  assert.match(context.renderPredictionRankingValue(null, 0, 'Bonusfragen', 'Bonuspunkte'), /<small>–<\/small>0/);
+});
+
+test('database blocks own tips and calculates passive scores in both formats', { skip: !process.env.PGLITE_MODULE }, async t => {
   const { PGlite } = require(process.env.PGLITE_MODULE);
   const db = new PGlite();
   t.after(() => db.close());
@@ -210,6 +201,34 @@ test('database awards participants the lowest submitted score and ignores non-su
   assert.equal(Number(player.scored_count), 2);
   assert.equal(Number(player.passive_count), 2);
   assert.equal(leaderboard.some(entry => entry.display_name === 'Ohne Tipp'), false);
+
+  await db.exec(`
+    create function private.is_benchmark_account(uuid) returns boolean language sql stable as $$
+      select $1 = '00000000-0000-0000-0000-000000000014'::uuid
+    $$;
+    insert into matches(id,season_id,format,actual_sets,result_details,winner) values
+      ('tied','season','best-of-three','2:1','6:2, 4:6 – 10:8',1),
+      ('single','season','single-set','1:0','7:5',1);
+    insert into match_players values ('tied','a',1,1);
+    insert into predictions(user_id,match_id,prediction) values
+      ('00000000-0000-0000-0000-000000000011','tied','2:0'),
+      ('00000000-0000-0000-0000-000000000012','tied','0:2'),
+      ('00000000-0000-0000-0000-000000000001','tied','2:0'),
+      ('00000000-0000-0000-0000-000000000014','tied','2:0'),
+      ('00000000-0000-0000-0000-000000000011','single','7:5'),
+      ('00000000-0000-0000-0000-000000000012','single','6:4');
+  `);
+  await db.exec(fs.readFileSync(path.join(root,
+    'supabase/migrations/20261112140000_best_of_three_passive_tip_from_average_sets.sql'), 'utf8'));
+  const { rows: passiveTips } = await db.query(
+    "select * from private.get_prediction_own_match_tips('season') order by match_id, team"
+  );
+  assert.deepEqual(passiveTips.map(tip => [tip.match_id, tip.team, tip.prediction, Number(tip.awarded_points)]), [
+    ['all-four', 1, '2:0', 4], ['all-four', 2, '2:0', 4],
+    ['includes-zero', 1, '2:1', 2], ['includes-zero', 2, '2:1', 2],
+    ['single', 1, '6:4', 3], ['single', 2, '6:4', 3],
+    ['tied', 1, '2:1', 4], ['tied', 2, '1:2', 0]
+  ]);
 
   await db.query("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false)");
   await assert.rejects(

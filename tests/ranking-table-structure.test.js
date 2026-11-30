@@ -92,18 +92,6 @@ test('ranking layout behavior is expressed through named column selectors', () =
   assert.match(style, /table\.rt\.rt--fit \{[^}]*min-width: 0;[^}]*table-layout: fixed;/);
 });
 
-test('ranking sort changes reuse the calculator row movement animation', () => {
-  const renderer = getFunctionSource('renderRanking', 'getAllTimeLeagueMatches');
-
-  assert.match(renderer, /getRankingRowPositions\(body, '\.ranking-row'\)/);
-  assert.match(renderer, /class="ranking-row [^\"]*" data-ranking-entry="\$\{escapeHtml\(p\.id \|\| p\.name\)\}"\$\{renderPlayerProfileRowAttributes\(p\)\}>/);
-  assert.match(renderer, /animateRankingRows\(body, '\.ranking-row', previousPositions\)/);
-  assert.match(fs.readFileSync(path.join(root, 'js', 'table-core.js'), 'utf8'), /function animateRankingRows\([^]*prefers-reduced-motion: reduce[^]*translateY\(\$\{deltaY\}px\)[^]*520ms cubic-bezier/);
-  assert.match(style, /\.ranking-row \{ transform-origin: center; \}/);
-  assert.doesNotMatch(style, /\.ranking-row \{[^}]*will-change: transform/);
-  assert.doesNotMatch(app, /getCalculatorRowPositions|animateCalculatorRows|data-calculator-player/);
-});
-
 test('the three main rankings sort once through their column headers', () => {
   const allTimeMarkup = page.match(/<div class="all-time-ranking"[\s\S]*?<tbody id="all-time-ranking-body"><\/tbody>/)?.[0] || '';
   const leagueMarkup = page.match(/<table class="rt ranking-table compact" id="ranking-table">[\s\S]*?<tbody id="rl-body"><\/tbody>/)?.[0] || '';

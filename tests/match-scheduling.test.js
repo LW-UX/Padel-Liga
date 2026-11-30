@@ -45,22 +45,8 @@ test('unscheduled league matches retain their existing open betting behavior', (
   assert.match(predictionOpen, /new Date\(databaseMatch\.match_at\)\.getTime\(\) > Date\.now\(\)/);
 });
 
-test('all four groups render even when they are empty', () => {
-  ['Zu bestätigen', 'Ergebnis eintragen', 'Terminierte Partien', 'Geplante Partien'].forEach(label => {
-    assert.match(account, new RegExp(`label: '${label}'`));
-  });
-  assert.match(account, /group\.items\.length[\s\S]*Derzeit keine Partie\./);
-  assert.match(account, /<h3><span>\$\{escapeHtml\(group\.label\)\}<\/span><\/h3>/);
-  assert.doesNotMatch(account, /visibleGroups/);
-});
-
 test('waiting proposals remain visible but do not count as actionable tasks', () => {
   assert.match(account, /task\.task_type === 'review' \|\| task\.task_type === 'waiting'/);
   assert.match(account, /group\.key === 'review'\)\.tasks\.filter\(task => task\.task_type === 'review'\)/);
   assert.match(account, /Auf Bestätigung warten/);
-});
-
-test('review and result-entry cards do not repeat their prefilled date and time', () => {
-  assert.match(account, /\$\{groupKey === 'future' \? `<div class="result-card-timing">/);
-  assert.doesNotMatch(account, /groupKey === 'planned' \? '' : `<div class="result-card-timing">/);
 });

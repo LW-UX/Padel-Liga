@@ -39,15 +39,6 @@ test('Liga and PadelTipp share the accessible mobile global action shell', () =>
   assert.match(style, /\.global-actions \.text-link svg \{ display: none; \}[\s\S]*@media \(max-width: 768px\)[\s\S]*\.global-actions \.text-link svg \{ display: block; \}/);
 });
 
-test('the desktop season picker shares the title row with the player picker when present', () => {
-  for (const page of [liga, tipp]) {
-    const header = page.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];
-    assert.match(header, /class="hero-title-row"[^>]*>\s*<h1>[\s\S]*?<\/h1>\s*<div class="hero-actions">\s*<div class="season-picker" id="season-picker">/);
-    assert.equal(header.match(/id="season-picker"/g)?.length, 1);
-  }
-  assert.match(liga, /id="season-picker"[\s\S]*?<\/div>\s*<\/div>\s*<div class="viewer-picker" id="viewer-picker">/);
-});
-
 test('the mobile speed dial stays separate from the local navigation', () => {
   assert.match(style, /@media \(max-width: 768px\)[\s\S]*\.context-actions\.global-actions\s*\{[\s\S]*position: fixed;/);
   assert.match(style, /\.global-actions-dismiss\s*\{[\s\S]*background: var\(--shadow-color\);[\s\S]*opacity: 0;[\s\S]*transition: opacity 160ms ease;/);

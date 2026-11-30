@@ -17,10 +17,6 @@
       || options[0];
   }
 
-  function normalizeLegacySeasonUrl() {
-    window.PadelSeasonRouting.normalizeCurrentUrl('tipp');
-  }
-
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -131,16 +127,130 @@
     const navigationPinned = Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
     if (id !== 'tippen' && ligaDetailFrame.element) closeLigaDetail();
     document.querySelectorAll('main > .section').forEach(section => section.classList.toggle('active', section.id === id));
-    document.querySelectorAll('nav.site-nav button').forEach(button => button.classList.toggle('active', button.dataset.tipNav === id));
+    document.querySelectorAll('nav.site-nav a[data-section]').forEach(link => {
+      const active = link.dataset.section === id;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
     if (navigationPinned) window.scrollTo({ top: document.querySelector('.site-header')?.offsetHeight || 0, behavior: 'instant' });
     window.PadelTippspiel?.onSectionShown?.(id);
   }
 
-  function bindNavigation() {
+  function bindRankingHelp() {
+    let active = null;
+    let pinned = false;
+
+    function close() {
+      if (!active) return;
+      active.tooltip.hidden = true;
+      active.button.setAttribute('aria-expanded', 'false');
+      active = null;
+      pinned = false;
+    }
+
+    function position() {
+      if (!active) return;
+      const { button, tooltip, wrap } = active;
+      const anchor = button.getBoundingClientRect();
+      const bounds = wrap.getBoundingClientRect();
+      const margin = 12;
+      const width = document.documentElement.clientWidth;
+      if (!anchor.width || anchor.right <= bounds.left || anchor.left >= bounds.right
+        || anchor.bottom <= 0 || anchor.top >= window.innerHeight) {
+        close();
+        return;
+      }
+      tooltip.style.left = `${Math.max(margin, Math.min(anchor.right - tooltip.offsetWidth, width - tooltip.offsetWidth - margin))}px`;
+      const bottom = anchor.bottom + 8;
+      const top = bottom + tooltip.offsetHeight <= window.innerHeight - margin
+        ? bottom : Math.max(margin, anchor.top - tooltip.offsetHeight - 8);
+      tooltip.style.top = `${top}px`;
+    }
+
+    document.querySelectorAll('[data-prediction-ranking-help]').forEach(button => {
+      const tooltip = document.getElementById(button.getAttribute('aria-describedby'));
+      const wrap = button.closest('.ranking-wrap');
+      if (!tooltip || !wrap) return;
+      const show = () => {
+        if (active?.button !== button) {
+          close();
+          active = { button, tooltip, wrap };
+          tooltip.hidden = false;
+          button.setAttribute('aria-expanded', 'true');
+        }
+        position();
+      };
+      button.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'mouse') show();
+      });
+      button.addEventListener('pointerleave', () => {
+        if (active?.button === button && !pinned && !button.matches(':focus-visible')) close();
+      });
+      button.addEventListener('focus', () => {
+        if (button.matches(':focus-visible')) show();
+      });
+      button.addEventListener('blur', () => {
+        if (active?.button === button) close();
+      });
+      button.addEventListener('click', () => {
+        if (active?.button === button && pinned) close();
+        else {
+          show();
+          pinned = Boolean(active);
+        }
+      });
+    });
     document.addEventListener('click', event => {
-      const control = event.target.closest('[data-tip-nav]');
-      if (!control) return;
-      showSection(control.dataset.tipNav);
+      if (active && !active.button.contains(event.target)) close();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') close();
+    });
+    window.addEventListener('scroll', position, { capture: true, passive: true });
+    window.addEventListener('resize', position);
+  }
+
+  function bindNavigation(selected) {
+    const routing = window.PadelSeasonRouting;
+    const sectionUrl = (id, options) => routing.getSectionUrl(selected.id, id, { area: 'tipp', ...options });
+    const links = document.querySelectorAll('nav.site-nav a[data-section]');
+    links.forEach(link => { link.href = sectionUrl(link.dataset.section).href; });
+    document.querySelector('a[data-tip-nav="tippstart"]').href = sectionUrl('tippstart').href;
+
+    function navigate(id) {
+      const current = document.querySelector('main > .section.active')?.id;
+      if (current !== id) {
+        const url = sectionUrl(id, { preserveSearch: true });
+        if (url.protocol === 'file:') {
+          window.location.assign(url);
+          return;
+        }
+        routing.ensureDocumentBase(url);
+        window.history.replaceState({ ...window.history.state, sectionScrollY: window.scrollY }, '', window.location.href);
+        window.history.pushState(null, '', url.href);
+      }
+      showSection(id);
+    }
+
+    document.addEventListener('click', event => {
+      const control = event.target.closest('nav.site-nav a[data-section], [data-tip-nav]');
+      if (!control || event.defaultPrevented || event.button !== 0
+        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const id = control.dataset.section || control.dataset.tipNav;
+      if (!document.getElementById(id)) return;
+      event.preventDefault();
+      navigate(id);
+    });
+    window.addEventListener('popstate', () => {
+      const state = window.history.state;
+      if (state?.mobileDialogPage) return;
+      const id = routing.getRequestedSection('tipp');
+      if (id !== document.querySelector('main > .section.active')?.id) showSection(id);
+      if (Number.isFinite(state?.sectionScrollY)) {
+        const scrollY = state.sectionScrollY;
+        requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'instant' }));
+      }
     });
     // Mobil per horizontalem Wischen zwischen den Bereichen wechseln, wie auf der Ligaseite.
     const mobileViewportQuery = window.matchMedia('(max-width: 768px)');
@@ -149,14 +259,12 @@
       onSwipe: step => {
         const sections = [
           'tippstart',
-          ...[...document.querySelectorAll('nav.site-nav button[data-tip-nav]')]
-            .filter(button => !button.hidden)
-            .map(button => button.dataset.tipNav)
+          ...[...links].filter(link => !link.hidden).map(link => link.dataset.section)
         ];
         const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
         const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
         if (!targetId) return;
-        showSection(targetId);
+        navigate(targetId);
         window.PadelSwipeGesture.animateIn(document.getElementById(targetId), step);
       }
     });
@@ -252,7 +360,7 @@
       : (activeMatchId
           ? document.querySelector(`#prediction-matches [data-match-statistics="${CSS.escape(activeMatchId)}"]`)
           : null)
-        || document.querySelector('#prediction-sort-toggle .active, [data-tip-nav="tippen"]');
+        || document.querySelector('#prediction-sort-toggle .active, nav.site-nav [data-section="tippen"]');
     focusTarget?.focus?.({ preventScroll: true });
     if (forecastChanged) void window.PadelTippspiel?.refresh();
   }
@@ -417,21 +525,18 @@
 
   async function init() {
     try {
-      normalizeLegacySeasonUrl();
+      window.PadelSeasonRouting.normalizeCurrentUrl('tipp');
       const selected = getSelectedSeason();
       if (!selected) throw new Error('Keine Saison vorhanden.');
       renderSeasonPicker(selected);
-      bindNavigation();
-      const requestedSection = window.location.hash.slice(1);
-      if (['tippstart', 'tippuebersicht', 'tipptabelle', 'tippen', 'tippinfos'].includes(requestedSection)) {
-        showSection(requestedSection);
-      }
+      bindNavigation(selected);
+      showSection(window.PadelSeasonRouting.getRequestedSection('tipp'));
       window.PADEL_SEASON = null;
       const accountReady = window.PadelKonto.init();
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-11-27-standalone-text-links')
+        loadScript('../js/tippspiel.js?v=2026-11-30-ranking-count-spacing')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
       selectedSeasonData = season;
@@ -446,5 +551,6 @@
   }
 
   bindLigaDetails();
+  bindRankingHelp();
   init();
 })();

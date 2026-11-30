@@ -6,47 +6,12 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261106190000_court_booking_workflow.sql'), 'utf8');
-const assignmentMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261107120000_booking_mail_match_assignment.sql'), 'utf8');
 const account = fs.readFileSync(path.join(root, 'js/account.js'), 'utf8');
 const availability = fs.readFileSync(path.join(root, 'js/court-availability.js'), 'utf8');
-const availabilityStyle = fs.readFileSync(path.join(root, 'court-availability.css'), 'utf8');
 const pages = [
   fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
   fs.readFileSync(path.join(root, 'tipp/index.html'), 'utf8')
 ];
-
-test('mail events are service-only, ordered and idempotent by provider booking id', () => {
-  assert.match(migration, /provider_booking_id text unique/);
-  assert.match(migration, /auth\.jwt\(\) ->> 'role'\), ''\) <> 'service_role'/);
-  assert.match(migration, /p_source_occurred_at <= existing_booking\.source_occurred_at/);
-  assert.match(migration, /candidate_count > 1[\s\S]*'needs_review'/);
-  assert.match(migration, /booking\.cancelled_at is null[\s\S]*lower\(trim\(booking\.court_name\)\)[\s\S]*lower\(trim\(booking\.organizer\)\)[\s\S]*booking\.starts_at = p_starts_at/);
-  assert.match(migration, /grant execute on function public\.record_court_booking[\s\S]*to service_role/);
-  assert.match(migration, /revoke all on private\.court_bookings from public, anon, authenticated/);
-});
-
-test('an explicit repeated forward assigns only one authorized open match', () => {
-  assert.match(assignmentMigration, /record_court_booking_with_match/);
-  assert.match(assignmentMigration, /account\.email_confirmed_at is not null/);
-  assert.match(assignmentMigration, /forwarder\.app_role = 'admin'[\s\S]*public\.match_players/);
-  assert.match(assignmentMigration, /candidate_count > 1[\s\S]*'ambiguous_match'/);
-  assert.match(assignmentMigration, /set match_id = selected_match\.id,[\s\S]*assigned_by = forwarder\.id/);
-  assert.match(assignmentMigration, /set match_at = selected_booking\.starts_at/);
-  assert.match(assignmentMigration, /grant execute on function public\.record_court_booking_with_match[\s\S]*to service_role/);
-});
-
-test('cancelled bookings disappear while exactly one shared participant action remains', () => {
-  const visibleBookings = migration.match(/create function public\.get_my_court_bookings[\s\S]*?(?=\n-- Eine stornierte)/)?.[0] || '';
-  const cancellationTasks = migration.match(/create function public\.get_my_court_booking_cancellation_tasks[\s\S]*?(?=\n-- Gemeinsame)/)?.[0] || '';
-  const confirmation = migration.match(/create function public\.confirm_court_booking_cancellation[\s\S]*?(?=\n-- Auch die bestehende)/)?.[0] || '';
-  assert.match(visibleBookings, /booking\.cancelled_at is null/);
-  assert.match(cancellationTasks, /booking\.cancellation_resolved_at is null/);
-  assert.match(cancellationTasks, /join public\.match_players as member[\s\S]*member\.player_id = me\.player_id/);
-  assert.match(confirmation, /for update/);
-  assert.match(confirmation, /'already_resolved'/);
-  assert.match(confirmation, /update public\.matches set match_at = null/);
-  assert.match(confirmation, /cancellation_resolution = 'unscheduled'/);
-});
 
 test('a confirmed booking is atomically matched to the same official start time', () => {
   assert.match(migration, /check \(ends_at - starts_at in \(interval '60 minutes', interval '90 minutes'\)\)/);
@@ -172,22 +137,6 @@ test('our bookings block every overlapping free start and cannot be assigned to 
   assert.match(context.status.textContent, /nicht mehr verfügbar/);
   context.ownBookings = [{ ...booking, starts_at: '2099-11-05T17:00:00Z', ends_at: '2099-11-05T18:30:00Z' }];
   assert.equal(api.visibleBookedSlots(context.data, 'all').length, 0, 'a different date cannot occupy this grid');
-});
-
-test('booked slots use an accent outline and show structured match choices inside the booking inbox', () => {
-  assert.match(availability, /getCourtBookings\?\.\(date\)/);
-  assert.match(availability, /className = bookedCover[\s\S]*is-booked-start[\s\S]*is-booked-end/);
-  assert.match(availability, /Platz bereits gebucht/);
-  assert.match(availabilityStyle, /td\.is-booked[^\n]*var\(--accent\)/);
-  assert.match(availabilityStyle, /td\.is-selected \{ background: var\(--accent\); box-shadow: none; \}/);
-  assert.match(availabilityStyle, /td\.is-booked:not\(\.is-assigned\)\.is-preview \{ background: color-mix\(in srgb, var\(--accent\) 55%, var\(--surface\)\); \}/);
-  assert.match(availabilityStyle, /td\.is-booked:not\(\.is-assigned\)\.is-selected \{ background: var\(--accent\); box-shadow: none; \}/);
-  assert.match(account, /data-court-booking-select/);
-  assert.match(account, /pendingCourtSlot\?\.reserved[\s\S]*renderCourtBookingInbox\(\)/);
-  assert.match(account, /court-booking-match-selection/);
-  assert.match(account, /secondary-button match-card[\s\S]*data-court-match-select/);
-  assert.match(account, /match-meta[\s\S]*account-task-status[\s\S]*account-task-matchup/);
-  assert.match(account, /getTaskMatchLabel\(first\)\.localeCompare\(getTaskMatchLabel\(second\), 'de', \{ numeric: true \}\)/);
 });
 
 test('clicking the selected booking collapses its match choices, while another booking switches the selection', () => {

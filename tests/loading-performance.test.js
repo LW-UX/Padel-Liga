@@ -190,7 +190,7 @@ test('PadelTipp starts season, module and account together without blocking on a
   const season = { id: '2026-sommer', label: 'Sommer 2026' };
   const window = {
     PADEL_SEASON: null,
-    location: { hash: '' },
+    PadelSeasonRouting: { normalizeCurrentUrl() {}, getRequestedSection: () => 'tippstart' },
     PadelKonto: { init() { calls.push('account'); return accountReady.promise; } }
   };
   const context = vm.createContext({
@@ -201,7 +201,6 @@ test('PadelTipp starts season, module and account together without blocking on a
       querySelector() { return { innerHTML: '' }; }
     },
     console,
-    normalizeLegacySeasonUrl() {},
     getSelectedSeason: () => ({ id: '2026-sommer', file: 'data/season.js' }),
     async loadDatabaseSeason() {
       calls.push('database');
@@ -211,6 +210,7 @@ test('PadelTipp starts season, module and account together without blocking on a
     mergeEditorialSeason: (selected, databaseSeason, editorialSeason) => ({ ...databaseSeason, ...editorialSeason }),
     renderSeasonPicker() {},
     bindNavigation() {},
+    showSection() {},
     hydrateSeason: value => value,
     async loadScript(pathname) {
       if (pathname.includes('data/season.js')) {
@@ -268,6 +268,7 @@ test('public PadelTipp rankings render while account, matches and Elo are still 
       getClient: () => client,
       getSession: () => session
     },
+    matchMedia: () => ({ matches: false }),
     addEventListener(name, handler) { events.set(name, handler); }
   };
   const context = vm.createContext({

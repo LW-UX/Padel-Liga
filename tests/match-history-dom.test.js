@@ -17,6 +17,7 @@ test('admin history editing keeps drafts across tabs, validates and saves', {ski
  }};
  window.PadelKonto={getClient:()=>client,getProfile:()=>({app_role:'admin'}),getSession:()=>({user:{email_confirmed_at:'yes'}})};
  for(const [key,file] of Object.entries({PadelMatchHistory:'match-history',PadelEloForecast:'elo-forecast',PadelTable:'table-core',PadelPreviewWindow:'preview-window',PadelPlayerImages:'player-images'}))window[key]=require('../js/'+file+'.js');
+ window.PadelMatchCourt=require('../js/match-court.js');
  window.PadelLigaPanelLayout={createPresentationPreference:()=>({get:()=>null,set:()=>{}})};
  window.history={state:{},replaceState:()=>{}};window.location=new URL('http://localhost/');window.parent=window;
  const dialog=document.getElementById('detail-view-dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
@@ -24,6 +25,7 @@ test('admin history editing keeps drafts across tabs, validates and saves', {ski
  const context=vm.createContext({window,document,URL,Intl,console,setTimeout,clearTimeout,requestAnimationFrame:raf,cancelAnimationFrame:()=>{}});
  vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../js/match-statistics.js'),'utf8'),context);
  await window.PadelMatchStatistics.open('m',{updateUrl:false});
+ assert.equal(document.querySelector('[data-statistics-retry]'),null,'Partiestatistik sollte erfolgreich laden');
  const click=selector=>{const el=document.querySelector(selector);assert.ok(el,selector);el.dispatchEvent(new window.Event('click',{bubbles:true}));};
  const add=(set,team)=>click(`[data-history-add="${team}"][data-history-set="${set}"]`);
  assert.equal(document.querySelector('[data-statistics-tab]'),null);

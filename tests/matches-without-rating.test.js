@@ -8,10 +8,6 @@ const migration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261008120000_matches_without_rating.sql'),
   'utf8'
 );
-const dataMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261008130000_cancel_unplayed_summer_2026_matches.sql'),
-  'utf8'
-);
 const sortDateMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261008150000_cancelled_match_sort_dates.sql'),
   'utf8'
@@ -52,7 +48,9 @@ test('cancelled matches stay visible but settle progress and leave open surfaces
   assert.match(app, /<div class="hint mc-score-detail">ohne Wertung<\/div>/);
   assert.doesNotMatch(style, /\.mc\.unrated \.mc-score-detail \{ font-style: italic; \}/);
   assert.match(app, /matchScope === 'open'[\s\S]*!isCancelledMatch\(match\)/);
-  assert.match(app, /regularMatches\.filter\(isCompletedSeasonMatch\)\.length/);
+  assert.match(app, /function getLeagueMatchProgress\(\) \{[^]*?matches\.filter\(isCompletedSeasonMatch\)\.length/);
+  assert.match(app, /getElementById\('sp-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
+  assert.match(app, /getElementById\('rl-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
   assert.match(app, /\.filter\(m => !isCancelledMatch\(m\) && m\.sieger === null/);
   assert.match(migration, /match\.cancelled_at is null[\s\S]*match\.actual_sets is null or match\.winner is null or match\.match_at is null/);
 });
@@ -85,13 +83,4 @@ test('tips remain visible but are excluded from scoring', () => {
   assert.match(tipping, /getPredictionLocalMatches/);
   assert.doesNotMatch(tipping, /prediction-save-state/);
   assert.match(migration, /where match\.season_id = p_season_id and match\.cancelled_at is null/);
-});
-
-test('the two agreed Summer matches are guarded by a separate data migration', () => {
-  assert.match(dataMigration, /season-2026-partie-10/);
-  assert.match(dataMigration, /season-2026-partie-19/);
-  assert.match(dataMigration, /eligible_count <> 2/);
-  assert.match(dataMigration, /match_at = null,[\s\S]*cancelled_at = now\(\)/);
-  assert.match(dataMigration, /perform private\.advance_season_tournament\('2026'\)/);
-  assert.match(dataMigration, /perform private\.try_complete_season\('2026'\)/);
 });

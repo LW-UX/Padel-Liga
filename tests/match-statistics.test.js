@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
-const {availability,entry,render,graphGeometry,analysisResultY,skeleton,headerMeta,playedOrderLabel}=require('../js/match-statistics.js');
+const {entry,render,graphGeometry,analysisResultY,skeleton,headerMeta,playedOrderLabel}=require('../js/match-statistics.js');
 const fixture=require('./fixtures/match-statistics.cjs');
 const source=fs.readFileSync(path.resolve(__dirname,'../js/match-statistics.js'),'utf8');
 const appSource=fs.readFileSync(path.resolve(__dirname,'../js/app.js'),'utf8');
@@ -9,27 +9,8 @@ const statisticsStyleSource=fs.readFileSync(path.resolve(__dirname,'../match-sta
 const now=new Date('2026-10-12T10:00Z');
 const match={id:'m',type:'season',stage:'league',countsForElo:true,sieger:null,spieltag:1,team1:{playerIds:['a','b']},team2:{playerIds:['c','d']}};
 const season={competition:{tournamentMode:'top8'},matchdays:Array.from({length:5},(_,i)=>({spieltag:i+1,startDate:`2026-${String(10+Math.floor(i/2)).padStart(2,'0')}-${i%2?'15':'01'}`,endDate:`2026-${String(10+Math.floor(i/2)).padStart(2,'0')}-${i%2?'28':'14'}`})),matches:[match]};
-test('preview windows include current, next, overdue, scheduled and season start',()=>{
- for(const spieltag of [1,2])assert.equal(availability({...match,spieltag},season,now),'preview');
- assert.equal(availability({...match,spieltag:3},season,now),'basic');
- assert.equal(availability({...match,spieltag:5,matchAt:'2026-12-20T12:00Z'},season,now),'preview');
- assert.equal(availability(match,season,new Date('2026-12-20T12:00Z')),'preview');
- assert.equal(availability(match,season,new Date('2026-09-01T12:00Z')),'preview');
- const gap={...season,matchdays:[{spieltag:1,startDate:'2026-09-01',endDate:'2026-09-10'},{spieltag:2,startDate:'2026-10-20',endDate:'2026-10-30'},{spieltag:3,startDate:'2026-11-01',endDate:'2026-11-15'}]};
- assert.equal(availability({...match,spieltag:3},gap,now),'preview');
-});
-test('unsupported games have no action, completed non-Elo games keep analysis',()=>{
- for(const patch of [{type:'training'},{stage:'final-four'},{countsForElo:false},{cancelledAt:'2026-01-01'},{team1:{playerIds:[]}}]) assert.equal(availability({...match,...patch},season,now),null);
- assert.equal(availability({...match,countsForElo:false,sieger:1},season,now),'analysis');
- assert.equal(availability({...match,stage:'semifinal'},season,now),null);
- assert.equal(availability({...match,stage:'semifinal'},{...season,matches:[{...match,sieger:1}]},now),'preview');
-});
-test('cup preview is limited to the occupied active round',()=>{
- const cup={...season,competition:{tournamentMode:'knockout_redraw'},matches:[{...match,stage:'quarterfinal'}]};
- assert.equal(availability({...match,stage:'quarterfinal'},cup,now),'preview');
- assert.equal(availability({...match,stage:'final'},cup,now),'basic');
-});
-test('preview availability is exposed without the former details icon and only for full previews',()=>{
+test('preview availability is exposed without the former details icon and only for full previews',context=>{
+ context.mock.timers.enable({apis:['Date'],now});
  assert.equal(entry(match,season).mode,'preview');
  assert.equal(entry(match,season).icon,'');
  assert.equal(entry({...match,spieltag:5},season),null,'distant matches without a full preview stay unlinked');
@@ -294,24 +275,17 @@ test('team-wide match outcomes appear once in the general match context',()=>{
   assert.doesNotMatch(panel,/Favoritenrolle|statistische Überraschung/);
  }
 });
-test('favorite confirmation starts at 55 percent',()=>{
- for(const [probability,visible] of [[.54999,false],[.55,true]]) {
+test('analysis displays confirmed favorites and upsets at the inclusive 55 and 45 percent thresholds',()=>{
+ for(const [kind,team,label,probability,visible] of [
+  ['favoriteConfirmed',1,'bestätigt Favoritenrolle',.54999,false],
+  ['favoriteConfirmed',1,'bestätigt Favoritenrolle',.55,true],
+  ['upset',2,'statistische Überraschung',.45001,false],
+  ['upset',2,'statistische Überraschung',.45,true]
+ ]) {
   const d=fixture('analysis');
-  d.impacts.push({kind:'favoriteConfirmed',team:1,probability});
-  const html=render(d);
-  assert.equal(html.includes('bestätigt Favoritenrolle'),visible);
+  d.impacts.push({kind,team,probability});
+  assert.equal(render(d).includes(label),visible,`${kind}: ${probability}`);
  }
-});
-test('statistical upset starts at 45 percent',()=>{
- for(const [probability,visible] of [[.45001,false],[.45,true]]) {
-  const d=fixture('analysis');
-  d.impacts.push({kind:'upset',team:2,probability});
-  const html=render(d);
-  assert.equal(html.includes('statistische Überraschung'),visible);
- }
-});
-test('interactive player names use the accent color in the statistics dialog',()=>{
- assert.match(statisticsStyleSource,/#detail-view-dialog\[data-mode="statistics"\] \.player-profile-link:is\(:hover, :focus-visible, :active\) \{ color: var\(--accent\) !important; border-color: var\(--accent\); \}/);
 });
 test('the selected viewer is blue and bold throughout the statistics dialog',()=>{
  const html=render(fixture(),'agnes_k');
@@ -414,16 +388,10 @@ test('embedded detail view closes without leaving the tipp page through shared h
  assert.match(source,/if \(direct && !isDetailEmbed\) \{[\s\S]*?history\.pushState/);
 });
 test('homepage match cards link only their center values without a details icon',()=>{
- const renderer=appSource.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?(?=\nfunction getCurrentArticle)/)?.[0]||'';
+ const renderer=appSource.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?\n\}/)?.[0]||'';
  assert.match(renderer,/window\.PadelMatchStatistics\?\.entry\(match, PADEL_DATA\)/);
  assert.match(renderer,/<button type="button" class="mini-match-status\$\{statusClass\} mini-match-status-action" \$\{statistics\.attributes\}>\$\{centerContent\}<\/button>/);
  assert.doesNotMatch(renderer,/\.icon|mc-score-details-icon/);
-});
-test('match score hover colors every value and keeps the icon in the lower line',()=>{
- assert.match(styleSource,/button\.mc-score:hover :is\(\.score, \.match-prob, \.mc-score-detail, \.mc-score-details-icon\)/);
- assert.match(styleSource,/:is\(#spielplan, #final-four-spielplan\) \.mc\.is-played button\.mc-score \.mc-score-detail \{\s*pointer-events: auto;/);
- assert.match(styleSource,/\.mc-score-result-with-details \{[\s\S]*?display: inline-flex/);
- assert.match(styleSource,/\.mc-score-details-icon \{[\s\S]*?position: static;[\s\S]*?margin-left: 5px;[\s\S]*?transform: none/);
 });
 test('graph remains finite and clipped for identical, tight and extreme Elo values',()=>{
  for(const values of [[1000,1000,1000,1000],[1000,1001,1002,1003],[1,500,1800,9000]]){

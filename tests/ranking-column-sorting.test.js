@@ -61,12 +61,12 @@ test('all-time columns use fixed descending values and the points order for ties
 
 test('prediction sorting keeps the official leaderboard untouched', () => {
   const state = {
-    leaderboardSortMode: 'exact',
+    leaderboardSortMode: 'bonus',
     leaderboard: [
-      { user_id: 'missing', points: 20, exact_count: null, predictions_count: 5, bonus_points: 0 },
-      { user_id: 'leader', points: 12, exact_count: 1, predictions_count: 4, bonus_points: 0 },
-      { user_id: 'exact', points: 8, exact_count: 2, predictions_count: 3, bonus_points: 0 },
-      { user_id: 'bonus', points: 8, exact_count: 0, predictions_count: 2, bonus_points: 8 }
+      { user_id: 'missing', points: 20, bonus_points: null },
+      { user_id: 'leader', points: 12, bonus_points: 4 },
+      { user_id: 'other', points: 8, bonus_points: 0 },
+      { user_id: 'bonus', points: 8, bonus_points: 8 }
     ]
   };
   const context = vm.createContext({ state });
@@ -77,9 +77,9 @@ test('prediction sorting keeps the official leaderboard untouched', () => {
   ].join('\n'), context);
 
   const sorted = context.getSortedPredictionLeaderboard();
-  assert.deepEqual(Array.from(sorted, item => item.entry.user_id), ['exact', 'leader', 'bonus', 'missing']);
-  assert.deepEqual(Array.from(state.leaderboard, item => item.user_id), ['missing', 'leader', 'exact', 'bonus']);
-  assert.deepEqual(Array.from(sorted, item => item.canonicalRank), [3, 2, 4, 1]);
+  assert.deepEqual(Array.from(sorted, item => item.entry.user_id), ['bonus', 'leader', 'other', 'missing']);
+  assert.deepEqual(Array.from(state.leaderboard, item => item.user_id), ['missing', 'leader', 'other', 'bonus']);
+  assert.deepEqual(Array.from(sorted, item => item.canonicalRank), [4, 2, 3, 1]);
 });
 
 function seasonRankingContext(players) {

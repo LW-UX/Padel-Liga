@@ -39,6 +39,10 @@ inzwischen fälligen Aufträge, verwirft fachlich überholte Aufträge und verse
 bis zu 25 Nachrichten. Fehlgeschlagene Aufträge werden mit Abstand erneut
 versucht; eindeutige Versandkennungen schützen vor Doppelzustellung.
 
+Fällige Tipp-Erinnerungen werden pro Konto in einer Mail gebündelt. Die
+Migration `20261130120000_bundle_prediction_reminders.sql` muss vor der
+Edge Function bereitgestellt werden.
+
 Vor der Aktivierung müssen die Migrationen
 `20261029120000_account_email_notifications.sql`,
 `20261029190000_match_calendar_invitations.sql` und

@@ -227,10 +227,8 @@
 
   function pageLinks(active, players) {
     if (!active) return [];
-    const tipUrl = routing.getSeasonUrl(active.id, 'tipp');
-    tipUrl.hash = 'tipptabelle';
-    const tipRankingUrl = routing.getSeasonUrl(active.id, 'tipp');
-    tipRankingUrl.hash = 'tippuebersicht';
+    const tipUrl = routing.getSectionUrl(active.id, 'tipptabelle', { area: 'tipp' });
+    const tipRankingUrl = routing.getSectionUrl(active.id, 'tippuebersicht', { area: 'tipp' });
     const leagueUrl = section => routing.getSectionUrl(active.id, section);
     const bookingUrl = leagueUrl('infos');
     bookingUrl.hash = 'platzbuchung';

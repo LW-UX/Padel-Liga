@@ -206,7 +206,7 @@ test('short-notice prediction mail names the match and uses the urgent introduct
   const source = edgeFunction.replace(/^import .*;\n/gm, '').split('Deno.serve(')[0];
   vm.runInContext(stripTypeScriptTypes(source), context);
   const job = {
-    notification_type: 'prediction_reminder', recipient_name: 'Alex',
+    notification_type: 'prediction_reminder', recipient_name: '  Alex K.  ',
     match_id: 'winter-12', match_label: 'Partie 12', season_label: 'Winter 2026',
     team_one_label: 'A & B', team_two_label: 'C & D',
     match_at: '2026-11-12T17:00:00Z', short_notice: true,
@@ -217,6 +217,9 @@ test('short-notice prediction mail names the match and uses the urgent introduct
   assert.equal(mail.body, 'Die Partie 12 wurde kurzfristig terminiert und dein Tipp fehlt noch. Bis zum Spielbeginn kannst du ihn eintragen oder ändern.');
   assert.match(mail.html, /font-weight:bold;">jetzt schnell noch tippen!<\/p>/);
   assert.match(mail.text, /Hallo Alex,\n\njetzt schnell noch tippen!/);
+  assert.match(mail.html, /Hallo Alex,</);
+  assert.doesNotMatch(mail.html + mail.text, /Alex K\./);
+  assert.match(context.renderMail({ ...job, recipient_name: '' }, 'https://example.invalid/tipp/').text, /^Hallo,\n/);
   assert.doesNotMatch(mail.html + mail.text, /in rund 24 Stunden/);
   assert.match(mail.html, /Jetzt tippen/);
   assert.match(mail.html, /12\.11\.2026/);
@@ -242,4 +245,69 @@ test('short-notice classification uses the actual schedule change and only expos
   assert.match(timing, /revoke all on function public\.get_claimed_prediction_reminder_context\(uuid\) from public, anon, authenticated/);
   assert.match(timing, /grant execute on function public\.get_claimed_prediction_reminder_context\(uuid\) to service_role/);
   assert.match(edgeFunction, /job\.short_notice = reminderContext\.get\(job\.job_id\) \?\? null/);
+});
+
+test('dispatcher sends one chronologically ordered mail for a bundle and completes its jobs together', async () => {
+  const first = {
+    job_id: 5, notification_type: 'prediction_reminder', recipient_name: 'Alex K.',
+    recipient_email: 'alex@example.invalid', idempotency_key: 'bundle-alex',
+    match_id: 'winter-12', match_label: 'Partie 12', season_id: '2026-winter', season_label: 'Winter 2026',
+    team_one_label: 'A / B', team_two_label: 'C / D', match_at: '2026-11-30T17:00:00Z',
+  };
+  const later = {
+    ...first, job_id: 2, match_id: 'cup-3', match_label: 'Partie 3', season_id: '2027-cup',
+    season_label: 'Cup 2027', match_at: '2026-12-01T10:00:00Z',
+  };
+  const single = {
+    ...first, job_id: 6, recipient_name: 'Bea H', recipient_email: 'bea@example.invalid', idempotency_key: 'single-bea',
+  };
+  let handler;
+  const requests = [];
+  const completions = [];
+  const context = vm.createContext({
+    URL, Intl, Date, Response, crypto, console,
+    Deno: { env: { get: () => 'https://example.invalid/' }, serve(fn) { handler = fn; } },
+    createClient: () => ({
+      async rpc(name, args) {
+        if (name === 'claim_due_email_notification_deliveries') return { data: [later, first, single] };
+        if (name === 'get_claimed_prediction_reminder_context') {
+          return { data: [{ job_id: later.job_id, short_notice: true }] };
+        }
+        assert.ok(['complete_email_notification_delivery', 'complete_email_notification'].includes(name));
+        completions.push(JSON.parse(JSON.stringify(args)));
+        return {};
+      },
+    }),
+    dispatchCourtAccessAlerts: async () => ({}),
+    async fetch(url, options) {
+      requests.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
+      return Response.json({ id: `mail-${requests.length}` });
+    },
+  });
+  vm.runInContext(stripTypeScriptTypes(edgeFunction.replace(/^import .*;\n/gm, '')), context);
+  const response = await handler(new Request('https://example.invalid/', {
+    method: 'POST', headers: { Authorization: 'Bearer https://example.invalid/' },
+  }));
+  assert.deepEqual(await response.json(), { claimed: 3, sent: 2, failed: 0, courtAccessAlerts: {} });
+  const [bundle, individual] = requests;
+  assert.equal(bundle.key, 'bundle-alex');
+  assert.deepEqual(bundle.to, [first.recipient_email]);
+  assert.equal(bundle.subject, 'PadelLiga: 2 offene Tipps');
+  for (const body of [bundle.html, bundle.text]) {
+    assert.match(body, /Hallo Alex,/);
+    assert.doesNotMatch(body, /Alex K\./);
+    assert.match(body, /Partie 12[\s\S]*Partie 3/);
+    assert.match(body, /30\.11\.2026/);
+    assert.match(body, /01\.12\.2026/);
+    assert.match(body, /saison=2026-winter/);
+    assert.match(body, /saison=2027-cup/);
+    assert.match(body, /kurzfristig terminiert/);
+    assert.match(body, /Hanako-Leben-Squad[\s\S]*unter „Einstellungen“ ausschalten/);
+  }
+  assert.deepEqual(completions[0].p_job_ids, [5, 2]);
+  assert.equal(completions[0].p_provider_message_id, 'mail-1');
+  assert.deepEqual(individual.to, [single.recipient_email]);
+  assert.equal(individual.subject, 'PadelLiga: Tipp für Partie 12 nicht vergessen');
+  assert.match(individual.text, /^Hallo Bea,/);
+  assert.equal(completions[1].p_job_id, 6);
 });

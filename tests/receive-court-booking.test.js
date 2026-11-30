@@ -91,6 +91,52 @@ test('Umleitung nimmt keine Buchung für fremde Empfänger oder direkt an Resend
   }
 });
 
+const assignmentAlias = { mailbox: 'bookings@gmail.com', account: 'admin@example.com' };
+
+test('Gmail-Umleitungen importieren Bestätigung und Stornierung mit Originalzeit und ohne Partieanweisung', async () => {
+  const cancellation = 'Testgruppe hat ein Match von Padel abgebrochen\n\nDie Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar.\n\nSport Padel\nDatum und Uhrzeit 06.10.26, 12:30\nOrt Lucky Star Padel @ Das Anders\nCourt Indoor H2\nDauer 60 Minuten';
+  for (const cancelled of [false, true]) {
+    const date = cancelled ? '2026-10-05T09:21:00.000Z' : '2026-10-01T08:55:40.000Z';
+    const ctx = await setup({ config: { forwarders: ['no-reply@playtomic.io'], assignmentAlias },
+      deps: { parseMime: async () => ({ ...mail(), date, to: [{ address: assignmentAlias.mailbox }],
+        ...(cancelled ? { subject: 'Buchung storniert', text: cancellation } : { text: `${text}\nPartie 99` }) }) } });
+    ctx.received.from = 'Playtomic <no-reply@playtomic.io>';
+    ctx.received.to = [assignmentAlias.mailbox];
+    ctx.received.received_for = [recipient];
+    assert.equal((await ctx.send()).body.status, 'processed');
+    assert.equal(ctx.writes[0].p_cancelled, cancelled);
+    assert.equal(ctx.writes[0].p_source_occurred_at, date);
+    assert.equal(ctx.writes[0].p_forwarder_email, null);
+    assert.equal(ctx.writes[0].p_match_number, null);
+  }
+});
+
+test('manuelle Gmail-Weiterleitung übergibt die äußere Partieanweisung für das zugeordnete Konto', async () => {
+  for (const header of [
+    '---------- Forwarded message ---------\nFrom: Playtomic <no-reply@playtomic.io>\nDate: Thu, Oct 1, 2026 at 10:56 AM\nSubject: Playtomic - Buchungsbestätigung / Ticket\nTo: <bookings@gmail.com>',
+    '---------- Weitergeleitete Nachricht ---------\nVon: Playtomic <no-reply@playtomic.io>\nDatum: Do., 1. Okt. 2026 um 10:56 Uhr\nBetreff: Playtomic - Buchungsbestätigung / Ticket\nAn: <bookings@gmail.com>',
+  ]) {
+    const forwarded = { ...mail(), from: { address: assignmentAlias.mailbox }, subject: 'Fwd: Playtomic',
+      text: `Partie 12 | Winter 2026\n\n${header}\n\n${text}\nPartie 99` };
+    const ctx = await setup({ config: { assignmentAlias }, deps: { parseMime: async () => forwarded } });
+    ctx.received.from = assignmentAlias.mailbox;
+    assert.equal((await ctx.send()).body.status, 'processed');
+    assert.equal(ctx.writes[0].p_forwarder_email, assignmentAlias.account);
+    assert.equal(ctx.writes[0].p_source_occurred_at, '2026-10-01T08:56:00.000Z');
+    assert.equal(ctx.writes[0].p_source_precision_seconds, 60);
+    assert.equal(ctx.writes[0].p_match_number, 12);
+    assert.equal(ctx.writes[0].p_season_hint, 'Winter 2026');
+    ctx.received.authentication.dmarc = 'fail';
+    assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+    ctx.received.authentication.dmarc = 'pass';
+    forwarded.from.address = 'other@gmail.com';
+    assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+    ctx.received.from = 'other@gmail.com';
+    assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+    assert.equal(ctx.writes.length, 1);
+  }
+});
+
 test('Umleitung verlangt weiter DMARC und lehnt normale Weiterleitung im Umleitungsmodus ab', async () => {
   const ctx = await setup({ config: { forwarders: ['no-reply@playtomic.io'], originalRecipients: ['booker@example.com'] },
     deps: { parseMime: async () => ({ ...mail(), to: [{ address: 'booker@example.com' }] }) } });

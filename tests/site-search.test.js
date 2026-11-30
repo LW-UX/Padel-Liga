@@ -408,8 +408,9 @@ test('table searches include normal and all-time rankings with a direct all-time
     titleLink: (title, url, description = '') => ({ title, url, description }),
     pickerLink: () => ({ title: 'Spieler suchen' }),
     routing: {
-      getSeasonUrl: (id, kind) => new URL(`https://liga.test/${kind}/${id}/`),
-      getSectionUrl: (id, section) => new URL(`https://liga.test/${id}/${section}/`)
+      getSectionUrl: (id, section, { area } = {}) => area === 'tipp'
+        ? new URL(`https://liga.test/tipp/${id}/${{ tippuebersicht: 'rangliste', tipptabelle: 'uebersicht' }[section]}/`)
+        : new URL(`https://liga.test/${id}/${section}/`)
     }
   });
   vm.runInContext(pageLinks, context);
@@ -432,9 +433,9 @@ test('table searches include normal and all-time rankings with a direct all-time
     assert.deepEqual(Array.from(find(query)), ['Tipprangliste']);
   }
   assert.equal(links.find(item => item.title === 'Tipprangliste').url.href,
-    'https://liga.test/tipp/winter/#tippuebersicht');
+    'https://liga.test/tipp/winter/rangliste/');
   assert.equal(links.find(item => item.title === 'Tippübersicht').url.href,
-    'https://liga.test/tipp/winter/#tipptabelle');
+    'https://liga.test/tipp/winter/uebersicht/');
   for (const section of infoData.PADEL_INFO.sections) {
     for (const group of section.groups || []) {
       const target = links.find(item => item.title === group.title);

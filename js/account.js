@@ -3220,11 +3220,15 @@
 
   const PLAYER_INVITE_SUBJECT = 'Du bist zur PadelLiga eingeladen';
 
+  function buildPlayerInviteGreeting(playerName) {
+    const firstName = playerName?.trim().split(/\s+/)[0];
+    return firstName ? `Hallo ${firstName},` : 'Hallo,';
+  }
 
   function buildPlayerInviteCopy(actionLink, playerName) {
     return `Du bist zur PadelLiga eingeladen
 
-Hallo ${playerName}, für dich wurde ein persönliches Spielerprofil vorbereitet. Lege über den folgenden Link dein eigenes Passwort fest und aktiviere deinen Zugang.
+${buildPlayerInviteGreeting(playerName)} für dich wurde ein persönliches Spielerprofil vorbereitet. Lege über den folgenden Link dein eigenes Passwort fest und aktiviere deinen Zugang.
 
 Zugang einrichten
 ${actionLink}
@@ -3246,9 +3250,9 @@ Dein Hanako-Leben-Squad`;
 
   function buildPlayerInviteHtml(actionLink, playerName) {
     const safeLink = escapeHtml(actionLink);
-    const safePlayerName = escapeHtml(playerName);
+    const safeGreeting = escapeHtml(buildPlayerInviteGreeting(playerName));
     return `<p><strong>Du bist zur PadelLiga eingeladen</strong></p>
-<p>Hallo ${safePlayerName}, für dich wurde ein persönliches Spielerprofil vorbereitet. Lege über den folgenden Link dein eigenes Passwort fest und aktiviere deinen Zugang.</p>
+<p>${safeGreeting} für dich wurde ein persönliches Spielerprofil vorbereitet. Lege über den folgenden Link dein eigenes Passwort fest und aktiviere deinen Zugang.</p>
 <p><a href="${safeLink}"><strong>Zugang einrichten</strong></a></p>
 <p>Mit deinem Spielerzugang kannst du:</p>
 <ul>
@@ -3395,7 +3399,7 @@ Dein Hanako-Leben-Squad`;
             : 'assigned';
       }
       if (data?.status === 'prepared' && data?.actionLink) {
-        const invitedPlayerName = invitedPlayer?.display_name || 'Spieler';
+        const invitedPlayerName = invitedPlayer?.display_name;
         state.invitationDraft = {
           actionLink: data.actionLink,
           subject: PLAYER_INVITE_SUBJECT,

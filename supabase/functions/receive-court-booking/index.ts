@@ -4,12 +4,15 @@ import { convert } from "npm:html-to-text@10.0.1";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createBookingWebhook } from "./handler.ts";
 
+const assignmentAlias = /^([^\s@=]+@[^\s@=]+)=([^\s@=]+@[^\s@=]+)$/
+  .exec((Deno.env.get("RESEND_BOOKING_ASSIGNMENT_ALIAS") || "").trim().toLowerCase());
 const config = {
   apiKey: Deno.env.get("RESEND_RECEIVING_API_KEY") || Deno.env.get("RESEND_API_KEY") || "",
   signingSecret: Deno.env.get("RESEND_BOOKING_WEBHOOK_SECRET") || "",
   recipient: Deno.env.get("RESEND_BOOKING_RECIPIENT") || "buchungen@kiroimyon.resend.app",
   forwarders: (Deno.env.get("RESEND_BOOKING_FORWARDERS") || "").split(",").map(value => value.trim()).filter(Boolean),
   originalRecipients: (Deno.env.get("RESEND_BOOKING_ORIGINAL_RECIPIENTS") || "").split(",").map(value => value.trim()).filter(Boolean),
+  assignmentAlias: assignmentAlias ? { mailbox: assignmentAlias[1], account: assignmentAlias[2] } : undefined,
 };
 const admin = () => createClient(Deno.env.get("SUPABASE_URL") || "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", {
   auth: { persistSession: false, autoRefreshToken: false },

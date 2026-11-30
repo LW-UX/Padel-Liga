@@ -35,7 +35,7 @@
   </script>
   <link rel="stylesheet" href="../achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="../style.css?v=2026-11-27-ranking-columns">
-  <link rel="stylesheet" href="../tipp.css?v=2026-11-27-ranking-columns">
+  <link rel="stylesheet" href="../tipp.css?v=2026-11-30-ranking-tooltip-headings">
   <link rel="stylesheet" href="../site-search.css?v=2026-11-27-filter-buttons">
   <link rel="stylesheet" href="../match-statistics.css?v=2026-11-19-muted-inputs">
   <link rel="stylesheet" href="../account.css?v=2026-11-27-training-actions">
@@ -45,7 +45,7 @@
   <script defer src="../data/players.js?v=2026-11-19-joni-alias"></script>
   <script defer src="../data/info.js?v=2026-11-18-training-hall-code"></script>
   <script defer src="../data/seasons.js?v=2026-11-18-search-editorial"></script>
-  <script defer src="../js/season-routing.js?v=2026-11-19-short-match-anchors"></script>
+  <script defer src="../js/season-routing.js?v=2026-11-30-tab-links"></script>
   <script defer src="../data/supabase-config.js"></script>
   <script defer src="../js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="../js/profile-image-editor.js?v=2026-11-03-player-images"></script>
@@ -54,19 +54,19 @@
   <script defer src="../js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="../js/court-availability.js?v=2026-11-27-training-courts"></script>
-  <script defer src="../js/account.js?v=2026-11-27-training-courts"></script>
+  <script defer src="../js/account.js?v=2026-11-30-invite-greeting"></script>
   <script defer src="../js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="../js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="../js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
   <script defer src="../js/headline-split.js?v=2026-11-03-headline-split-2"></script>
-  <script defer src="../js/table-core.js?v=2026-10-30-diff-zero"></script>
+  <script defer src="../js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="../js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
   <script defer src="../js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="../js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
-  <script defer src="../js/site-search.js?v=2026-11-30-search-order"></script>
+  <script defer src="../js/site-search.js?v=2026-11-30-tab-links"></script>
   <script defer src="../js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="../js/match-court.js?v=2026-11-18-court-separator"></script>
-  <script defer src="../js/tipp-page.js?v=2026-11-27-standalone-text-links"></script>
+  <script defer src="../js/tipp-page.js?v=2026-11-30-tab-links"></script>
   <script defer src="../js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body class="tip-page">
@@ -104,7 +104,7 @@
       </div>
     </div>
     <div class="hero-title-row">
-      <h1><button class="hero-home-button" type="button" data-tip-nav="tippstart" aria-label="Zur PadelTipp-Startseite">Padel<em>Tipp</em></button></h1>
+      <h1><a class="hero-home-button" href="index.html" data-tip-nav="tippstart" aria-label="Zur PadelTipp-Startseite">Padel<em>Tipp</em></a></h1>
       <div class="hero-actions">
         <div class="season-picker" id="season-picker">
           <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false">
@@ -125,10 +125,10 @@
 </header>
 
 <nav class="site-nav" aria-label="Tippspiel-Navigation">
-  <button data-tip-nav="tippuebersicht">Tipprangliste</button>
-  <button data-tip-nav="tipptabelle">Tippübersicht</button>
-  <button data-tip-nav="tippen">Tippabgabe</button>
-  <button data-tip-nav="tippinfos">Infos</button>
+  <a href="index.html?bereich=tippuebersicht" data-section="tippuebersicht">Tipprangliste</a>
+  <a href="index.html?bereich=tipptabelle" data-section="tipptabelle">Tippübersicht</a>
+  <a href="index.html?bereich=tippen" data-section="tippen">Tippabgabe</a>
+  <a href="index.html?bereich=tippinfos" data-section="tippinfos">Infos</a>
 </nav>
 
 <main>
@@ -142,6 +142,7 @@
     <div class="sh sh-with-control">
       <div class="heading-row">
         <h2>Tipprangliste</h2>
+        <div class="sh-meta" id="prediction-ranking-meta"></div>
       </div>
       <div class="toggle" id="prediction-ranking-view-toggle" aria-label="Tipprangliste umschalten">
         <button type="button" class="active" data-prediction-ranking-view="compact" aria-pressed="true">Kompakt</button>
@@ -155,19 +156,37 @@
             <tr>
               <th class="col-rank">#</th>
               <th class="col-name">Name</th>
-              <th class="col-games"><button type="button" class="ranking-sort-header" data-prediction-ranking-sort="predictions"><span class="sort-chevron" aria-hidden="true"></span><span>Tipps</span></button></th>
-              <th class="col-wins"><button type="button" class="ranking-sort-header" data-prediction-ranking-sort="exact"><span class="sort-chevron" aria-hidden="true"></span><span>Exakt</span></button></th>
-              <th class="col-passive">
-                <span class="ranking-header-with-help prediction-ranking-passive-help">
-                  <button type="button" class="ranking-sort-header" data-prediction-ranking-sort="passive"><span class="sort-chevron" aria-hidden="true"></span><span>Passiv</span></button>
-                  <span class="th-help-wrap">
-                    <span class="help-icon" tabindex="0" role="button" aria-label="Passive Punkte erklären" aria-describedby="prediction-ranking-passive-help" data-help-tooltip-anchor>?</span>
-                    <span class="help-tooltip" id="prediction-ranking-passive-help" role="tooltip"><span class="help-block">Eigene Partien kann man nicht tippen.</span><span class="help-block">Stattdessen zählt automatisch das durchschnittlich getippte Ergebnis der anderen. Details stehen unter Infos.</span><span class="help-block">Ohne fremde Tipps gibt es keine Gutschrift.</span></span>
-                  </span>
-                </span>
+              <th class="col-games">
+                <div class="ranking-header-with-help">
+                  <button type="button" class="ranking-sort-header" data-prediction-ranking-sort="predictions"><span class="sort-chevron" aria-hidden="true"></span><span>Tipps</span></button>
+                  <button class="help-icon" type="button" aria-label="Tipps erklären" aria-describedby="prediction-ranking-tips-help" aria-expanded="false" data-prediction-ranking-help>?</button>
+                  <div class="help-tooltip" id="prediction-ranking-tips-help" role="tooltip" hidden>
+                    <p class="help-block"><strong>Groß</strong>Ausgewertete Partietipps</p>
+                    <p class="help-block"><strong>Klein</strong>Davon exakte Treffer</p>
+                  </div>
+                </div>
               </th>
-              <th class="col-bonus"><button type="button" class="ranking-sort-header" data-prediction-ranking-sort="bonus"><span class="sort-chevron" aria-hidden="true"></span><span>Bonus</span></button></th>
-              <th class="col-points" aria-sort="descending"><button type="button" class="ranking-sort-header" data-prediction-ranking-sort="points"><span class="sort-chevron" aria-hidden="true"></span><span>Gesamt</span></button></th>
+              <th class="col-passive">
+                <div class="ranking-header-with-help">
+                  <button type="button" class="ranking-sort-header" data-prediction-ranking-sort="passive"><span class="sort-chevron" aria-hidden="true"></span><span>Passiv</span></button>
+                  <button class="help-icon" type="button" aria-label="Passive Punkte erklären" aria-describedby="prediction-ranking-passive-help" aria-expanded="false" data-prediction-ranking-help>?</button>
+                  <div class="help-tooltip" id="prediction-ranking-passive-help" role="tooltip" hidden>
+                    <p class="help-block"><strong>Groß</strong>Automatisch gutgeschriebene Punkte aus eigenen Partien</p>
+                    <p class="help-block"><strong>Klein</strong>Eigene gespielte Partien</p>
+                  </div>
+                </div>
+              </th>
+              <th class="col-bonus">
+                <div class="ranking-header-with-help">
+                  <button type="button" class="ranking-sort-header" data-prediction-ranking-sort="bonus"><span class="sort-chevron" aria-hidden="true"></span><span>Bonus</span></button>
+                  <button class="help-icon" type="button" aria-label="Bonus erklären" aria-describedby="prediction-ranking-bonus-help" aria-expanded="false" data-prediction-ranking-help>?</button>
+                  <div class="help-tooltip" id="prediction-ranking-bonus-help" role="tooltip" hidden>
+                    <p class="help-block"><strong>Groß</strong>Erzielte Bonuspunkte</p>
+                    <p class="help-block"><strong>Klein</strong>Anzahl beantworteter Bonusfragen</p>
+                  </div>
+                </div>
+              </th>
+              <th class="col-points" aria-sort="descending"><button type="button" class="ranking-sort-header" data-prediction-ranking-sort="points" aria-label="Gesamt"><span class="sort-chevron" aria-hidden="true"></span><span class="prediction-table-label-full" aria-hidden="true">Gesamt</span><span class="prediction-table-label-short" aria-hidden="true">Ω</span></button></th>
             </tr>
           </thead>
           <tbody id="prediction-ranking-body"></tbody>
@@ -182,6 +201,10 @@
     <div class="sh sh-with-control">
       <div class="heading-row">
         <h2>Tippübersicht</h2>
+      </div>
+      <div class="toggle toggle--sort" id="prediction-table-sort-toggle" data-sort-direction="ascending" role="group" aria-label="Tippübersicht sortieren">
+        <button type="button" class="active" data-prediction-table-sort="matchday" aria-pressed="true" aria-label="Spieltag, aufsteigend"><span class="sort-chevron" aria-hidden="true"></span>Spieltag</button>
+        <button type="button" data-prediction-table-sort="date" aria-pressed="false"><span class="sort-chevron" aria-hidden="true"></span>Datum</button>
       </div>
       <div class="toggle" id="prediction-table-view-toggle" aria-label="Tippübersicht umschalten">
         <button type="button" class="active" data-prediction-table-view="matches" aria-pressed="true">Partien</button>
@@ -207,6 +230,7 @@
           <div class="toggle toggle--sort" id="prediction-sort-toggle" data-sort-direction="ascending" aria-label="Tippabgabe sortieren">
             <button type="button" class="active" data-prediction-sort="status" aria-pressed="true" aria-label="Status, aufsteigend"><span class="sort-chevron" aria-hidden="true"></span>Status</button>
             <button type="button" data-prediction-sort="matchday" aria-pressed="false"><span class="sort-chevron" aria-hidden="true"></span>Spieltage</button>
+            <button type="button" data-prediction-sort="date" aria-pressed="false"><span class="sort-chevron" aria-hidden="true"></span>Datum</button>
           </div>
         </div>
         <div id="prediction-matches" class="prediction-match-list"></div>
@@ -262,7 +286,7 @@
           <ul class="clean-list">
             <li id="prediction-bonus-season-info">Die sechs Bonustipps für Winter 2026 können bis Montag, 16. November 2026, 00:00 Uhr abgegeben und geändert werden.</li>
             <li>Jede richtige Antwort bringt 4 Punkte. Bei den vier Final-Four-Spielern zählt jeder richtig gewählte Spieler einzeln, sodass dort bis zu 16 Punkte möglich sind. Auch eine unvollständige Auswahl erhält Punkte für jeden Treffer.</li>
-            <li>Jede beantwortete Bonusfrage zählt in der Tipprangliste als eine Tippabgabe. Der Final-Four-Tipp zählt auch mit mehreren ausgewählten Spielern nur einmal.</li>
+            <li>Jede beantwortete Bonusfrage zählt in der Tipprangliste einmal in der Spalte „Bonus“. Das gilt auch für den Final-Four-Tipp mit mehreren ausgewählten Spielern.</li>
             <li>Der größte Elo-Zuwachs und die beste Spiel-Differenz beziehen sich ausschließlich auf die reguläre Ligaphase.</li>
             <li>In der Firmenrangliste entscheiden die durchschnittlichen Punkte je Saisonteilnehmer, nicht die absoluten Gesamtpunkte.</li>
             <li>Bei einem vollständigen Gleichstand gelten alle gemeinsam Führenden als richtige Antwort.</li>
