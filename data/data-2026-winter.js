@@ -332,11 +332,7 @@
         },
         {
           type: "p",
-          text: "Am selben Tag gewannen Greta P. und Luca W. Partie 6 gegen Marcel M. und Christoph L. Nach einem knapp verlorenen Tie-Break im ersten Satz holten sie den zweiten Satz mit 6:3 und den Match-Tie-Break mit 10:2. Luca W. hatte vor der Partie noch über Korruption bei den Ansetzungen geklagt. Seine Antwort an die Verschwörung gab er nun auf dem Platz, ausgerechnet gegen seinen Ex-Partner."
-        },
-        {
-          type: "p",
-          text: "Ohne Termin sind weiterhin die Partien 2, 3, 4, 7 und 10. Partie 5 wurde heute Morgen gespielt, das Ergebnis kam aber erst nach Redaktionsschluss. Mehr dazu bei Partie 14."
+          text: "Am selben Tag gewannen Greta P. und Luca W. Partie 6 gegen Marcel M. und Christoph L. Nach einem knapp verlorenen Tie-Break im ersten Satz holten sie den zweiten Satz mit 6:3 und den Match-Tie-Break mit 10:2. Luca W. hatte vor der Partie noch über Korruption bei den Ansetzungen geklagt. Seine Antwort an die Verschwörung gab er nun auf dem Platz."
         },
         {
           type: "h",
@@ -351,11 +347,7 @@
         },
         {
           type: "p",
-          text: "Lukas P. hat in diesem Winter noch nicht gespielt, kommt aber mit drei Siegen in Folge aus dem Sommer. Mit jedem weiteren Sieg erreicht er einen neuen Elo-Höchstwert, aktuell steht er bei 1155. Gemeinsam mit Florian Z. geht er mit 59 Prozent als Favorit in die Partie."
-        },
-        {
-          type: "p",
-          text: "Für Florian Z. ist es die Gelegenheit, die Niederlage aus Partie 8 abzuhaken. Leonie R. bestreitet ihr erstes Saisonspiel. Marcel M. hat nach dem Match-Tie-Break in Partie 6 immerhin schon einen Punkt auf dem Konto."
+          text: "Lukas P. hat in diesem Winter noch nicht gespielt, kommt aber mit drei Siegen in Folge aus dem Sommer. Mit jedem weiteren Sieg erreicht er einen neuen Elo-Höchstwert, aktuell steht er bei 1155. Gemeinsam mit Florian Z. geht er mit 59 Prozent als Favorit in die Partie. Leonie R. bestreitet ihr erstes Saisonspiel und Marcel M. hat nach dem Match-Tie-Break in Partie 6 immerhin schon einen Punkt auf dem Konto."
         },
         {
           type: "h",
@@ -370,11 +362,11 @@
         },
         {
           type: "p",
-          text: "Agnes K. und Greta P. gehören zum Zurückgeben-Squad, das der Gesellschaft etwas zurückgibt. In dieser Partie könnten sich die beiden selbst etwas zurückgeben. Bei Agnes K. hat sich einiges angesammelt: Sie hat ihre letzten fünf Partien verloren, die letzte davon im September mit 0:6, 0:6. Auf der anderen Seite des Netzes stand damals Marco M."
+          text: "Agnes K. und Greta P. gehören zum Zurückgeben-Squad, das Aktionen plant, um der Gesellschaft etwas zurückzugeben. In dieser Partie könnten sich die beiden selbst etwas zurückgeben - nämlich 3 Punkte. Bei Agnes K. hat sich einiges angesammelt: Sie hat ihre letzte Partie im September mit 0:6, 0:6 verloren. Auf der anderen Seite des Netzes stand damals ebenfalls Marco M."
         },
         {
           type: "p",
-          text: "Marco M. hat in diesem Winter noch nicht gespielt. An seiner Seite sucht Lisa S. nach der Niederlage in Partie 8 ihren ersten Sieg. Greta P. gibt sich vor der Partie bescheiden:"
+          text: "Greta P. gibt sich vor der Partie bescheiden:"
         },
         {
           type: "quote",
@@ -398,7 +390,7 @@
         },
         {
           type: "p",
-          text: "Hier treffen zwei Squads aufeinander. Jonas L. und Andreas L. vertreten das Zurückgeben-Squad, Luca W. und Niklas K. das Hanako-Leben-Squad. Mit 65 Prozent ist das Zurückgeben-Duo klar favorisiert. Andreas L. kann sich zudem auf eine gute Bilanz stützen: Niklas K. ist sein Lieblingsgegner, zwei von drei Partien gegen ihn hat er gewonnen."
+          text: "In dem Spiel der Saison, wie nicht wenige behaupten, treffen zwei Squads aufeinander. Jonas L. und Andreas L. vertreten das Zurückgeben-Squad, Luca W. und Niklas K. das Hanako-Leben-Squad. Mit 65 Prozent ist das Zurückgeben-Duo klar favorisiert. Andreas L. kann sich zudem auf eine gute Bilanz stützen: Niklas K. ist sein Lieblingsgegner, zwei von drei Partien gegen ihn hat er gewonnen."
         },
         {
           type: "p",
@@ -426,7 +418,7 @@
         },
         {
           type: "p",
-          text: "Martin B. hat vergangene Woche seinen ersten Ligasieg gefeiert. Heute um 8 Uhr stand er mit Greta P. schon wieder auf dem Platz, das Ergebnis von Partie 5 lag aber erst nach Redaktionsschluss vor. Ob dort bereits der zweite Sieg gelungen ist, bleibt deshalb bis zum nächsten Artikel offen. Spätestens am 3. Dezember hat er mit Ludwig W. die nächste Gelegenheit. Seine Einstufung nimmt er als Ansporn:"
+          text: "Martin B. hat vergangene Woche seinen ersten Ligasieg gefeiert. Heute um 8 Uhr stand er mit Greta P. schon wieder auf dem Platz, das Ergebnis von Partie 5 liegt aber erst nach Redaktionsschluss vor. Ob dort bereits der zweite Sieg gelungen ist, bleibt deshalb bis zum nächsten Artikel offen. Spätestens am 3. Dezember hat er mit Ludwig W. die nächste Gelegenheit. Seine Einstufung nimmt er als Ansporn:"
         },
         {
           type: "quote",
@@ -435,11 +427,11 @@
         },
         {
           type: "p",
-          text: "Mit Platz drei hat das Aufräumen schon begonnen. In dieser Partie ist Martin B. allerdings gar kein Underdog: An der Seite von Tabellenführer Ludwig W. geht er mit 68 Prozent als klarer Favorit ins Spiel. Prognosen sind auch nur Zahlen, das weiß er seit Partie 8 besser als jeder andere."
+          text: "Mit Platz drei hat das Aufräumen schon begonnen. In dieser Partie ist Martin B. allerdings gar kein Underdog: An der Seite von Tabellenführer Ludwig W. geht er mit 68 Prozent als klarer Favorit ins Spiel."
         },
         {
           type: "p",
-          text: "Raphael H. und Lukas T. hoffen, dass die Rechnung auch diesmal nicht aufgeht. Für Lukas T. ist es das erste Ligaspiel."
+          text: "Raphael H. und Lukas T. hoffen, dass die Rechnung auch diesmal nicht aufgeht."
         },
         {
           type: "h",
@@ -466,7 +458,7 @@
         },
         {
           type: "p",
-          text: "Vor Partie 5 führt Ludwig W. mit sechs Punkten aus zwei Spielen und einer Differenz von +15. Dahinter folgen Christian H. und Martin B. mit je +8 sowie Jonas L. mit +7. Alle drei haben drei Punkte und ein Spiel weniger als Ludwig W."
+          text: "Vor dem dritten Spieltag führt Ludwig W. mit sechs Punkten aus zwei Spielen und einer Differenz von +15. Dahinter folgen Christian H. und Martin B. mit je +8 sowie Jonas L. mit +7. Alle drei haben drei Punkte und ein Spiel weniger als Ludwig W."
         },
         {
           type: "p",
