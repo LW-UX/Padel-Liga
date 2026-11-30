@@ -72,7 +72,7 @@
   <script defer src="data/supabase-config.js"></script>
   <script defer src="js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="js/global-actions.js?v=2026-10-20-speed-dial-player"></script>
+  <script defer src="js/global-actions.js?v=2026-11-30-season-picker"></script>
   <script defer src="js/tipp-invitation.js?v=2026-10-27-first-visit"></script>
   <script defer src="js/whats-new.js?v=2026-10-30-mobile-page"></script>
   <script defer src="js/elo-forecast.js?v=2026-11-04-elo-chain"></script>
@@ -132,19 +132,6 @@
             <span class="global-action-label">PadelTipp</span>
             <span class="auth-task-badge" data-open-predictions-count aria-hidden="true" hidden></span>
           </a>
-          <div class="season-picker" id="season-picker">
-            <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false">
-              <span class="season-picker-trophy" aria-hidden="true">
-                <svg viewBox="0 0 28 32" role="presentation" focusable="false">
-                  <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
-                  <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
-                  <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
-                </svg>
-              </span>
-              <span id="season-picker-label">Wi26</span>
-            </button>
-            <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
-          </div>
           <button class="primary-button auth-button global-action" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close>
             <svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
@@ -162,6 +149,19 @@
     <div class="hero-title-row">
       <h1><button class="hero-home-button" id="hero-home-button" type="button" data-nav-target="start" aria-label="Zur Startseite">Padel<em>Liga</em></button></h1>
       <div class="hero-actions">
+        <div class="season-picker" id="season-picker">
+          <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false">
+            <span class="season-picker-trophy" aria-hidden="true">
+              <svg viewBox="0 0 28 32" role="presentation" focusable="false">
+                <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
+                <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
+                <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
+              </svg>
+            </span>
+            <span id="season-picker-label">Wi26</span>
+          </button>
+          <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
+        </div>
         <div class="viewer-picker" id="viewer-picker">
           <div class="viewer-split-button">
             <button class="viewer-profile-button" id="viewer-profile-button" type="button" aria-label="Spielerprofil öffnen" title="Spielerprofil öffnen" data-global-action data-global-action-close disabled>

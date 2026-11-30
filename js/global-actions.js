@@ -3,8 +3,10 @@
   const roots = [...document.querySelectorAll('[data-global-actions]')];
   let accountTaskCount = 0;
   let liveActive = false;
+  const seasonPicker = document.getElementById('season-picker');
   const viewerPicker = document.getElementById('viewer-picker');
-  const viewerHome = viewerPicker?.parentElement;
+  const contextPickers = [seasonPicker, viewerPicker].filter(Boolean);
+  const pickerHome = contextPickers[0]?.parentElement;
 
   function getToggle(root) {
     return root.querySelector('[data-global-actions-toggle]');
@@ -21,8 +23,7 @@
     list.toggleAttribute('inert', !interactive);
   }
 
-  function closeSeasonMenu(root) {
-    const picker = root.querySelector('.season-picker');
+  function closeSeasonMenu(picker) {
     if (!picker) return;
     picker.classList.remove('open');
     picker.querySelector('[data-season-toggle]')?.setAttribute('aria-expanded', 'false');
@@ -32,7 +33,7 @@
     if (!root?.classList.contains('open')) return;
     root.classList.remove('open');
     getToggle(root)?.setAttribute('aria-expanded', 'false');
-    closeSeasonMenu(root);
+    closeSeasonMenu(root.querySelector('.season-picker'));
     if (root.contains(viewerPicker)) window.closeViewerMenu?.();
     if (mobileViewport.matches) setListInteractive(root, false);
     renderRootState(root);
@@ -85,20 +86,16 @@
   }
 
   function syncViewport() {
+    closeSeasonMenu(seasonPicker);
+    window.closeViewerMenu?.();
     roots.forEach(root => {
-      if (viewerPicker && viewerHome) {
-        if (mobileViewport.matches) {
-          const account = getList(root)?.querySelector('[data-auth-open]');
-          if (account) account.before(viewerPicker);
-        } else {
-          window.closeViewerMenu?.();
-          viewerHome.append(viewerPicker);
-        }
-      }
       if (mobileViewport.matches) {
+        const account = getList(root)?.querySelector('[data-auth-open]');
+        account?.before(...contextPickers);
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
+        pickerHome?.append(...contextPickers);
         setListInteractive(root, true);
       }
     });

@@ -29,13 +29,22 @@ test('Liga and PadelTipp share the accessible mobile global action shell', () =>
     assert.match(page, /data-season-toggle[\s\S]*class="season-picker-trophy"[\s\S]*viewBox="0 0 28 32"[\s\S]*class="season-picker-trophy-line"[\s\S]*id="season-picker-label"/);
   });
 
-  assert.match(liga, /data-global-actions-list[\s\S]*data-live-open-active[\s\S]*id="external-game-link"[\s\S]*id="tipp-link"[\s\S]*id="season-picker"[\s\S]*data-auth-open/);
+  assert.match(liga, /data-global-actions-list[\s\S]*data-live-open-active[\s\S]*id="external-game-link"[\s\S]*id="tipp-link"[\s\S]*data-auth-open/);
   assert.match(liga, /class="secondary-button secondary-button--with-icon global-action" id="tipp-link"[^>]*aria-label="PadelTipp öffnen"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*<span class="global-action-label">PadelTipp<\/span>/);
-  assert.match(tipp, /data-global-actions-list[\s\S]*id="liga-link"[\s\S]*id="external-game-link"[\s\S]*id="season-picker"[\s\S]*data-auth-open/);
+  assert.match(tipp, /data-global-actions-list[\s\S]*id="liga-link"[\s\S]*id="external-game-link"[\s\S]*data-auth-open/);
   assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span>Zurück zur Liga<\/span>/);
   assert.doesNotMatch(tipp.match(/id="liga-link"[^>]*>[\s\S]*?<\/a>/)?.[0] || '', /<svg[^>]+class=/);
   assert.match(style, /\.secondary-button--icon svg,\s*\.global-actions \.text-link svg \{ width: 20px; height: 20px;/);
   assert.match(style, /\.global-actions \.text-link svg \{ display: none; \}[\s\S]*@media \(max-width: 768px\)[\s\S]*\.global-actions \.text-link svg \{ display: block; \}/);
+});
+
+test('the desktop season picker shares the title row with the player picker when present', () => {
+  for (const page of [liga, tipp]) {
+    const header = page.match(/<header class="site-header">[\s\S]*?<\/header>/)?.[0];
+    assert.match(header, /class="hero-title-row"[^>]*>\s*<h1>[\s\S]*?<\/h1>\s*<div class="hero-actions">\s*<div class="season-picker" id="season-picker">/);
+    assert.equal(header.match(/id="season-picker"/g)?.length, 1);
+  }
+  assert.match(liga, /id="season-picker"[\s\S]*?<\/div>\s*<\/div>\s*<div class="viewer-picker" id="viewer-picker">/);
 });
 
 test('the mobile speed dial stays separate from the local navigation', () => {
