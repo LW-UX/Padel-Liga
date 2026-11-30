@@ -314,6 +314,165 @@
           text: "Es bleibt abzuwarten, wer sich von Anfang an in der oberen Tabellenhälfte und unter den Top 8 positionieren kann."
         }
       ]
+    },
+    {
+      spieltag: 3,
+      startDate: "2026-11-30",
+      endDate: "2026-12-13",
+      title: "Prognosen sind auch nur Zahlen",
+      meta: "SPIELTAG 3  ·  30. NOVEMBER - 11. DEZEMBER 2026",
+      body: [
+        {
+          type: "p",
+          text: "Die Überraschung der vergangenen zwei Wochen lieferte Partie 8. Die Rechnung sah Florian Z. und Lisa S. mit 61 Prozent vorn. Gewonnen haben Martin B. und Christian H. mit 6:2, 6:2."
+        },
+        {
+          type: "p",
+          text: "Für Martin B. war es der erste Ligasieg überhaupt. Im Sommer hatte er alle sechs Partien verloren und der Auto-Tipp sah ihn vor dieser Saison auf dem letzten Platz, jetzt hat er direkt seine erste Partie gewonnen. Auch Christian H. gewann gleich sein erstes Ligaspiel und ist damit Tabellenzweiter."
+        },
+        {
+          type: "p",
+          text: "Am selben Tag gewannen Greta P. und Luca W. Partie 6 gegen Marcel M. und Christoph L. Nach einem knapp verlorenen Tie-Break im ersten Satz holten sie den zweiten Satz mit 6:3 und den Match-Tie-Break mit 10:2. Luca W. hatte vor der Partie noch über Korruption bei den Ansetzungen geklagt. Seine Antwort an die Verschwörung gab er nun auf dem Platz, ausgerechnet gegen seinen Ex-Partner."
+        },
+        {
+          type: "p",
+          text: "Ohne Termin sind weiterhin die Partien 2, 3, 4, 7 und 10. Partie 5 wurde heute Morgen gespielt, das Ergebnis kam aber erst nach Redaktionsschluss. Mehr dazu bei Partie 14."
+        },
+        {
+          type: "h",
+          text: "Partie 11 - Die Serie von Lukas P."
+        },
+        {
+          type: "match",
+          matchId: "winter-2026-partie-11",
+          text: "Florian Z. & Lukas P. vs. Leonie R. & Marcel M.",
+          result: "59 : 41 %",
+          resultLabel: "Gewinnwahrscheinlichkeit"
+        },
+        {
+          type: "p",
+          text: "Lukas P. hat in diesem Winter noch nicht gespielt, kommt aber mit drei Siegen in Folge aus dem Sommer. Mit jedem weiteren Sieg erreicht er einen neuen Elo-Höchstwert, aktuell steht er bei 1155. Gemeinsam mit Florian Z. geht er mit 59 Prozent als Favorit in die Partie."
+        },
+        {
+          type: "p",
+          text: "Für Florian Z. ist es die Gelegenheit, die Niederlage aus Partie 8 abzuhaken. Leonie R. bestreitet ihr erstes Saisonspiel. Marcel M. hat nach dem Match-Tie-Break in Partie 6 immerhin schon einen Punkt auf dem Konto."
+        },
+        {
+          type: "h",
+          text: "Partie 12 - Zurückgeben, diesmal an sich selbst"
+        },
+        {
+          type: "match",
+          matchId: "winter-2026-partie-12",
+          text: "Marco M. & Lisa S. vs. Agnes K. & Greta P.",
+          result: "53 : 47 %",
+          resultLabel: "Gewinnwahrscheinlichkeit"
+        },
+        {
+          type: "p",
+          text: "Agnes K. und Greta P. gehören zum Zurückgeben-Squad, das der Gesellschaft etwas zurückgibt. In dieser Partie könnten sich die beiden selbst etwas zurückgeben. Bei Agnes K. hat sich einiges angesammelt: Sie hat ihre letzten fünf Partien verloren, die letzte davon im September mit 0:6, 0:6. Auf der anderen Seite des Netzes stand damals Marco M."
+        },
+        {
+          type: "p",
+          text: "Marco M. hat in diesem Winter noch nicht gespielt. An seiner Seite sucht Lisa S. nach der Niederlage in Partie 8 ihren ersten Sieg. Greta P. gibt sich vor der Partie bescheiden:"
+        },
+        {
+          type: "quote",
+          text: "Wird eine Herausforderung, aber Agnes und ich haben uns verbessert. Paar Ballwechsel können wir uns sicher holen.",
+          author: "Greta P"
+        },
+        {
+          type: "p",
+          text: "Die Gewinnwahrscheinlichkeit ist optimistischer als Greta. Mit 47 zu 53 Prozent liegt die Partie fast ausgeglichen, ein paar Ballwechsel dürften also das Mindeste sein."
+        },
+        {
+          type: "h",
+          text: "Partie 13 - Squad-Duell mit Ansage"
+        },
+        {
+          type: "match",
+          matchId: "winter-2026-partie-13",
+          text: "Jonas L. & Andreas L. vs. Luca W. & Niklas K.",
+          result: "65 : 35 %",
+          resultLabel: "Gewinnwahrscheinlichkeit"
+        },
+        {
+          type: "p",
+          text: "Hier treffen zwei Squads aufeinander. Jonas L. und Andreas L. vertreten das Zurückgeben-Squad, Luca W. und Niklas K. das Hanako-Leben-Squad. Mit 65 Prozent ist das Zurückgeben-Duo klar favorisiert. Andreas L. kann sich zudem auf eine gute Bilanz stützen: Niklas K. ist sein Lieblingsgegner, zwei von drei Partien gegen ihn hat er gewonnen."
+        },
+        {
+          type: "p",
+          text: "Jonas L. hat sich für die Partie ein klares Ziel gesetzt:"
+        },
+        {
+          type: "quote",
+          text: "Mein Ziel ist es Luca zum Weinen zu bringen. Andi und ich müssen einfach unser Spiel durchziehen.",
+          author: "Jonas L"
+        },
+        {
+          type: "p",
+          text: "Luca W. wird das als amtierender Champion kaum kampflos hinnehmen. In Partie 6 hat er gerade erst gezeigt, dass er auch nach einem verlorenen ersten Satz noch gewinnen kann. Fließen am 2. Dezember also Tränen, und wenn ja, auf welcher Seite des Netzes?"
+        },
+        {
+          type: "h",
+          text: "Partie 14 - Der Underdog als Favorit"
+        },
+        {
+          type: "match",
+          matchId: "winter-2026-partie-14",
+          text: "Raphael H. & Lukas T. vs. Ludwig W. & Martin B.",
+          result: "32 : 68 %",
+          resultLabel: "Gewinnwahrscheinlichkeit"
+        },
+        {
+          type: "p",
+          text: "Martin B. hat vergangene Woche seinen ersten Ligasieg gefeiert. Heute um 8 Uhr stand er mit Greta P. schon wieder auf dem Platz, das Ergebnis von Partie 5 lag aber erst nach Redaktionsschluss vor. Ob dort bereits der zweite Sieg gelungen ist, bleibt deshalb bis zum nächsten Artikel offen. Spätestens am 3. Dezember hat er mit Ludwig W. die nächste Gelegenheit. Seine Einstufung nimmt er als Ansporn:"
+        },
+        {
+          type: "quote",
+          text: "Nachdem ich jetzt als Underdog eingestuft bin, räume ich das Feld von hinten auf.",
+          author: "Martin B"
+        },
+        {
+          type: "p",
+          text: "Mit Platz drei hat das Aufräumen schon begonnen. In dieser Partie ist Martin B. allerdings gar kein Underdog: An der Seite von Tabellenführer Ludwig W. geht er mit 68 Prozent als klarer Favorit ins Spiel. Prognosen sind auch nur Zahlen, das weiß er seit Partie 8 besser als jeder andere."
+        },
+        {
+          type: "p",
+          text: "Raphael H. und Lukas T. hoffen, dass die Rechnung auch diesmal nicht aufgeht. Für Lukas T. ist es das erste Ligaspiel."
+        },
+        {
+          type: "h",
+          text: "Partie 15 - Firmenduell: Envidual gegen Headsquare"
+        },
+        {
+          type: "match",
+          matchId: "winter-2026-partie-15",
+          text: "Chris M. & Thomas H. vs. Christoph L. & Christian H.",
+          result: "48 : 52 %",
+          resultLabel: "Gewinnwahrscheinlichkeit"
+        },
+        {
+          type: "p",
+          text: "Zum ersten Mal in der Geschichte der Liga treffen ein reines Envidual-Team und ein reines Headsquare-Team aufeinander. Es ist zugleich das erste Firmenduell dieses Winters, die Bilanz steht also bei 0:0. Für Envidual spielen Chris M. und Thomas H., für Headsquare Christoph L. und Christian H."
+        },
+        {
+          type: "p",
+          text: "Die Gewinnwahrscheinlichkeit von 52 zu 48 Prozent sieht Headsquare minimal vorn. Christian H. kommt als Tabellenzweiter in die Partie, Christoph L. dagegen mit drei Niederlagen in Folge. Ein Sieg im ersten Firmenduell wäre für ihn der passende Moment, diese Serie zu beenden."
+        },
+        {
+          type: "h",
+          text: "Blick auf die Rangliste"
+        },
+        {
+          type: "p",
+          text: "Vor Partie 5 führt Ludwig W. mit sechs Punkten aus zwei Spielen und einer Differenz von +15. Dahinter folgen Christian H. und Martin B. mit je +8 sowie Jonas L. mit +7. Alle drei haben drei Punkte und ein Spiel weniger als Ludwig W."
+        },
+        {
+          type: "p",
+          text: "Acht der zwanzig Spieler hatten bis heute Morgen noch keine Partie bestritten. Das Spielfenster des dritten Spieltags läuft bis zum 11. Dezember. Ab dem 14. Dezember geht die Liga in die Winterpause."
+        }
+      ]
     }
   ]
 });
