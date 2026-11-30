@@ -7,6 +7,11 @@
   const viewerPicker = document.getElementById('viewer-picker');
   const contextPickers = [seasonPicker, viewerPicker].filter(Boolean);
   const pickerHome = contextPickers[0]?.parentElement;
+  const releaseButton = document.getElementById('whats-new-button');
+  const leadingActions = [
+    document.querySelector('[data-site-search-open]'),
+    document.querySelector('[data-live-open-active]')
+  ].filter(Boolean);
 
   function getToggle(root) {
     return root.querySelector('[data-global-actions-toggle]');
@@ -89,12 +94,15 @@
     closeSeasonMenu(seasonPicker);
     window.closeViewerMenu?.();
     roots.forEach(root => {
+      const list = getList(root);
       if (mobileViewport.matches) {
-        const account = getList(root)?.querySelector('[data-auth-open]');
+        if (releaseButton) list?.prepend(...leadingActions);
+        const account = list?.querySelector('[data-auth-open]');
         account?.before(...contextPickers);
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
+        releaseButton?.after(...leadingActions);
         pickerHome?.append(...contextPickers);
         setListInteractive(root, true);
       }

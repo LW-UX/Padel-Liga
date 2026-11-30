@@ -23,11 +23,6 @@
   button.setAttribute('aria-keyshortcuts', isApple ? 'Meta+K' : 'Control+K');
   const mobile = matchMedia('(max-width: 768px)');
   const stackedFilters = matchMedia('(max-width: 768px), (hover: none), (any-pointer: coarse)');
-  const actions = button.parentElement;
-  const pongLink = document.getElementById('external-game-link');
-  const placeButton = () => mobile.matches ? actions.prepend(button) : pongLink.after(button);
-  placeButton();
-  mobile.addEventListener?.('change', placeButton);
 
   const dialog = document.createElement('dialog');
   dialog.id = 'site-search-dialog';

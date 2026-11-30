@@ -29,9 +29,9 @@ test('Liga and PadelTipp share the accessible mobile global action shell', () =>
     assert.match(page, /data-season-toggle[\s\S]*class="season-picker-trophy"[\s\S]*viewBox="0 0 28 32"[\s\S]*class="season-picker-trophy-line"[\s\S]*id="season-picker-label"/);
   });
 
-  assert.match(liga, /data-global-actions-list[\s\S]*data-live-open-active[\s\S]*id="external-game-link"[\s\S]*id="tipp-link"[\s\S]*data-auth-open/);
+  assert.match(liga, /data-global-actions-list[\s\S]*id="whats-new-button"[\s\S]*data-site-search-open[\s\S]*data-live-open-active[\s\S]*id="external-game-link"[\s\S]*id="tipp-link"[\s\S]*data-auth-open/);
   assert.match(liga, /class="secondary-button secondary-button--with-icon global-action" id="tipp-link"[^>]*aria-label="PadelTipp öffnen"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*<span class="global-action-label">PadelTipp<\/span>/);
-  assert.match(tipp, /data-global-actions-list[\s\S]*id="liga-link"[\s\S]*id="external-game-link"[\s\S]*data-auth-open/);
+  assert.match(tipp, /data-global-actions-list[\s\S]*data-site-search-open[\s\S]*id="liga-link"[\s\S]*id="external-game-link"[\s\S]*data-auth-open/);
   assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span>Zurück zur Liga<\/span>/);
   assert.doesNotMatch(tipp.match(/id="liga-link"[^>]*>[\s\S]*?<\/a>/)?.[0] || '', /<svg[^>]+class=/);
   assert.match(style, /\.secondary-button--icon svg,\s*\.global-actions \.text-link svg \{ width: 20px; height: 20px;/);

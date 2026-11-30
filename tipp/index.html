@@ -49,7 +49,7 @@
   <script defer src="../data/supabase-config.js"></script>
   <script defer src="../js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="../js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="../js/global-actions.js?v=2026-11-30-season-picker"></script>
+  <script defer src="../js/global-actions.js?v=2026-11-30-search-order"></script>
   <script defer src="../js/score-input.js?v=2026-09-22-unified-score-counters"></script>
   <script defer src="../js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
@@ -63,7 +63,7 @@
   <script defer src="../js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
   <script defer src="../js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="../js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
-  <script defer src="../js/site-search.js?v=2026-11-26-selection-motion"></script>
+  <script defer src="../js/site-search.js?v=2026-11-30-search-order"></script>
   <script defer src="../js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="../js/match-court.js?v=2026-11-18-court-separator"></script>
   <script defer src="../js/tipp-page.js?v=2026-11-27-standalone-text-links"></script>
@@ -77,6 +77,10 @@
       <div class="context-actions global-actions" id="global-actions" data-global-actions>
         <button class="global-actions-dismiss" type="button" data-global-actions-dismiss aria-label="Schnellzugriffe schließen" tabindex="-1"></button>
         <div class="global-actions-list" id="global-actions-list" data-global-actions-list>
+          <button class="secondary-button secondary-button--with-icon global-action site-search-trigger" type="button" data-site-search-open data-global-action data-global-action-close aria-label="Suchen" aria-haspopup="dialog" aria-controls="site-search-dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
+          </button>
           <a class="text-link global-action" id="liga-link" href="../" data-global-action data-global-action-close>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
             <span>Zurück zur Liga</span>
@@ -85,10 +89,6 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l3 3 1 8-3 1-4-4h-4l-4 4-3-1 1-8z"/><path d="M7 9v5m-2.5-2.5h5M16 10h.01M18 13h.01"/></svg>
             <span class="global-action-label">PadelPong</span>
           </a>
-          <button class="secondary-button secondary-button--with-icon global-action site-search-trigger" type="button" data-site-search-open data-global-action data-global-action-close aria-label="Suchen" aria-haspopup="dialog" aria-controls="site-search-dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
-          </button>
           <button class="primary-button auth-button global-action" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close>
             <svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
