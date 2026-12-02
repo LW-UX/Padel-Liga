@@ -3785,6 +3785,13 @@ document.addEventListener('click', event => {
     return;
   }
 
+  const homeArticleControl = event.target.closest('[data-expand-home-article]');
+  if (homeArticleControl) {
+    document.getElementById('home-article-preview').classList.add('expanded');
+    homeArticleControl.hidden = true;
+    return;
+  }
+
   const infoArticleControl = event.target.closest('[data-expand-info-article]');
   if (infoArticleControl) {
     expandInfoArticle(Number(infoArticleControl.dataset.expandInfoArticle));
@@ -5491,7 +5498,7 @@ function formatRelativeMatchDate(match) {
 function formatMatchMeta(match, options = {}) {
   const matchLabel = getMatchDisplayLabel(match);
   const date = options.relative ? formatRelativeMatchDate(match) : formatMatchDate(match);
-  const court = window.PadelMatchCourt.shortLabel(match);
+  const court = options.showCourt === false ? '' : window.PadelMatchCourt.shortLabel(match);
   return [matchLabel, date, court].filter(Boolean).join(window.PadelMatchCourt.separator);
 }
 
@@ -5557,6 +5564,18 @@ function renderHomeTrainingCard(training, { recent = false } = {}) {
     <div class="mini-training-players">${participantLinks.join('')}</div>
     <div class="hint mini-training-summary">${recent ? `${escapeHtml(roundLabel)} · ${escapeHtml(setLabel)}` : '4 Teilnehmer'}</div>
   </div>`;
+}
+
+function getCurrentArticle(articles = [], today = getBerlinDateTimeParts(new Date()).date) {
+  const published = articles.filter(article =>
+    Array.isArray(article.body) && article.body.length && (!article.startDate || article.startDate <= today));
+  const current = published.find(article =>
+    (article.startDate || article.endDate) && (!article.endDate || today <= article.endDate));
+  return current || published.reduce((latest, article) => {
+    const date = article.endDate || article.startDate || '';
+    const latestDate = latest?.endDate || latest?.startDate || '';
+    return date >= latestDate ? article : latest;
+  }, null);
 }
 
 function formatArticleMeta(meta) {
@@ -5893,6 +5912,15 @@ function renderHome() {
 
   renderHomeAnnouncement();
   renderHomeSeasonPodium();
+
+  const article = getCurrentArticle(PADEL_DATA.articles);
+  const homeArticle = document.getElementById('home-articles');
+  homeArticle.closest('.widget-articles').hidden = !article;
+  homeArticle.innerHTML = article ? `
+    <div class="home-article-preview" id="home-article-preview">${renderArticleCard(article)}</div>
+    <button class="text-link article-readmore" type="button" data-expand-home-article>Weiterlesen</button>
+    <button class="text-link" type="button" data-nav-target="infos">Zum PadelPost-Archiv</button>
+  ` : '';
 
   const finalFourCta = document.getElementById('home-final-four-cta');
   const finalFourLink = document.getElementById('home-final-four-link');
@@ -6947,7 +6975,8 @@ function renderMatchRow(m) {
   const leftProbability = probability ? `<span class="match-prob mc-result-prob">${probability.team1}%</span>` : '';
   const rightProbability = probability ? `<span class="match-prob mc-result-prob">${probability.team2}%</span>` : '';
 
-  return `<div class="mc match-card is-played ${isViewerMatch(m) ? `viewer-match ${viewerResultClass}` : ''}" data-match-entry="${escapeHtml(m.id)}">        <div class="mc-meta"><span class="match-meta">${formatMatchMeta(m, { relative: true })}</span></div>
+  return `<div class="mc match-card is-played ${isViewerMatch(m) ? `viewer-match ${viewerResultClass}` : ''}" data-match-entry="${escapeHtml(m.id)}">
+    <div class="mc-meta"><span class="match-meta">${formatMatchMeta(m, { relative: true, showCourt: false })}</span></div>
     <div class="mc-team mc-team-1 match-team ${t1w ? 'is-winner' : 'is-loser'}">${renderTeamPlayers(m.team1.spieler)}</div>
     ${hasLiveHistory ? `<button type="button" class="mc-score" data-live-open-match="${escapeHtml(m.id)}" aria-label="Spielverlauf öffnen">` : statistics ? `<button type="button" class="mc-score" ${statistics.attributes}>` : '<div class="mc-score">'}
       <div class="mc-result-row">

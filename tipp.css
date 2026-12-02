@@ -798,15 +798,6 @@
       .liga-detail-frame[data-presentation="panel"] { animation: none; }
     }
     #tippstart .stat-main { margin-bottom: 0; }
-    .prediction-overview-article .home-article-preview {
-      position: relative;
-      max-height: 320px;
-      overflow: hidden;
-    }
-    .prediction-overview-article .home-article-preview::after { display: block; }
-    .prediction-overview-article .home-article-preview.expanded { max-height: none; }
-    .prediction-overview-article .home-article-preview.expanded::after { display: none; }
-    .prediction-overview-article .article-readmore { display: inline-flex; }
     @media (max-width: 768px) {
       .prediction-ranking-table.compact .col-passive { display: none; }
       .prediction-ranking-table.compact .col-bonus { display: none; }
@@ -828,7 +819,6 @@
       .prediction-overview-column { display: contents; }
       .prediction-overview-action { order: 1; }
       .prediction-overview-stand { order: 2; }
-      .prediction-overview-article { order: 3; }
       .prediction-overview-latest { order: 4; }
       .prediction-overview-balance { order: 5; }
       .prediction-overview-leaders { order: 6; }
@@ -836,7 +826,6 @@
       .prediction-overview-grid.is-guest .prediction-overview-action { order: 2; }
       .prediction-overview-grid.is-guest .prediction-overview-community { order: 3; }
       .prediction-overview-grid.is-guest .prediction-overview-leaders { order: 4; }
-      .prediction-overview-grid.is-guest .prediction-overview-article { order: 5; }
       .prediction-overview-personal-stand {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         align-items: start;

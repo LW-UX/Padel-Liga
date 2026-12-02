@@ -42,7 +42,6 @@
     sortDescending: false,
     leaderboardSortMode: 'points',
     leaderboardView: 'compact',
-    articleExpanded: false,
     tableView: 'matches',
     tableSortMode: 'matchday',
     tableSortDescending: false,
@@ -745,122 +744,6 @@
     return `${day} · ${time} Uhr`;
   }
 
-  function getTodayKey() {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date()).map(part => [part.type, part.value]));
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  }
-
-  function getCurrentOverviewArticle() {
-    const articles = Array.isArray(state.season?.articles) ? state.season.articles : [];
-    const todayKey = getTodayKey();
-    const publishedArticles = articles.filter(article => Array.isArray(article.body) && article.body.length);
-    const current = publishedArticles.find(article => {
-      if (!article.startDate && !article.endDate) return false;
-      const start = article.startDate || '0000-01-01';
-      const end = article.endDate || '9999-12-31';
-      return start <= todayKey && todayKey <= end;
-    });
-    if (current) return current;
-    return publishedArticles.reduce((latest, article) => {
-      const articleStart = article.startDate || article.endDate;
-      if (articleStart && articleStart > todayKey) return latest;
-      if (!latest) return article;
-      const articleDate = article.endDate || article.startDate || '';
-      const latestDate = latest.endDate || latest.startDate || '';
-      return articleDate >= latestDate ? article : latest;
-    }, null) || publishedArticles[0] || null;
-  }
-
-  function formatArticleMeta(meta) {
-    return String(meta || '').replace(/\s*·\s*/g, ' | ');
-  }
-
-  function renderArticleMeta(meta) {
-    const [label, ...details] = formatArticleMeta(meta).split(/\s*\|\s*/);
-    return `<div class="article-meta">
-      <span>${escapeHtml(label)}</span>
-      ${details.length ? `<span>${escapeHtml(details.join(' | '))}</span>` : ''}
-    </div>`;
-  }
-
-  function renderArticleNewspaperHeader(article) {
-    return `<header class="article-newspaper-header">
-      <div class="article-newspaper-masthead" aria-label="PadelPost"><span>Padel</span><span>Post</span></div>
-      ${renderArticleMeta(article.meta || `Spieltag ${article.spieltag}`)}
-    </header>`;
-  }
-
-  function escapeRegExp(value) {
-    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function renderArticlePlayerLink(player, visibleName) {
-    if (!player?.id || !player?.name) return escapeHtml(visibleName || '');
-    return `<button type="button" class="player-profile-link article-player-link" data-player-profile-id="${escapeHtml(player.id)}" aria-label="Profil von ${escapeHtml(player.name)} öffnen">${escapeHtml(visibleName)}</button>`;
-  }
-
-  function linkArticlePlayerNames(html) {
-    const players = (window.PADEL_PLAYERS || []).filter(player => player?.id && player?.name);
-    if (!html || !players.length) return html || '';
-    const playersByKey = new Map(players.map(player => [player.name.replace(/\.$/, ''), player]));
-    const pattern = new RegExp(
-      `(^|[^\\p{L}])(${[...playersByKey.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\.?(?![\\p{L}])`,
-      'gu'
-    );
-    return String(html).split(/(<[^>]*>)/).map(part => {
-      if (part.startsWith('<')) return part;
-      return part.replace(pattern, (match, prefix, key) => {
-        const visibleName = match.slice(prefix.length);
-        return `${prefix}${renderArticlePlayerLink(playersByKey.get(key), visibleName)}`;
-      });
-    }).join('');
-  }
-
-  function renderOverviewArticleBlock(block) {
-    if (block.type === 'h') return `<h4>${linkArticlePlayerNames(block.text)}</h4>`;
-    if (block.type === 'match') {
-      let matchup = block.text;
-      let result = block.result;
-      let resultLabel = block.resultLabel || 'Ergebnis';
-      if (!result) {
-        [matchup, result] = String(block.text || '').split(/\s*\|\s*Ergebnis:\s*/);
-        resultLabel = 'Ergebnis';
-      }
-      const match = block.matchId ? state.season?.matches?.find(item => item.id === block.matchId) : null;
-      return `<div class="article-match${match ? ' has-partie-detail' : ''}">
-        ${match ? `<button type="button" class="article-match-action" data-match-statistics="${escapeHtml(match.id)}" aria-label="Partiedetails öffnen"></button>` : ''}
-        <span>${linkArticlePlayerNames(matchup)}</span>
-        ${result ? `<span class="article-match-result">${escapeHtml(resultLabel)}: ${escapeHtml(result)}</span>` : ''}
-      </div>`;
-    }
-    if (block.type === 'quote') {
-      return `<blockquote><p>${block.text}</p><cite>${block.author}</cite></blockquote>`;
-    }
-    return `<p>${block.text}</p>`;
-  }
-
-  function renderOverviewArticleCard(article) {
-    return `<article class="article-card article-newspaper">
-      ${renderArticleNewspaperHeader(article)}
-      <h2>${article.title}</h2>
-      <div class="article-newspaper-publisher">United we Padel</div>
-      <div class="article-body">${article.body.map(renderOverviewArticleBlock).join('')}</div>
-    </article>`;
-  }
-
-  function renderOverviewArticle() {
-    const article = getCurrentOverviewArticle();
-    if (!article) return '';
-    return `<article class="widget-articles prediction-overview-block prediction-overview-article">
-      <div class="home-article-preview${state.articleExpanded ? ' expanded' : ''}" id="prediction-home-article-preview">
-        ${renderOverviewArticleCard(article)}
-      </div>
-      <button class="text-link article-readmore" type="button" data-expand-prediction-article${state.articleExpanded ? ' hidden' : ''}>Weiterlesen</button>
-    </article>`;
-  }
-
   function getOpenPredictionSummary() {
     const openMatches = getPredictionLocalMatches().filter(isPredictionOpen);
     const openBonusQuestions = state.bonusQuestions.filter(isBonusQuestionOpen);
@@ -1137,8 +1020,7 @@
     `;
     const latest = state.session?.user ? renderLatestEvaluation() : renderGuestCommunity();
     const balance = state.session?.user ? renderSeasonBalance(entry) : '';
-    const article = renderOverviewArticle();
-    const leftColumn = state.session?.user ? `${action}${stand}${article}` : `${stand}${action}${article}`;
+    const leftColumn = state.session?.user ? `${action}${stand}` : `${stand}${action}`;
     const rightColumn = state.session?.user ? `${latest}${balance}${leaders}` : `${latest}${leaders}`;
     target.innerHTML = `
       <div class="prediction-overview-grid${state.session?.user ? '' : ' is-guest'}">
@@ -2187,13 +2069,6 @@
   }
 
   function bindEvents() {
-    document.addEventListener('click', event => {
-      const articleControl = event.target.closest('[data-expand-prediction-article]');
-      if (!articleControl) return;
-      state.articleExpanded = true;
-      document.getElementById('prediction-home-article-preview')?.classList.add('expanded');
-      articleControl.hidden = true;
-    });
     document.addEventListener('click', event => {
       if (!event.target.closest('[data-bonus-picker]')) closeBonusPlayerPickers();
       const rankingSortButton = event.target.closest('[data-prediction-ranking-sort]');

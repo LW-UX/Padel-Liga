@@ -59,6 +59,12 @@ Gmails Weiterleitungsbestätigung. Rohinhalte und Bestätigungslinks werden nich
 `inspect-booking-mail` ergänzt bei ausdrücklich gewählten Mails die ursprüngliche
 Datumszeile und die Reservierungsdaten ohne Zahlungsinformationen.
 
+`diagnose-booking-mail <ID>` prüft eine ausdrücklich ausgewählte Resend-Mail
+mit der Empfangskonfiguration, MIME-Auswertung und Absenderprüfung der
+Empfangsfunktion. Es gibt den Ablehnungsgrund oder den erkannten Platz und
+Termin aus. Der geschützte Helfer speichert keine Buchung und verknüpft keine
+Partie.
+
 `normalize-booking-mail <IDs,kommagetrennt>` liest ausdrücklich ausgewählte
 bereits weitergeleitete Bestätigungen für eine manuell freigegebene Übernahme.
 Es verlangt den authentifizierten bisherigen Buchenden als Absender, den

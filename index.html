@@ -43,7 +43,7 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-11-30-league-home">
+  <link rel="stylesheet" href="style.css?v=2026-12-02-home-match-skeleton-size">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
   <link rel="stylesheet" href="account.css?v=2026-11-27-training-actions">
   <link rel="stylesheet" href="court-availability.css?v=2026-11-17-compact-calendar-error">
@@ -98,7 +98,7 @@
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
   <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
-  <script defer src="js/app.js?v=2026-11-30-league-home"></script>
+  <script defer src="js/app.js?v=2026-12-02-league-home-skeletons"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -206,6 +206,21 @@
           <h3>Jetzt auch als App!</h3>
           <p class="home-notice-text">Diese Webseite auf dem Handy öffnen, im Browser-Menü auf Teilen drücken und zum Home-Bildschirm hinzufügen. Name vergeben, speichern und schon ist die App auf dem Handy für uneingeschränkten Zugriff.</p>
         </article>
+        <section class="widget-articles">
+          <div id="home-articles">
+            <div class="article-card loading-skeleton skeleton-article" aria-hidden="true">
+              <span class="skeleton-article-masthead"></span>
+              <span class="skeleton-article-meta"></span>
+              <span class="skeleton-article-title"></span>
+              <span class="skeleton-article-line"></span>
+              <span class="skeleton-article-line"></span>
+              <span class="skeleton-article-line"></span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="home-side">
         <article class="widget home-final-four-cta" id="home-final-four-cta" hidden>
           <div class="eyebrow">Übersicht</div>
           <h2>Final Four</h2>
@@ -233,19 +248,61 @@
         <article class="widget">
           <h3>Nächste Partien</h3>
           <div id="home-next-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
           </div>
           <button class="text-link" data-nav-target="partien">Zum Spielplan</button>
         </article>
-      </div>
 
-      <div class="home-side">
         <article class="widget">
           <h3>Letzte Partien</h3>
           <div id="home-recent-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
           </div>
           <button class="text-link" data-nav-target="partien">Zum Spielplan</button>
         </article>

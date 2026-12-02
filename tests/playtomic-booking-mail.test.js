@@ -79,3 +79,18 @@ test('abweichender Buchername verhindert keinen Slotabgleich', async () => {
   const message = { ...cancellation(), text: cancellation().text.replace('Testgruppe', 'Andere Gruppe') };
   assert.equal(sameBookingSlot(parse(confirmation()), parse(message)), true);
 });
+test('eingerückte Original-Buchungsmail mit Trennlinien wird aus Klartext gelesen', async () => {
+  const { parsePlaytomicBookingMail } = await modulePromise;
+  const divider = '-'.repeat(1000);
+  const text = [
+    'Buchung bestätigt', '   Reservierungsdaten    ', divider, '',
+    '    Name     Testgruppe', '    Datum     06.10.26', '    Zeit     12:30-13:30',
+    '    Club     Lucky Star Padel @ Das Anders  , Indoor H2 ', '', divider,
+    '    Infos über die Bezahlung    ', '    Datum     01.10.26',
+  ].join('\r\n');
+  const booking = parsePlaytomicBookingMail({ subject: 'Playtomic - Buchungsbestätigung / Ticket', text, calendar: calendar() });
+  assert.equal(booking.organizer, 'Testgruppe');
+  assert.equal(booking.date, '2026-10-06');
+  assert.equal(booking.time, '12:30');
+  assert.equal(booking.court, 'Indoor H2');
+});

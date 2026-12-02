@@ -344,10 +344,10 @@ if (command === 'list-tools') {
     { name: 'RESEND_BOOKING_ASSIGNMENT_ALIAS', value: `${mailbox}=${account}` }
   ]) });
   console.log('Buchungsmail-Postfach dem Liga-Konto zugeordnet.');
-} else if (['list-booking-mail', 'inspect-booking-mail', 'inspect-booking-access', 'normalize-booking-mail', 'configure-booking-mail', 'replay-booking-mail'].includes(command)) {
+} else if (['list-booking-mail', 'inspect-booking-mail', 'inspect-booking-access', 'diagnose-booking-mail', 'normalize-booking-mail', 'configure-booking-mail', 'replay-booking-mail'].includes(command)) {
   const slug = 'resend-booking-setup';
   const files = (await readFunctionFiles(requireFunctionPath(slug))).map(file => ({ ...file, name: `${slug}/${file.name}` }));
-  for (const name of ['_shared/playtomic-booking-mail.ts', 'receive-court-booking/handler.ts', 'receive-court-booking/outlook-forward.ts']) {
+  for (const name of ['_shared/playtomic-booking-mail.ts', 'receive-court-booking/handler.ts', 'receive-court-booking/outlook-forward.ts', 'receive-court-booking/runtime.ts']) {
     files.push({ name, content: await readFile(resolve(functionsDirectory, name), 'utf8') });
   }
   const deployed = await rpc('tools/call', { name: 'deploy_edge_function', arguments: {
@@ -358,9 +358,10 @@ if (command === 'list-tools') {
     const keys = await managementRequest('/api-keys?reveal=true');
     const serviceKey = keys.find(key => key.type === 'secret')?.api_key;
     if (!serviceKey) throw new Error('Der Projektzugang ist nicht verfügbar.');
-    const inspect = ['inspect-booking-mail', 'inspect-booking-access', 'list-booking-mail', 'normalize-booking-mail'].includes(command);
+    const inspect = ['inspect-booking-mail', 'inspect-booking-access', 'list-booking-mail', 'normalize-booking-mail', 'diagnose-booking-mail'].includes(command);
     const body = command === 'list-booking-mail' ? { mode: 'recent' }
       : command === 'inspect-booking-access' ? { mode: 'access', emailIds: (argument || '').split(',').filter(Boolean) }
+      : command === 'diagnose-booking-mail' ? { mode: 'diagnose', emailId: argument }
       : command === 'normalize-booking-mail' ? { mode: 'normalize', emailIds: (argument || '').split(',').filter(Boolean) }
       : inspect ? { mode: 'inspect', emailIds: (argument || '').split(',').filter(Boolean) }
       : { mode: 'configure' };

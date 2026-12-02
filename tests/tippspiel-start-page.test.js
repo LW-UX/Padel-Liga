@@ -49,7 +49,6 @@ test('the start page stays a summary instead of duplicating match cards', () => 
   assert.match(overviewSource, /renderPredictionAction/);
   assert.match(overviewSource, /renderLatestEvaluation/);
   assert.match(overviewSource, /renderSeasonBalance/);
-  assert.match(overviewSource, /renderOverviewArticle/);
   assert.match(overviewSource, /renderOverviewRankRows/);
   assert.doesNotMatch(overviewSource, /prediction-match-card|renderMatch\(/);
 });
@@ -159,18 +158,9 @@ test('prediction rankings highlight the previous PadelTipp podium', () => {
   assert.match(context.renderPredictionAccountTypeIcon({ is_player: true, previous_prediction_winner: true }), /is-podium r1[\s\S]*Tippsieger/);
 });
 
-test('the current PadelPost article reuses the collapsible league-home structure', () => {
-  assert.match(script, /function getCurrentOverviewArticle\(\)/);
-  assert.match(script, /Array\.isArray\(state\.season\?\.articles\)/);
-  assert.match(script, /class="widget-articles prediction-overview-block prediction-overview-article"/);
-  assert.match(script, /class="home-article-preview\$\{state\.articleExpanded \? ' expanded' : ''\}"/);
-  assert.match(script, /class="article-card article-newspaper"/);
-  assert.match(script, /class="text-link article-readmore"[\s\S]*data-expand-prediction-article[\s\S]*>Weiterlesen<\/button>/);
-  assert.match(script, /state\.articleExpanded = true;[\s\S]*prediction-home-article-preview[\s\S]*articleControl\.hidden = true/);
-  assert.match(style, /\.prediction-overview-article \.home-article-preview \{[\s\S]*max-height: 320px;[\s\S]*overflow: hidden;/);
-  assert.match(style, /\.prediction-overview-article \.home-article-preview\.expanded \{ max-height: none; \}/);
-  assert.match(style, /\.prediction-overview-article \.article-readmore \{ display: inline-flex; \}/);
-  assert.match(page, /match-statistics\.css/);
+test('PadelTipp leaves the PadelPost article to PadelLiga', () => {
+  assert.doesNotMatch(script, /renderOverviewArticle|data-expand-prediction-article/);
+  assert.doesNotMatch(page, /home-article-preview|widget-articles/);
 });
 
 test('open-tip call to action counts missing match and bonus predictions and uses the nearest deadline', () => {
@@ -238,18 +228,17 @@ test('personal stand names the highest place in the complete points tie', () => 
 });
 
 test('dashboard uses independent left and right columns and keeps the start page in swipe order', () => {
-  assert.match(script, /const leftColumn = state\.session\?\.user \? `\$\{action\}\$\{stand\}\$\{article\}` : `\$\{stand\}\$\{action\}\$\{article\}`/);
+  assert.match(script, /const leftColumn = state\.session\?\.user \? `\$\{action\}\$\{stand\}` : `\$\{stand\}\$\{action\}`/);
   assert.match(script, /prediction-overview-column prediction-overview-column--left">\$\{leftColumn\}/);
   assert.match(script, /const rightColumn = state\.session\?\.user \? `\$\{latest\}\$\{balance\}\$\{leaders\}` : `\$\{latest\}\$\{leaders\}`/);
   assert.match(script, /prediction-overview-column prediction-overview-column--right">\$\{rightColumn\}/);
   assert.match(style, /\.prediction-overview-column \{[\s\S]*?display: grid;[\s\S]*?gap: var\(--section-gap\);/);
   const overviewGridStyle = style.match(/\.prediction-overview-grid \{[^}]*\}/)?.[0] || '';
   assert.doesNotMatch(overviewGridStyle, /grid-template-areas:/);
-  assert.match(style, /\.prediction-overview-action \{ order: 1; \}[\s\S]*\.prediction-overview-stand \{ order: 2; \}[\s\S]*\.prediction-overview-article \{ order: 3; \}[\s\S]*\.prediction-overview-latest \{ order: 4; \}[\s\S]*\.prediction-overview-balance \{ order: 5; \}[\s\S]*\.prediction-overview-leaders \{ order: 6; \}/);
-  assert.match(style, /\.prediction-overview-grid\.is-guest \.prediction-overview-stand \{ order: 1; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-action \{ order: 2; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-community \{ order: 3; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-leaders \{ order: 4; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-article \{ order: 5; \}/);
+  assert.match(style, /\.prediction-overview-action \{ order: 1; \}[\s\S]*\.prediction-overview-stand \{ order: 2; \}[\s\S]*\.prediction-overview-latest \{ order: 4; \}[\s\S]*\.prediction-overview-balance \{ order: 5; \}[\s\S]*\.prediction-overview-leaders \{ order: 6; \}/);
+  assert.match(style, /\.prediction-overview-grid\.is-guest \.prediction-overview-stand \{ order: 1; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-action \{ order: 2; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-community \{ order: 3; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-leaders \{ order: 4; \}/);
   assert.match(pageScript, /const sections = \[\s*'tippstart',/);
   assert.match(decisions, /Startseite steht als nicht eigens beschrifteter erster Bereich davor/);
-  assert.match(decisions, /aktuelle veröffentlichte PadelPost-Artikel[\s\S]*„Weiterlesen“ klappt ihn direkt auf der Tippseite vollständig aus/);
 });
 
 test('tipping styles stay a separate stylesheet that only the tipping page loads', () => {
