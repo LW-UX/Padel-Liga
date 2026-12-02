@@ -72,7 +72,7 @@ Diese Datei ist die kanonische Quelle für Saisonidentitäten, Datenquellen, Sai
 ## Nicht öffentliche Test-Saison
 
 - Eine technisch nutzbare Test-Saison bleibt in den öffentlichen Saisonauswahlen von Liga und Tippseite verborgen und ist für kontrollierte Tests direkt erreichbar.
-- Beim lokalen Aufruf über eine Datei oder einen lokalen Entwicklungsserver zeigt die Test-Saison die Spieltagsplakate nach denselben Regeln wie eine öffentliche Ligasaison.
+- Auf der direkt geöffneten Startseite der Test-Saison erscheinen die Spieltagsplakate lokal und auf dem veröffentlichten Testpfad nach denselben Regeln wie in einer öffentlichen Ligasaison.
 - Die Test-Saison des Jahres 2026 verwendet entsprechend dem allgemeinen ID-Schema die technische ID `2026-test`.
 - Laufende Partien einer verborgenen Test-Saison lösen den globalen LIVE-Einstieg nicht aus. Innerhalb der Test-Saison bleiben Liveticker und laufende Spielstände direkt nutzbar.
 - Sie enthält dedizierte Testprofile und Szenarien für Konten, Einladungen, Ergebnisse, Gegenvorschläge, Tipps, Training und Liveticker. Der konkrete Datenbestand ist kein Teil des Projektgedächtnisses.

@@ -6009,7 +6009,7 @@ function renderHome() {
 
   renderHomeAnnouncement();
   renderHomeSeasonPodium();
-  const showMatchPosters = !isDetailEmbed && (!selectedSeason.hidden || window.PadelSeasonRouting.usesQueryRoutes(window.location));
+  const showMatchPosters = !isDetailEmbed && (!selectedSeason.hidden || selectedSeason.id === '2026-test');
   window.PadelHomeMatchday?.setPublicSeason(showMatchPosters ? {
     matches: PADEL_DATA.matches,
     players: PADEL_DATA.players,
