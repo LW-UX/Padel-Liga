@@ -37,12 +37,15 @@
   function renderPosterPlayer(player) {
     const images = window.PadelPlayerImages;
     const emoji = ['👨', '👩'].includes(player.profileEmoji) ? player.profileEmoji : '👤';
+    const name = escapeHtml(player.name);
     return `<li class="home-match-poster-player">
-      <span class="home-match-poster-portrait" aria-hidden="true">
-        <img ${images.attributes(player.id)} alt="" decoding="async">
-        <span${images.fallbackAttribute(player.id)}>${emoji}</span>
-      </span>
-      <span class="home-match-poster-name">${escapeHtml(player.name)}</span>
+      <button type="button" class="player-profile-link home-match-poster-profile" data-player-profile-id="${escapeHtml(player.id)}" aria-label="Profil von ${name} öffnen">
+        <span class="home-match-poster-portrait" aria-hidden="true">
+          <img ${images.attributes(player.id)} alt="" decoding="async">
+          <span${images.fallbackAttribute(player.id)}>${emoji}</span>
+        </span>
+        <span class="home-match-poster-name">${name}</span>
+      </button>
     </li>`;
   }
 

@@ -852,7 +852,7 @@
     }
     .player-profile-link:is(:hover, :is(:active, .is-pressing):where(:not(:disabled, [aria-disabled="true"]))) { color: var(--accent) !important; }
     /* Nur direktes Hovern unterstreicht; Spielerkarten färben nur den Namen, auch den hervorgehobenen. */
-    .player-profile-link:not(.match-detail-player):is(:hover, :is(:active, .is-pressing):where(:not(:disabled, [aria-disabled="true"]))),
+    .player-profile-link:not(.match-detail-player, .home-match-poster-profile):is(:hover, :is(:active, .is-pressing):where(:not(:disabled, [aria-disabled="true"]))),
     .match-detail-player.player-profile-link:is(:active, .is-pressing):where(:not(:disabled, [aria-disabled="true"])) .match-detail-player-name {
       text-decoration: underline;
       text-decoration-thickness: 1px;
@@ -2253,7 +2253,7 @@
       border-top: 2px solid var(--accent);
     }
     .home-match-posters-header h2 {
-      font-size: clamp(var(--text-heading), 4.8vw, var(--text-heading) * 1.7);
+      font-size: clamp(var(--text-heading) * 0.9, 4.2vw, var(--text-heading) * 1.5);
       line-height: 1;
     }
     .home-match-poster + .home-match-poster {
@@ -2265,16 +2265,16 @@
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
-      gap: clamp(0.4rem, 2vw, 1.5rem);
+      gap: clamp(0.5rem, 2.4vw, 2rem);
     }
     .home-match-poster-team {
       --poster-team: var(--team-one);
       position: relative;
       isolation: isolate;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 10rem));
+      grid-template-columns: repeat(2, minmax(0, 8.75rem));
       justify-content: center;
-      gap: clamp(0.3rem, 1.5vw, 0.9rem);
+      gap: clamp(0.4rem, 2vw, 1.3rem);
       padding: clamp(0.2rem, 1.5vw, 0.75rem) clamp(0.15rem, 2.5vw, 1.5rem) 0;
       list-style: none;
     }
@@ -2291,6 +2291,7 @@
       clip-path: polygon(0 0, 100% 12%, 100% 100%, 0 88%);
     }
     .home-match-poster-player { min-width: 0; text-align: center; }
+    .home-match-poster-profile { display: block; width: 100%; }
     .home-match-poster-portrait {
       display: grid;
       place-items: center;
@@ -2299,7 +2300,10 @@
       border: 1px solid color-mix(in srgb, var(--poster-team) 65%, var(--border));
       border-radius: var(--container-radius-sm);
       background: color-mix(in srgb, var(--poster-team) 12%, var(--surface2));
-      font-size: clamp(1.25rem, 4.5vw, 3.25rem);
+      font-size: clamp(1.125rem, 3.9vw, 2.85rem);
+    }
+    .home-match-poster-profile:is(:hover, :focus-visible) .home-match-poster-portrait {
+      border-color: var(--accent);
     }
     .home-match-poster-portrait img {
       display: block;
@@ -2316,11 +2320,25 @@
       overflow-wrap: anywhere;
       text-wrap: balance;
     }
+    .home-match-poster-vs {
+      font-family: var(--font-heading);
+      font-size: clamp(var(--text-heading) * 0.82, 6.9vw, var(--text-heading) * 2.6);
+      font-weight: var(--heading-font-weight);
+      line-height: 1;
+      transform: skewX(-10deg);
+    }
     @media (max-width: 768px) {
       .home-match-posters-header h2 {
         font-size: min(var(--text-heading), 7vw);
         white-space: nowrap;
       }
+      .home-match-poster-matchup { gap: clamp(0.4rem, 2vw, 1.5rem); }
+      .home-match-poster-team {
+        grid-template-columns: repeat(2, minmax(0, 10rem));
+        gap: clamp(0.3rem, 1.5vw, 0.9rem);
+      }
+      .home-match-poster-portrait { font-size: clamp(1.25rem, 4.5vw, 3.25rem); }
+      .home-match-poster-vs { font-size: clamp(var(--text-heading) * 0.9, 8vw, var(--text-heading) * 3); }
       .home-match-poster-name {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -2336,13 +2354,6 @@
         width: min(100%, 5rem);
         margin-inline: auto;
       }
-    }
-    .home-match-poster-vs {
-      font-family: var(--font-heading);
-      font-size: clamp(var(--text-heading) * 0.9, 8vw, var(--text-heading) * 3);
-      font-weight: var(--heading-font-weight);
-      line-height: 1;
-      transform: skewX(-10deg);
     }
     .home-match-poster-footer {
       display: flex;

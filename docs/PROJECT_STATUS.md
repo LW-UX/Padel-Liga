@@ -90,7 +90,7 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Noch ausstehend
 
-- Der Cloudflare-Web-Analytics-Eintrag für `lw-ux.github.io` ist angelegt. Die Einbindung für PadelLiga und PadelTipp ist lokal vorbereitet. Nach dem GitHub-Push des Nutzers steht der Nachweis von Startseitenaufruf und internem Wechsel zur Rangliste im normalen Firmenbrowser aus.
+- Der bestehende Cloudflare-Web-Analytics-Eintrag ist auf `padelliga.envidual.com` umgestellt. Die zugehörige Einbindung für PadelLiga und PadelTipp benötigt den GitHub-Push des Nutzers. Danach steht der Nachweis von Startseitenaufruf und internem Wechsel zur Rangliste im normalen Firmenbrowser aus.
 
 - Hallencode-Anzeige und gemeinsamer Cache sind auf das bestätigte Konzept umgestellt: erster Abruf bei Bedarf, einmalige Erneuerung ab acht Minuten vor Beginn, ausschließlich H1–H4 und Ausgabe bis Buchungsende beziehungsweise früherer Ergebniseintragung. Die lokale Oberfläche zeigt den Code in der Partiecard und am Spieltag im persönlichen Startseitencontainer sowie den Betriebswarnhinweis oben im Admin-Konto. Die Serverfunktionen einschließlich einmaliger Warnmail und automatischer Entwarnung sind produktiv aktiviert. 67 passende Tests einschließlich PostgreSQL-Rechte-, Cache-, Parallelabruf-, Cookie-Format-, Störungs-, Versand- und Erneuerungsprüfungen bestehen. Partie- und Trainingskarte im Konto sind veröffentlicht. Der persönliche Spieltagscontainer der Startseite hat den Code bisher nie angefragt, weil die Sichtbarkeitsprüfung das anfangs verborgene Codefeld selbst statt der zugehörigen Karte prüfte; die lokal korrigierte Prüfung benötigt noch den GitHub-Push des Nutzers. Der abschließende Anzeigetest mit echter Liga-Anmeldung folgt nach der Veröffentlichung.
 
