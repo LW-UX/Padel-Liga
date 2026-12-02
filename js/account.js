@@ -465,7 +465,7 @@
     hallCodeRun++;
     window.clearTimeout(hallCodeTimer);
     hallCodeTimer = null;
-    document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]').forEach(target => {
+    document.querySelectorAll('[data-hall-code-match]').forEach(target => {
       target.textContent = '';
       delete target.dataset.hallCodeState;
       target.hidden = true;
@@ -475,8 +475,7 @@
   function renderAvailableHallCode(target, code) {
     if (target.querySelector('[data-hall-code-value]')?.textContent === code) return;
     const tooltipId = `hall-code-tooltip-${++hallCodeTooltipId}`;
-    const label = target.dataset.hallCodeSurface === 'home' ? '<span class="hall-code-label">Code: </span>' : 'Hallencode: ';
-    target.innerHTML = `${label}<span data-hall-code-value>${code}</span><button class="help-icon hall-code-help" type="button" popovertarget="${tooltipId}" aria-describedby="${tooltipId}" aria-label="Hinweis zum Öffnen der Hallentür">?</button>
+    target.innerHTML = `Hallencode: <span data-hall-code-value>${code}</span><button class="help-icon hall-code-help" type="button" popovertarget="${tooltipId}" aria-describedby="${tooltipId}" aria-label="Hinweis zum Öffnen der Hallentür">?</button>
       <span class="help-tooltip hall-code-tooltip" id="${tooltipId}" role="tooltip" popover><span class="help-block">Nach dem Bestätigen des Codes leuchtet das ganze Display rot. Das ist normal. Warte 1–2 Sekunden und zieh dann an der Tür. Falls sie klemmt, zieh etwas kräftiger.</span></span>`;
   }
 
@@ -497,14 +496,12 @@
     // Das Codefeld selbst startet mit `hidden`; sichtbar sein muss die zugehörige
     // Spieltagskarte, sonst würde der Startseiten-Code nie geladen.
     const visible = target => {
-      const surface = target.dataset.hallCodeSurface;
-      if (surface !== 'home' && surface !== 'home-poster') return false;
-      const poster = surface === 'home-poster';
-      const card = target.closest?.(poster ? '.home-match-poster' : '.home-matchday-entry') || target.parentElement;
-      return document.getElementById(poster ? 'home-match-posters' : 'home-matchday')?.hidden === false
+      if (target.dataset.hallCodeSurface !== 'home-poster') return false;
+      const card = target.closest?.('.home-match-poster') || target.parentElement;
+      return document.getElementById('home-match-posters')?.hidden === false
         && (!card?.getClientRects || card.getClientRects().length > 0);
     };
-    const targets = [...document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]')].filter(visible);
+    const targets = [...document.querySelectorAll('[data-hall-code-match]')].filter(visible);
     let nextRefresh = Number.POSITIVE_INFINITY;
     for (const target of targets) {
       const active = () => run === hallCodeRun && state.session?.user?.id === userId
@@ -516,9 +513,8 @@
         continue;
       }
       target.hidden = false;
-      const trainingId = target.dataset.hallCodeTraining;
-      const subjectKey = trainingId ? `training:${trainingId}` : `match:${target.dataset.hallCodeMatch}`;
-      const key = `${subjectKey}:${target.dataset.hallCodeBooking || ''}:${target.dataset.hallCodeUntil}`;
+      const matchId = target.dataset.hallCodeMatch;
+      const key = `${matchId}:${target.dataset.hallCodeCourt || ''}:${target.dataset.hallCodeUntil}`;
       let cached = hallCodeCache.get(key);
       if (!cached || cached.until <= Date.now()) {
         target.dataset.hallCodeState = 'loading';
@@ -527,7 +523,7 @@
           const request = (async () => {
             let result;
             try {
-              const body = trainingId ? { trainingId: Number(trainingId) } : { matchId: target.dataset.hallCodeMatch };
+              const body = { matchId };
               const response = await state.client.functions.invoke('court-access-code', { body });
               if (!response.error) result = response.data;
               if (state.profile?.app_role === 'admin') void loadCourtAccessHealth();
@@ -2604,7 +2600,7 @@
   }
 
   function startHomeMatchdayLoad() {
-    if (!window.PadelHomeMatchday || !document.getElementById('home-matchday')) return;
+    if (!window.PadelHomeMatchday || !document.getElementById('home-match-posters')) return;
     void refreshPlayerMatchData().catch(error => {
       console.error('Die heutigen Spieltermine konnten nicht geladen werden:', error);
     });
@@ -2697,13 +2693,7 @@
     window.PadelHomeMatchday?.render({
       session: state.session,
       profile: state.profile,
-      ready: state.playerMatchDataReady,
-      resultTasks: state.resultTasks,
-      trainingTasks: state.trainingTasks,
-      courtBookings: state.courtBookings,
-      onHallCodesRendered: loadHallAccessCodes,
-      getPlayerName,
-      getMatchLabel: getTaskMatchLabel
+      onHallCodesRendered: loadHallAccessCodes
     });
   }
 

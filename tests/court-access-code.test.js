@@ -247,24 +247,6 @@ test('Trainings mit Hallenbuchung verwenden eine eigene Kennung, nicht die match
   }
 });
 
-test('Spieltagscontainer lädt den Code, obwohl das Codefeld anfangs verborgen ist', async () => {
-  const { context, target } = ui({ surface: 'home' });
-  const card = { getClientRects: () => [{}] };
-  // Ein verborgenes Element hat keine Rechtecke; maßgeblich ist die sichtbare Karte.
-  target.getClientRects = () => (target.hidden ? [] : [{}]);
-  target.closest = () => card;
-  context.document.getElementById = id => (id === 'home-matchday' ? { hidden: false } : { open: false });
-  await context.loadHallAccessCodes();
-  assert.equal(target.hidden, false);
-  assert.match(target.innerHTML, /<span class="hall-code-label">Code: <\/span><span data-hall-code-value>1234#<\/span><button/);
-  card.getClientRects = () => [];
-  context.hallCodeCache.clear();
-  target.hidden = true;
-  target.textContent = '';
-  await context.loadHallAccessCodes();
-  assert.equal(target.textContent, '');
-});
-
 test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne geöffnetes Konto', async () => {
   const matchIds = [];
   const { context, target } = ui({ invoke: async (_name, { body }) => {
@@ -286,19 +268,6 @@ test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne g
   await context.loadHallAccessCodes();
   assert.equal(target.textContent, '');
   assert.equal(second.textContent, '');
-});
-
-test('der persönliche Spieltagscontainer fragt Trainingscodes über trainingId an', async () => {
-  const bodies = [];
-  const { context, target } = ui({ surface: 'home', invoke: async (_name, { body }) => {
-    bodies.push(body);
-    return { data: { state: 'available', code: '1234#', endsAt: subject.endsAt, refreshAt } };
-  } });
-  delete target.dataset.hallCodeMatch;
-  target.dataset.hallCodeTraining = '7';
-  await context.loadHallAccessCodes();
-  assert.match(target.innerHTML, /Code: <\/span><span data-hall-code-value>1234#<\/span>/);
-  assert.deepEqual(JSON.parse(JSON.stringify(bodies)), [{ trainingId: 7 }]);
 });
 
 test('PostgreSQL gibt Trainingscodes nur Teilnehmern und Admins bis zur Ergebniseintragung', {
@@ -341,5 +310,51 @@ test('PostgreSQL gibt Trainingscodes nur Teilnehmern und Admins bis zur Ergebnis
     assert.equal(await read(actors[0]), null, 'eingetragenes Ergebnis beendet die Codeanzeige');
     await db.exec("update public.training_sessions set status = 'scheduled', display_time = '12:15'");
     assert.equal(await read(actors[0]), null, 'abweichender Termin gibt keinen Code aus');
+  } finally { await db.close(); }
+});
+
+test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis zur Plakatgrenze', {
+  skip: !process.env.PADEL_PGLITE_MODULE && 'Requires local PGlite'
+}, async () => {
+  const { PGlite } = await import(pathToFileURL(process.env.PADEL_PGLITE_MODULE).href);
+  const db = new PGlite();
+  try {
+    await db.exec(fs.readFileSync(require.resolve('./fixtures/court-booking-schema.sql'), 'utf8'));
+    await db.exec(`
+      alter table public.seasons add column tournament_mode text not null default 'none';
+      create table public.training_sessions (id bigint primary key, played_on date, display_time time, player_ids text[], status text);
+      create function private.training_session_at(day date, start_time time) returns timestamptz
+        language sql as $$ select (day + start_time) at time zone 'Europe/Berlin' $$;
+      create table private.court_bookings (id bigint, provider_booking_id uuid, starts_at timestamptz,
+        ends_at timestamptz, court_name text, cancelled_at timestamptz, match_id text, training_session_id bigint);
+    `);
+    await db.exec(fs.readFileSync(require.resolve('../supabase/migrations/20261202170000_shared_matchday_hall_codes.sql'), 'utf8'));
+    const viewer = '00000000-0000-0000-0000-000000000001';
+    await db.exec(`
+      begin;
+      insert into public.profiles values ('${viewer}', null, 'tipper');
+      insert into public.seasons (id) values ('winter');
+      insert into public.matches (id, season_id, match_at) values ('m1', 'winter', now());
+      insert into public.match_players values ('m1','p1',1), ('m1','p2',1), ('m1','p3',2), ('m1','p4',2);
+      insert into private.court_bookings (id, provider_booking_id, starts_at, ends_at, court_name, match_id)
+      values (1, '${subject.providerId}', now(), now() + interval '90 minutes', 'CUPRA Indoor H1', 'm1');
+      set request.jwt.claim.role = 'service_role';
+    `);
+    const read = async (id = viewer) => (await db.query("select public.get_court_access_code_subject('m1', $1) as value", [id])).rows[0].value;
+    const booking = await read();
+    assert.equal(booking.courtNumber, 'H1');
+    assert.equal(Date.parse(booking.endsAt) - Date.parse(booking.startsAt), 45 * 60_000);
+    assert.equal(await read('00000000-0000-0000-0000-000000000002'), null);
+    await db.exec("set request.jwt.claim.role = 'authenticated'");
+    assert.equal(await read(), null);
+    await db.exec("set request.jwt.claim.role = 'service_role'; insert into public.result_proposals values ('m1', 'pending')");
+    assert.equal(await read(), null);
+    await db.exec("delete from public.result_proposals; update private.court_bookings set court_name = 'Court 1'");
+    assert.equal(await read(), null);
+    await db.exec(`
+      update private.court_bookings set court_name = 'CUPRA Indoor H1', starts_at = now() - interval '45 minutes';
+      update public.matches set match_at = now() - interval '45 minutes';
+    `);
+    assert.equal(await read(), null);
   } finally { await db.close(); }
 });

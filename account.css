@@ -548,7 +548,7 @@
       font: var(--text-sm) var(--font-body);
       letter-spacing: 0.02rem;
     }
-    .hall-code:not([data-hall-code-surface="home"])[data-hall-code-state="available"] {
+    .hall-code[data-hall-code-state="available"] {
       white-space: nowrap;
     }
     .hall-code-help { margin-inline-start: 0.4rem; vertical-align: middle; }
@@ -560,23 +560,6 @@
       margin: 0;
     }
     .hall-code-tooltip:popover-open { opacity: 1; pointer-events: auto; }
-    .hall-code[data-hall-code-surface="home"] {
-      position: absolute;
-      top: 1rem;
-      right: 1rem;
-      z-index: 1;
-    }
-    .hall-code[data-hall-code-surface="home"][data-hall-code-state="available"] {
-      padding: 0.2rem 0.45rem;
-      border: 1px solid var(--accent);
-      border-radius: var(--radius-full);
-      background: var(--surface);
-      color: var(--text);
-      font: 600 var(--text-sm) var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0;
-      white-space: nowrap;
-    }
     .racket-check, .racket-status { color: var(--muted); font: var(--text-sm) var(--font-body); letter-spacing: 0.02rem; white-space: pre-line; }
     .racket-check.is-free { color: var(--positiv); }
     .racket-check.is-busy { color: var(--negativ); }

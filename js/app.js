@@ -5935,10 +5935,9 @@ function renderHomeNextMatches(now = Date.now()) {
   window.clearTimeout(homeNextMatchesTimer);
   const matchday = window.PadelHomeMatchday;
   const nextMatchEntries = PADEL_DATA.matches
-    .filter(match => !isCancelledMatch(match) && match.sieger === null && !matchday?.showsAppointment?.('match', match.id))
+    .filter(match => !isCancelledMatch(match) && match.sieger === null && !matchday?.showsMatch?.(match.id))
     .map(match => ({ kind: 'match', match, timestamp: Date.parse(match.matchAt) }));
   const nextTrainingEntries = publicTrainingFeed.upcoming
-    .filter(training => !matchday?.showsAppointment?.('training', training.sessionId))
     .map(training => ({ kind: 'training', training, timestamp: getHomeTrainingTimestamp(training) }));
   const nextEntries = [...nextMatchEntries, ...nextTrainingEntries]
     .filter(entry => entry.timestamp > now)
