@@ -45,6 +45,61 @@ test('the season picker labels the default and explicit routes before season dat
   }
 });
 
+test('a season switch keeps the visible player and uses the account or placeholder only when needed', () => {
+  const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
+  const functions = [
+    ['function getStoredViewerId()', 'function isNoticeDismissed()'],
+    ['function resetSeasonState()', 'async function refreshActiveSeasonView()'],
+    ['function getViewerOptions()', 'window.PadelLigaGetSelectedViewerId'],
+    ['function selectSeason(id)', 'function selectViewer(id)'],
+    ['function setAuthenticatedPlayer(', 'window.PadelLigaSetAuthenticatedPlayer']
+  ].map(([start, end]) => app.slice(app.indexOf(start), app.indexOf(end)));
+  const storage = new Map([
+    ['padel-liga-viewer:2026-winter', 'selected'],
+    ['padel-liga-viewer:2026-sommer', 'account']
+  ]);
+  const context = vm.createContext({
+    VIEWER_STORAGE_KEY: 'padel-liga-viewer',
+    localStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value)
+    },
+    isDetailEmbed: false,
+    chart: null,
+    placementChart: null,
+    closeSeasonDetailViews() {},
+    window: {
+      PadelSeasonRouting: { getSeasonUrl: id => id },
+      location: { assign: id => { context.selectedSeason = { id }; } }
+    },
+    selectViewer(id) {
+      context.selectedViewerId = id;
+      context.storeViewerId(id);
+    }
+  });
+  vm.runInContext(functions.join('\n'), context);
+  function loadSeason(id, playerIds, accountId) {
+    context.selectedSeason = { id };
+    context.PADEL_DATA = { players: playerIds.map(playerId => ({ id: playerId })) };
+    context.resetSeasonState();
+    context.setAuthenticatedPlayer(accountId);
+    return context.selectedViewerId;
+  }
+
+  assert.equal(loadSeason('2026-winter', ['selected', 'account'], 'account'), 'selected');
+  // Another tab may update storage. The selection visible in this tab is carried by its switch.
+  storage.set('padel-liga-viewer', 'account');
+  context.selectSeason('2026-sommer');
+  assert.equal(loadSeason(context.selectedSeason.id, ['selected', 'account'], 'account'), 'selected');
+  assert.equal(loadSeason('2026-winter', ['account'], 'account'), 'account');
+  assert.equal(loadSeason('2026-sommer', ['selected'], null), 'sb');
+  assert.equal(loadSeason('2026-winter', ['selected'], 'account'), 'sb');
+
+  context.isDetailEmbed = true;
+  assert.equal(loadSeason('2026-sommer', ['account'], 'account'), 'account');
+  assert.equal(storage.get('padel-liga-viewer'), 'sb');
+});
+
 test('account links use one short global path, including project bases and tipping', () => {
   for (const [href, baseURI, expected] of [
     ['https://padelliga.envidual.com/infos/?konto=1', 'https://padelliga.envidual.com/', 'https://padelliga.envidual.com/konto/'],

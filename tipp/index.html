@@ -34,11 +34,11 @@
     })();
   </script>
   <link rel="stylesheet" href="../achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="../style.css?v=2026-11-27-ranking-columns">
+  <link rel="stylesheet" href="../style.css?v=2026-12-02-account-button">
   <link rel="stylesheet" href="../tipp.css?v=2026-12-02-league-article">
   <link rel="stylesheet" href="../site-search.css?v=2026-11-27-filter-buttons">
   <link rel="stylesheet" href="../match-statistics.css?v=2026-11-19-muted-inputs">
-  <link rel="stylesheet" href="../account.css?v=2026-11-27-training-actions">
+  <link rel="stylesheet" href="../account.css?v=2026-12-02-account-button">
   <link rel="stylesheet" href="../court-availability.css?v=2026-11-17-compact-calendar-error">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -49,12 +49,12 @@
   <script defer src="../data/supabase-config.js"></script>
   <script defer src="../js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="../js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="../js/global-actions.js?v=2026-11-30-search-next-to-account"></script>
+  <script defer src="../js/global-actions.js?v=2026-12-02-league-header-pickers"></script>
   <script defer src="../js/score-input.js?v=2026-09-22-unified-score-counters"></script>
   <script defer src="../js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="../js/court-availability.js?v=2026-11-27-training-courts"></script>
-  <script defer src="../js/account.js?v=2026-11-30-invite-greeting"></script>
+  <script defer src="../js/account.js?v=2026-12-02-account-button"></script>
   <script defer src="../js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="../js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="../js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -89,11 +89,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
             <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
           </button>
-          <button class="primary-button auth-button global-action" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close>
+          <button class="primary-button auth-button global-action is-auth-pending" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close aria-label="Konto öffnen">
             <svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
             </svg>
-            <span class="auth-button-label">Login</span>
+            <span class="auth-button-label" hidden></span>
+            <span class="auth-task-badge" hidden></span>
           </button>
         </div>
         <button class="global-actions-toggle" type="button" data-global-actions-toggle aria-expanded="false" aria-controls="global-actions-list" aria-label="Schnellzugriffe öffnen">

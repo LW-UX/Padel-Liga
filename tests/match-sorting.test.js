@@ -17,11 +17,14 @@ test('match overview defaults to matchdays and exposes date sorting in the ranki
   assert.match(app, /matchSortMode === 'date'[\s\S]*renderPartienByDate\(visibleMatches\)/);
 });
 
-test('league and Final Four match plans share score-detail hover and mobile click behavior', () => {
-  assert.match(style, /:is\(#spielplan, #final-four-spielplan\) \.mc\.is-played \.mc-score-detail/);
-  assert.match(style, /:is\(#spielplan, #final-four-spielplan\):has\(\.mc\.is-played:hover\)/);
-  assert.match(app, /document\.querySelectorAll\('#spielplan, #final-four-spielplan'\)\.forEach\(matchPlan => \{/);
-  assert.match(app, /matchPlan\.classList\.toggle\('played-details-visible'\)/);
+test('recent matches, league and Final Four share score-detail hover and mobile click behavior', () => {
+  for (const id of ['home-recent-matches', 'spielplan', 'final-four-spielplan']) {
+    assert.match(html, new RegExp(`id="${id}" class="played-match-list\\b`));
+  }
+  assert.match(style, /\.played-match-list \.match-result-detail,\s*\.played-match-list \[data-match-result\]::after \{\s*opacity: var\(--match-result-detail-opacity, 0\)/);
+  assert.match(style, /\.played-match-list:has\(\.match-card:is\(:hover, :focus-within\) :is\(\.match-result-detail, \[data-match-result\]\)\) \{\s*--match-result-detail-opacity: 1/);
+  assert.match(app, /document\.querySelectorAll\('\.played-match-list'\)\.forEach\(matchList => \{/);
+  assert.match(app, /matchList\.classList\.toggle\('played-details-visible'\)/);
 });
 
 test('date sorting keeps undated matches last in both directions and uses the matchday for cancellations', () => {

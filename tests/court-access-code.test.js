@@ -248,6 +248,29 @@ test('Spieltagscontainer lädt den Code, obwohl das Codefeld anfangs verborgen i
   assert.equal(target.textContent, '');
 });
 
+test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne geöffnetes Konto', async () => {
+  const matchIds = [];
+  const { context, target } = ui({ open: false, invoke: async (_name, { body }) => {
+    matchIds.push(body.matchId);
+    return { data: { state: 'available', code: body.matchId === 'm1' ? '1234#' : '5678#', endsAt: subject.endsAt, refreshAt } };
+  } });
+  const card = { getClientRects: () => [{}] };
+  target.dataset.hallCodeSurface = 'home-poster';
+  target.closest = selector => selector === '.home-match-poster' ? card : null;
+  const second = { ...target, dataset: { ...target.dataset, hallCodeMatch: 'm2' } };
+  context.document.getElementById = id => id === 'home-match-posters' ? { hidden: false } : { open: false };
+  context.document.querySelectorAll = () => [target, second];
+  await context.loadHallAccessCodes();
+  assert.deepEqual(matchIds, ['m1', 'm2']);
+  assert.equal(target.textContent, 'Hallencode: 1234#');
+  assert.equal(second.textContent, 'Hallencode: 5678#');
+
+  context.state.session = null;
+  await context.loadHallAccessCodes();
+  assert.equal(target.textContent, '');
+  assert.equal(second.textContent, '');
+});
+
 test('Kontoanzeige fragt Trainingscodes über trainingId an', async () => {
   const bodies = [];
   const { context, target } = ui({ invoke: async (_name, { body }) => {

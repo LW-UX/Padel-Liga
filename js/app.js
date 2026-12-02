@@ -1,5 +1,5 @@
 // ── VIEWER ────────────────────────────────────────────────────────
-const VIEWER_STORAGE_KEY_PREFIX = 'padel-liga-viewer';
+const VIEWER_STORAGE_KEY = 'padel-liga-viewer';
 const NOTICE_DISMISSED_SESSION_KEY = 'padel-liga-notice-dismissed';
 const LEGACY_DATABASE_SEASON_IDS = Object.freeze({
   '2026-sommer': '2026',
@@ -119,21 +119,20 @@ function beginDetailPanelSwitch() {
 
 window.PadelLigaBeginDetailPanelSwitch = beginDetailPanelSwitch;
 
-function getViewerStorageKey() {
-  return `${VIEWER_STORAGE_KEY_PREFIX}:${selectedSeason?.id || 'default'}`;
-}
-
 function getStoredViewerId() {
   try {
-    return localStorage.getItem(getViewerStorageKey()) || 'sb';
+    return localStorage.getItem(VIEWER_STORAGE_KEY)
+      ?? localStorage.getItem(`${VIEWER_STORAGE_KEY}:${selectedSeason?.id || 'default'}`)
+      ?? 'sb';
   } catch (error) {
     return 'sb';
   }
 }
 
 function storeViewerId(id) {
+  if (isDetailEmbed) return;
   try {
-    localStorage.setItem(getViewerStorageKey(), id);
+    localStorage.setItem(VIEWER_STORAGE_KEY, id);
   } catch (error) {
     // The viewer picker still works for the current page load if storage is blocked.
   }
@@ -988,6 +987,8 @@ async function loadActiveSeasonForecasts() {
 }
 
 async function loadActiveSeason() {
+  const viewerPicker = document.getElementById('viewer-picker');
+  if (viewerPicker) viewerPicker.hidden = getDefaultSeasonOption()?.visualTheme === 'cup';
   await loadDatabaseSeasonOptions();
   selectedSeason = getDefaultSeasonOption();
   if (!selectedSeason) throw new Error('Keine Saison in data/seasons.js gefunden.');
@@ -1105,6 +1106,7 @@ function resetSeasonState() {
   if (!getViewerOptions().some(option => option.id === selectedViewerId)) {
     selectedViewerId = 'sb';
   }
+  storeViewerId(selectedViewerId);
   matchScope = 'all';
   matchSortMode = 'matchday';
   matchSortDescending = false;
@@ -1197,7 +1199,7 @@ function isMobileViewport() {
 
 function getViewerOptions() {
   return [
-    { id: 'sb', name: 'Spieler auswählen', short: '-/-', mobileLabel: 'Auswählen', menuLabel: 'Auswählen' },
+    { id: 'sb', name: 'Auswählen', short: '-/-', mobileLabel: 'Auswählen' },
     ...PADEL_DATA.players.map(player => ({
       id: player.id,
       name: player.name,
@@ -1390,6 +1392,7 @@ function selectSeason(id) {
     preserveHash: true,
     clearDetails: true
   });
+  storeViewerId(selectedViewerId);
   window.location.assign(url);
 }
 
@@ -1469,7 +1472,7 @@ function updateViewerPicker() {
       data-viewer-id="${option.id}"
       data-viewer-search-text="${escapeHtml(option.name)} ${escapeHtml(option.short)}"
     >
-      <span>${option.menuLabel || option.name}</span>
+      <span>${option.name}</span>
       <span>${option.short}</span>
     </button>
   `).join('') + '<div class="picker-search-empty" data-viewer-search-empty hidden>Kein Spieler gefunden.</div>';
@@ -1477,8 +1480,9 @@ function updateViewerPicker() {
 }
 
 function setAuthenticatedPlayer(playerId = null) {
-  const isSeasonParticipant = Boolean(playerId && PADEL_DATA?.players.some(player => player.id === playerId));
-  if (isSeasonParticipant && playerId !== selectedViewerId) selectViewer(playerId);
+  if (!isParticipantView() && PADEL_DATA?.players.some(player => player.id === playerId)) {
+    selectViewer(playerId);
+  }
 }
 
 window.PadelLigaSetAuthenticatedPlayer = setAuthenticatedPlayer;
@@ -4246,6 +4250,7 @@ function nav(id, el, { updateUrl = true } = {}) {
     window.history[method]({ leagueSection: id }, '', url);
   }
   renderActiveSection();
+  if (id === 'start' && previousSection !== id) window.PadelHomeMatchday?.refreshHallCodes();
   if (navigationPinned || id === 'detail-view') scrollToTopInstantly();
 }
 
@@ -5517,29 +5522,29 @@ function renderHomeMatchCard(match, options = {}) {
     </div>`;
   }
   const isPlayed = match.sieger !== null;
-  const probability = isPlayed ? getHistoricalMatchWinProbability(match) : getMatchWinProbability(match);
+  const probability = isPlayed ? null : getMatchWinProbability(match);
   const centerMain = isPlayed
     ? String(match.saetze || '—')
     : probability ? `${probability.team1}% : ${probability.team2}%` : '—';
-  const centerLabel = isPlayed ? match.ergebnis : '';
+  const resultAttribute = isPlayed && match.ergebnis
+    ? ` data-match-result="${escapeHtml(match.ergebnis)}"`
+    : '';
   const team1Class = isPlayed
     ? match.sieger === 1 ? ' is-winner' : ' is-loser'
     : '';
   const team2Class = isPlayed
     ? match.sieger === 2 ? ' is-winner' : ' is-loser'
     : '';
-  const statusClass = isPlayed ? ' mini-match-status-played' : '';
   const statistics = window.PadelMatchStatistics?.entry(match, PADEL_DATA);
-  const centerContent = `<div class="${isPlayed ? 'score' : 'match-prob'}">${centerMain}</div>
-        ${centerLabel ? `<div class="mini-match-label">${centerLabel}</div>` : ''}`;
+  const centerContent = `<div class="${isPlayed ? 'score' : 'match-prob'}">${centerMain}</div>`;
 
   return `<div class="mini-match-row match-card${isPlayed ? ' is-played' : ''} ${isViewerMatch(match) ? 'viewer-match' : ''}">
     <div class="mini-match-meta match-meta">${formatMatchMeta(match, { relative: options.relative !== false })}</div>
     <div class="mini-match-grid">
       <div class="mini-match-team mini-match-team-1 match-team${team1Class}">${renderTeamPlayers(match.team1.spieler)}</div>
       ${statistics
-        ? `<button type="button" class="mini-match-status${statusClass} mini-match-status-action" ${statistics.attributes}>${centerContent}</button>`
-        : `<div class="mini-match-status${statusClass}">${centerContent}</div>`}
+        ? `<button type="button" class="mini-match-status mini-match-status-action" ${statistics.attributes}${resultAttribute}>${centerContent}</button>`
+        : `<div class="mini-match-status"${resultAttribute}>${centerContent}</div>`}
       <div class="mini-match-team mini-match-team-2 match-team${team2Class}">${renderTeamPlayers(match.team2.spieler)}</div>
     </div>
   </div>`;
@@ -5547,8 +5552,22 @@ function renderHomeMatchCard(match, options = {}) {
 
 function getHomeFeedTimestamp(dateValue, timeValue) {
   const normalizedTime = formatMatchTime(timeValue);
-  const timestamp = new Date(`${dateValue}T${normalizedTime || '00:00'}:00`).getTime();
+  const timestamp = Date.parse(`${dateValue}T${normalizedTime || '00:00'}:00Z`);
   return Number.isNaN(timestamp) ? 0 : timestamp;
+}
+
+function getHomeTrainingTimestamp(training) {
+  if (!training.displayTime) return 0;
+  const wallTime = getHomeFeedTimestamp(training.playedOn, training.displayTime);
+  if (!wallTime) return 0;
+  const berlinClock = timestamp => {
+    const { date, time } = getBerlinDateTimeParts(timestamp);
+    return getHomeFeedTimestamp(date, time);
+  };
+  const estimate = wallTime - (berlinClock(wallTime) - wallTime);
+  const start = wallTime - (berlinClock(estimate) - estimate);
+  // Wie PostgreSQL gilt für eine übersprungene Stunde der spätere Zeitpunkt.
+  return berlinClock(start) === wallTime ? start : Math.max(estimate, start);
 }
 
 function renderHomeTrainingCard(training, { recent = false } = {}) {
@@ -5893,6 +5912,66 @@ async function refreshHomePredictionLeaderboard() {
   }
 }
 
+function renderHomeMatchPosterAction(match) {
+  const label = escapeHtml(`Partie ansehen, ${getMatchDisplayLabel(match)}`);
+  const attributes = `class="secondary-button" aria-label="${label}"`;
+  const id = escapeHtml(match.id);
+  if (getMatchStage(match) === 'final-four') {
+    return `<button type="button" ${attributes} data-live-open-match="${id}">Partie ansehen</button>`;
+  }
+  if (window.PadelMatchStatistics?.entry(match, PADEL_DATA)) {
+    return `<button type="button" ${attributes} data-match-statistics="${id}">Partie ansehen</button>`;
+  }
+
+  const routing = window.PadelSeasonRouting;
+  const url = routing.getSectionUrl(selectedSeason.id, 'partien');
+  url.hash = routing.getMatchListAnchor(match);
+  return `<a ${attributes} href="${escapeHtml(url.href)}">Partie ansehen</a>`;
+}
+
+let homeNextMatchesTimer = null;
+
+function renderHomeNextMatches(now = Date.now()) {
+  window.clearTimeout(homeNextMatchesTimer);
+  const matchday = window.PadelHomeMatchday;
+  const nextMatchEntries = PADEL_DATA.matches
+    .filter(match => !isCancelledMatch(match) && match.sieger === null && !matchday?.showsAppointment?.('match', match.id))
+    .map(match => ({ kind: 'match', match, timestamp: Date.parse(match.matchAt) }));
+  const nextTrainingEntries = publicTrainingFeed.upcoming
+    .filter(training => !matchday?.showsAppointment?.('training', training.sessionId))
+    .map(training => ({ kind: 'training', training, timestamp: getHomeTrainingTimestamp(training) }));
+  const nextEntries = [...nextMatchEntries, ...nextTrainingEntries]
+    .filter(entry => entry.timestamp > now)
+    .sort((left, right) => left.timestamp - right.timestamp)
+    .slice(0, 3);
+  const allMatchesPlayed = PADEL_DATA.matches.every(isCompletedSeasonMatch);
+  const emptyListText = PADEL_DATA.matches.length === 0
+    ? 'Der Spielplan folgt.'
+    : allMatchesPlayed
+    ? 'Alle Partien sind gespielt.'
+    : 'Keine weiteren Partien terminiert.';
+
+  document.getElementById('home-next-matches').innerHTML = nextEntries.length
+    ? nextEntries.map(entry => entry.kind === 'training'
+      ? renderHomeTrainingCard(entry.training)
+      : renderHomeMatchCard(entry.match)).join('')
+    : `<div class="hint">${emptyListText}</div>`;
+
+  if (nextEntries.length) {
+    const untilStart = nextEntries[0].timestamp - now;
+    homeNextMatchesTimer = window.setTimeout(refreshHomeNextMatches, Math.min(untilStart, 2 ** 31 - 1));
+  }
+}
+
+function refreshHomeNextMatches() {
+  if (renderedSections.has('start')) renderHomeNextMatches();
+}
+
+window.addEventListener('padel:home-matchday-changed', refreshHomeNextMatches);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshHomeNextMatches();
+});
+
 function renderHome() {
   ['home-short-info', 'home-ranking', 'home-next-matches', 'home-recent-matches'].forEach(id => {
     const target = document.getElementById(id);
@@ -5912,6 +5991,12 @@ function renderHome() {
 
   renderHomeAnnouncement();
   renderHomeSeasonPodium();
+  window.PadelHomeMatchday?.setPublicSeason(selectedSeason.hidden || isDetailEmbed ? null : {
+    matches: PADEL_DATA.matches,
+    players: PADEL_DATA.players,
+    getMatchLabel: getMatchDisplayLabel,
+    renderAction: renderHomeMatchPosterAction
+  });
 
   const article = getCurrentArticle(PADEL_DATA.articles);
   const homeArticle = document.getElementById('home-articles');
@@ -5954,27 +6039,7 @@ function renderHome() {
     .join('');
   renderHomePredictionLeaderboard();
 
-  const todayKey = toDateKey(new Date());
-  const nextMatchEntries = PADEL_DATA.matches
-    .filter(m => !isCancelledMatch(m) && m.sieger === null && m.uhrzeit && toDateKey(m.datum) >= todayKey)
-    .map(match => ({ kind: 'match', match, timestamp: getHomeFeedTimestamp(toDateKey(match.datum), match.uhrzeit) }));
-  const nextTrainingEntries = publicTrainingFeed.upcoming
-    .map(training => ({ kind: 'training', training, timestamp: getHomeFeedTimestamp(training.playedOn, training.displayTime) }));
-  const nextEntries = [...nextMatchEntries, ...nextTrainingEntries]
-    .sort((left, right) => left.timestamp - right.timestamp)
-    .slice(0, 3);
-  const allMatchesPlayed = PADEL_DATA.matches.every(isCompletedSeasonMatch);
-  const emptyNextMatchesText = PADEL_DATA.matches.length === 0
-    ? 'Der Spielplan folgt.'
-    : allMatchesPlayed
-    ? 'Alle Partien sind gespielt.'
-    : 'Keine weiteren Partien terminiert.';
-
-  document.getElementById('home-next-matches').innerHTML = nextEntries.length
-    ? nextEntries.map(entry => entry.kind === 'training'
-      ? renderHomeTrainingCard(entry.training)
-      : renderHomeMatchCard(entry.match)).join('')
-    : `<div class="hint">${emptyNextMatchesText}</div>`;
+  renderHomeNextMatches();
 
   const playedMatches = PADEL_DATA.matches.filter(match => match.sieger !== null);
   const recentMatchEntries = playedMatches
@@ -6928,7 +6993,7 @@ function renderMatchRow(m) {
       <div class="mc-team mc-team-1 match-team">${renderTeamPlayers(m.team1.spieler)}</div>
       <div class="mc-score">
         <div class="score">o.W.</div>
-        <div class="hint mc-score-detail">ohne Wertung</div>
+        <div class="hint mc-score-detail match-result-detail">ohne Wertung</div>
       </div>
       <div class="mc-team mc-team-2 match-team">${renderTeamPlayers(m.team2.spieler)}</div>
     </div>`;
@@ -6964,7 +7029,7 @@ function renderMatchRow(m) {
   </span>` : '');
   const scoreMain = String(m.saetze || '—');
   const scoreDetail = m.ergebnis
-    ? `<div class="hint mc-score-detail">${hasLiveHistory || statistics ? `<span class="mc-score-result-with-details">${m.ergebnis}${liveHistoryIcon}</span>` : m.ergebnis}</div>`
+    ? `<div class="hint mc-score-detail match-result-detail">${hasLiveHistory || statistics ? `<span class="mc-score-result-with-details">${m.ergebnis}${liveHistoryIcon}</span>` : m.ergebnis}</div>`
     : '';
   const viewerInT1 = isParticipantView() && m.team1.spieler.includes(getSelectedViewer().name);
   const viewerInT2 = isParticipantView() && m.team2.spieler.includes(getSelectedViewer().name);
@@ -6972,8 +7037,8 @@ function renderMatchRow(m) {
   const viewerLost = (viewerInT1 && m.sieger === 2) || (viewerInT2 && m.sieger === 1);
   const viewerResultClass = viewerWon ? 'viewer-win' : viewerLost ? 'viewer-loss' : '';
   const probability = getHistoricalMatchWinProbability(m);
-  const leftProbability = probability ? `<span class="match-prob mc-result-prob">${probability.team1}%</span>` : '';
-  const rightProbability = probability ? `<span class="match-prob mc-result-prob">${probability.team2}%</span>` : '';
+  const leftProbability = probability ? `<span class="match-prob mc-result-prob match-result-detail">${probability.team1}%</span>` : '';
+  const rightProbability = probability ? `<span class="match-prob mc-result-prob match-result-detail">${probability.team2}%</span>` : '';
 
   return `<div class="mc match-card is-played ${isViewerMatch(m) ? `viewer-match ${viewerResultClass}` : ''}" data-match-entry="${escapeHtml(m.id)}">
     <div class="mc-meta"><span class="match-meta">${formatMatchMeta(m, { relative: true, showCourt: false })}</span></div>
@@ -9540,20 +9605,20 @@ function initDetailEmbed() {
 const mobileViewportQuery = window.matchMedia('(max-width: 768px)');
 mobileViewportQuery.addEventListener?.('change', () => {
   if (!mobileViewportQuery.matches) {
-    document.querySelectorAll('#spielplan, #final-four-spielplan')
-      .forEach(matchPlan => matchPlan.classList.remove('played-details-visible'));
+    document.querySelectorAll('.played-match-list')
+      .forEach(matchList => matchList.classList.remove('played-details-visible'));
   }
   invalidateSections(['rangliste']);
   if (renderedSections.has('verlauf') && isAllTimeStatistics()) renderAllTimeRanking();
   renderActiveSection();
 });
 
-document.querySelectorAll('#spielplan, #final-four-spielplan').forEach(matchPlan => {
-  matchPlan.addEventListener('click', event => {
+document.querySelectorAll('.played-match-list').forEach(matchList => {
+  matchList.addEventListener('click', event => {
     if (!mobileViewportQuery.matches) return;
-    if (!event.target.closest('.mc.is-played')) return;
+    if (!event.target.closest('.match-card:has(.match-result-detail, [data-match-result])')) return;
     if (event.target.closest('button, a, input, select, textarea')) return;
-    matchPlan.classList.toggle('played-details-visible');
+    matchList.classList.toggle('played-details-visible');
   });
 });
 

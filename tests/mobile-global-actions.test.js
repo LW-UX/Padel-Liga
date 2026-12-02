@@ -25,7 +25,8 @@ test('Liga and PadelTipp share the accessible mobile global action shell', () =>
     assert.match(page, /data-global-actions-badge hidden/);
     assert.match(page, /data-auth-open/);
     assert.match(page, /id="season-picker"/);
-    assert.match(page, /data-auth-open[\s\S]*class="auth-user-icon"[\s\S]*d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"[\s\S]*class="auth-button-label">Login<\/span>/);
+    assert.match(page, /class="primary-button auth-button global-action is-auth-pending" id="auth-button"[^>]*aria-label="Konto öffnen"/);
+    assert.match(page, /data-auth-open[\s\S]*class="auth-user-icon"[\s\S]*d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"[\s\S]*class="auth-button-label" hidden><\/span>/);
     assert.match(page, /data-season-toggle[\s\S]*class="season-picker-trophy"[\s\S]*viewBox="0 0 28 32"[\s\S]*class="season-picker-trophy-line"[\s\S]*id="season-picker-label"/);
     assert.match(page, /data-site-search-open[^>]*>[\s\S]*?<\/button>\s*<button[^>]*data-auth-open/);
   });
@@ -52,9 +53,74 @@ test('the mobile speed dial stays separate from the local navigation', () => {
   assert.match(style, /\.global-actions \.auth-button\.global-action/);
   assert.match(style, /\.auth-button\.global-action:not\(\.is-authenticated\)\s*\{[\s\S]*background: var\(--accent\);[\s\S]*color: var\(--bg\);/);
   assert.match(style, /\.auth-button\.global-action\.is-authenticated\s*\{[\s\S]*background: var\(--surface\);[\s\S]*color: var\(--text\);/);
-  assert.match(account, /class="auth-user-icon"[\s\S]*d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"[\s\S]*auth-button-label">Login/);
   assert.doesNotMatch(`${liga}\n${tipp}\n${account}`, /auth-login-icon/);
   assert.doesNotMatch(liga, /<nav class="site-nav"[^>]*>[\s\S]*data-global-actions-toggle/);
+});
+
+test('the account button stays icon-only until the session check and updates before private data loads', async () => {
+  for (const isLoggedIn of [false, true]) {
+    let resolveSession;
+    let finishRefresh;
+    let authChanged;
+    let startRefresh;
+    const refreshStarted = new Promise(resolve => { startRefresh = resolve; });
+    const classes = new Set(['primary-button', 'is-auth-pending']);
+    const label = { hidden: true, textContent: '' };
+    const badge = { hidden: true, textContent: '' };
+    const button = {
+      querySelector: selector => selector === '.auth-button-label' ? label : badge,
+      classList: {
+        remove: key => classes.delete(key),
+        toggle: (key, active) => active ? classes.add(key) : classes.delete(key)
+      },
+      setAttribute: () => {}
+    };
+    const context = vm.createContext({
+      state: { bound: true, session: null, sessionChecked: false, courtCancellationTasks: [], trainingTasks: [] },
+      document: { getElementById: () => button },
+      window: {
+        PADEL_SUPABASE_CONFIG: { url: 'https://project.example', publishableKey: 'key' },
+        supabase: { createClient: () => ({ auth: {
+          getSession: () => new Promise(resolve => { resolveSession = resolve; }),
+          onAuthStateChange: callback => { authChanged = callback; }
+        } }) },
+        setTimeout: () => {}
+      },
+      setAuthMode: () => {},
+      render: () => context.renderAuthButton(),
+      getProfileDisplayName: () => 'Testkonto',
+      getActionableResultTasks: () => [],
+      refresh: () => new Promise(resolve => {
+        finishRefresh = resolve;
+        startRefresh();
+      }),
+      resetPlayerTools: () => {},
+      renderHomeMatchday: () => {},
+      initialAuthError: null,
+      shouldOpenAccountFromLink: false
+    });
+    for (const name of ['renderAuthButton', 'initialize']) {
+      vm.runInContext(account.match(new RegExp(`^  (?:async )?function ${name}\\([^]*?^  }`, 'm'))[0], context);
+    }
+
+    const initialization = context.initialize();
+    assert.equal(label.hidden, true);
+    assert.equal(classes.has('primary-button'), true);
+    resolveSession({ data: { session: isLoggedIn ? { user: { id: 'test' } } : null } });
+    await refreshStarted;
+    assert.equal(label.hidden, false);
+    assert.equal(label.textContent, isLoggedIn ? 'Konto' : 'Login');
+    assert.equal(classes.has('is-auth-pending'), false);
+    assert.equal(classes.has('secondary-button'), isLoggedIn);
+    assert.equal(classes.has('primary-button'), !isLoggedIn);
+    finishRefresh();
+    await initialization;
+    if (isLoggedIn) {
+      authChanged('SIGNED_OUT', null);
+      assert.equal(label.textContent, 'Login');
+      assert.equal(classes.has('primary-button'), true);
+    }
+  }
 });
 
 test('LIVE wins the FAB state while account tasks remain independently visible', () => {

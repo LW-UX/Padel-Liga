@@ -45,13 +45,12 @@ test('cancelled matches stay visible but settle progress and leave open surfaces
   assert.match(app, /function isCancelledMatch\(match\)/);
   assert.match(app, /class="mc match-card is-played unrated/);
   assert.match(app, /<div class="score">o\.W\.<\/div>/);
-  assert.match(app, /<div class="hint mc-score-detail">ohne Wertung<\/div>/);
+  assert.match(app, /<div class="hint mc-score-detail match-result-detail">ohne Wertung<\/div>/);
   assert.doesNotMatch(style, /\.mc\.unrated \.mc-score-detail \{ font-style: italic; \}/);
   assert.match(app, /matchScope === 'open'[\s\S]*!isCancelledMatch\(match\)/);
   assert.match(app, /function getLeagueMatchProgress\(\) \{[^]*?matches\.filter\(isCompletedSeasonMatch\)\.length/);
   assert.match(app, /getElementById\('sp-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
   assert.match(app, /getElementById\('rl-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
-  assert.match(app, /\.filter\(m => !isCancelledMatch\(m\) && m\.sieger === null/);
   assert.match(migration, /match\.cancelled_at is null[\s\S]*match\.actual_sets is null or match\.winner is null or match\.match_at is null/);
 });
 

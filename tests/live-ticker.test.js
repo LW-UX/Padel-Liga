@@ -346,7 +346,7 @@ test('only Final Four detail views use the split probability score', () => {
 test('the public match list always leads with sets and keeps games and history below', () => {
   const matchRow = app.match(/function renderMatchRow\(m\) \{[\s\S]*?(?=\n\}\n\nfunction renderMatchdayGroup)/)?.[0] || '';
   assert.match(matchRow, /const scoreMain = String\(m\.saetze \|\| '—'\)/);
-  assert.match(matchRow, /class="hint mc-score-detail"[\s\S]*m\.ergebnis[\s\S]*liveHistoryIcon/);
+  assert.match(matchRow, /class="hint mc-score-detail match-result-detail"[\s\S]*m\.ergebnis[\s\S]*liveHistoryIcon/);
   assert.match(matchRow, /hasLiveHistory && getMatchStage\(m\) !== 'final-four'/);
   assert.doesNotMatch(matchRow, /isSingleSetMatch\(m\) \? \(m\.ergebnis/);
   assert.match(matchRow, /class="score">0:0<\/div>/);

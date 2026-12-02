@@ -43,9 +43,9 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-02-home-match-skeleton-size">
+  <link rel="stylesheet" href="style.css?v=2026-12-02-viewer-label-alignment">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-11-27-training-actions">
+  <link rel="stylesheet" href="account.css?v=2026-12-02-account-button">
   <link rel="stylesheet" href="court-availability.css?v=2026-11-17-compact-calendar-error">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
@@ -72,7 +72,7 @@
   <script defer src="data/supabase-config.js"></script>
   <script defer src="js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="js/global-actions.js?v=2026-11-30-search-next-to-account"></script>
+  <script defer src="js/global-actions.js?v=2026-12-02-league-header-pickers"></script>
   <script defer src="js/tipp-invitation.js?v=2026-10-27-first-visit"></script>
   <script defer src="js/whats-new.js?v=2026-10-30-mobile-page"></script>
   <script defer src="js/elo-forecast.js?v=2026-11-04-elo-chain"></script>
@@ -82,8 +82,8 @@
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-11-27-training-courts"></script>
-  <script defer src="js/home-matchday.js?v=2026-11-12-two-line-court"></script>
-  <script defer src="js/account.js?v=2026-11-30-invite-greeting"></script>
+  <script defer src="js/home-matchday.js?v=2026-12-02-upcoming-home-matches"></script>
+  <script defer src="js/account.js?v=2026-12-02-account-button"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -98,7 +98,7 @@
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
   <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
-  <script defer src="js/app.js?v=2026-12-02-league-home-skeletons"></script>
+  <script defer src="js/app.js?v=2026-12-02-viewer-season-switch"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -132,11 +132,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
             <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
           </button>
-          <button class="primary-button auth-button global-action" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close>
+          <button class="primary-button auth-button global-action is-auth-pending" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close aria-label="Konto öffnen">
             <svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
             </svg>
-            <span class="auth-button-label">Login</span>
+            <span class="auth-button-label" hidden></span>
+            <span class="auth-task-badge" hidden></span>
           </button>
         </div>
         <button class="global-actions-toggle" type="button" data-global-actions-toggle aria-expanded="false" aria-controls="global-actions-list" aria-label="Schnellzugriffe öffnen">
@@ -149,8 +150,26 @@
     <div class="hero-title-row">
       <h1><button class="hero-home-button" id="hero-home-button" type="button" data-nav-target="start" aria-label="Zur Startseite">Padel<em>Liga</em></button></h1>
       <div class="hero-actions">
+        <div class="viewer-picker" id="viewer-picker">
+          <div class="viewer-split-button">
+            <button class="viewer-profile-button" id="viewer-profile-button" type="button" aria-label="Spielerprofil öffnen" title="Spielerprofil öffnen" data-global-action data-global-action-close disabled>
+              <img class="viewer-profile-image" id="viewer-profile-image" alt="" hidden>
+              <span class="viewer-profile-emoji" id="viewer-profile-emoji" aria-hidden="true">👤</span>
+            </button>
+            <div class="viewer-combobox">
+              <button class="secondary-button secondary-button--dropdown" type="button" data-viewer-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="viewer-menu">
+                <span class="sr-only">Spieler</span>
+                <span class="viewer-label-full" id="viewer-label-full">Auswählen</span>
+                <span class="viewer-label-short" id="viewer-label-short">Auswählen</span>
+              </button>
+              <input class="viewer-search-input" id="viewer-search-input" type="search" data-viewer-search role="combobox" aria-label="Spieler suchen" aria-controls="viewer-menu" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Suchen …" disabled>
+            </div>
+          </div>
+          <div class="picker-menu" id="viewer-menu" role="listbox"></div>
+        </div>
         <div class="season-picker" id="season-picker">
-          <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false">
+          <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="season-menu" aria-labelledby="season-picker-caption season-picker-label">
+            <span class="sr-only" id="season-picker-caption">Saison</span>
             <span class="season-picker-trophy" aria-hidden="true">
               <svg viewBox="0 0 28 32" role="presentation" focusable="false">
                 <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
@@ -161,22 +180,6 @@
             <span id="season-picker-label">Wi26</span>
           </button>
           <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
-        </div>
-        <div class="viewer-picker" id="viewer-picker">
-          <div class="viewer-split-button">
-            <button class="viewer-profile-button" id="viewer-profile-button" type="button" aria-label="Spielerprofil öffnen" title="Spielerprofil öffnen" data-global-action data-global-action-close disabled>
-              <img class="viewer-profile-image" id="viewer-profile-image" alt="" hidden>
-              <span class="viewer-profile-emoji" id="viewer-profile-emoji" aria-hidden="true">👤</span>
-            </button>
-            <div class="viewer-combobox">
-              <button class="secondary-button secondary-button--dropdown" type="button" data-viewer-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="viewer-menu">
-                <span class="viewer-label-full" id="viewer-label-full">Spieler auswählen</span>
-                <span class="viewer-label-short" id="viewer-label-short">Auswählen</span>
-              </button>
-              <input class="viewer-search-input" id="viewer-search-input" type="search" data-viewer-search role="combobox" aria-label="Spieler suchen" aria-controls="viewer-menu" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Suchen …" disabled>
-            </div>
-          </div>
-          <div class="picker-menu" id="viewer-menu" role="listbox"></div>
         </div>
       </div>
     </div>
@@ -197,6 +200,10 @@
   <!-- START -->
   <section id="start" class="section active">
     <section class="home-season-podium" id="home-season-podium" aria-labelledby="home-season-podium-title" hidden></section>
+    <section class="widget home-match-posters" id="home-match-posters" aria-labelledby="home-match-posters-title" hidden>
+      <header class="home-match-posters-header"><h2 id="home-match-posters-title">Heute auf dem Court</h2></header>
+      <div data-home-match-posters></div>
+    </section>
     <div class="home-grid">
       <div class="home-main">
         <section class="widget home-matchday" id="home-matchday" aria-labelledby="home-matchday-title" hidden></section>
@@ -231,10 +238,26 @@
         <article class="widget">
           <h3>Top 4 · Ligaphase</h3>
           <div id="home-ranking" class="loading-skeleton skeleton-ranking" aria-hidden="true">
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
           </div>
           <div class="home-widget-links">
             <button class="text-link" data-nav-target="rangliste">Zur Rangliste</button>
@@ -278,12 +301,12 @@
 
         <article class="widget">
           <h3>Letzte Partien</h3>
-          <div id="home-recent-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
+          <div id="home-recent-matches" class="played-match-list loading-skeleton skeleton-match-list" aria-hidden="true">
             <div class="mini-match-row match-card skeleton-match-card">
               <div class="mini-match-meta match-meta"><span></span></div>
               <div class="mini-match-grid">
                 <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
-                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
                 <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
               </div>
             </div>
@@ -291,7 +314,7 @@
               <div class="mini-match-meta match-meta"><span></span></div>
               <div class="mini-match-grid">
                 <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
-                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
                 <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
               </div>
             </div>
@@ -299,7 +322,7 @@
               <div class="mini-match-meta match-meta"><span></span></div>
               <div class="mini-match-grid">
                 <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
-                <div class="mini-match-status"><div class="score"><span></span></div><div class="mini-match-label"><span></span></div></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
                 <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
               </div>
             </div>
@@ -310,10 +333,26 @@
         <article class="widget">
           <h3>Top 4 · Tipprangliste</h3>
           <div id="home-prediction-ranking" class="loading-skeleton skeleton-ranking" aria-hidden="true" aria-live="polite">
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
           </div>
           <a class="text-link" id="home-prediction-ranking-link" href="tipp/index.html?bereich=tippuebersicht">Zur Tipprangliste</a>
         </article>
@@ -571,7 +610,7 @@
   <section id="partien" class="section">
     <div class="match-statistics-split-layout" id="match-statistics-split-layout">
       <div class="match-statistics-list-pane" id="match-statistics-list-pane">
-        <div id="final-four-spielplan" hidden></div>
+        <div id="final-four-spielplan" class="played-match-list" hidden></div>
         <div class="sh sh-with-control">
           <div class="heading-row">
             <h2 id="partien-title">Partien</h2>
@@ -587,7 +626,7 @@
             <button type="button" data-match-scope="mine">Meine</button>
           </div>
         </div>
-        <div id="spielplan"></div>
+        <div id="spielplan" class="played-match-list"></div>
       </div>
       <aside class="match-statistics-panel-host" id="match-statistics-panel-host" aria-label="Geöffnete Partie oder geöffnetes Spielerprofil"></aside>
     </div>

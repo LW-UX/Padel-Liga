@@ -5,8 +5,9 @@
   let liveActive = false;
   const seasonPicker = document.getElementById('season-picker');
   const viewerPicker = document.getElementById('viewer-picker');
-  const contextPickers = [seasonPicker, viewerPicker].filter(Boolean);
-  const pickerHome = contextPickers[0]?.parentElement;
+  const desktopPickers = [viewerPicker, seasonPicker].filter(Boolean);
+  const mobilePickers = [...desktopPickers].reverse();
+  const pickerHome = desktopPickers[0]?.parentElement;
   const releaseButton = document.getElementById('whats-new-button');
   const searchButton = document.querySelector('[data-site-search-open]');
   const liveButton = document.querySelector('[data-live-open-active]');
@@ -97,13 +98,13 @@
       if (mobileViewport.matches) {
         if (searchButton) list?.prepend(searchButton);
         if (liveButton) searchButton?.after(liveButton);
-        account?.before(...contextPickers);
+        account?.before(...mobilePickers);
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
         if (liveButton) releaseButton?.after(liveButton);
         if (searchButton) account?.before(searchButton);
-        pickerHome?.append(...contextPickers);
+        pickerHome?.append(...desktopPickers);
         setListInteractive(root, true);
       }
     });

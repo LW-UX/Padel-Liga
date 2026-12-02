@@ -1,5 +1,6 @@
 (function () {
   const TIME_ZONE = 'Europe/Berlin';
+  const POSTER_MINUTES_AFTER_START = 45;
   const dayFormatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -8,6 +9,9 @@
   });
   let currentData = null;
   let dayTimer = null;
+  let publicSeason = null;
+  let accountInitialized = false;
+  let visibleAppointments = new Set();
 
   function escapeHtml(value) {
     return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -17,6 +21,72 @@
   function dateKey(date) {
     const parts = Object.fromEntries(dayFormatter.formatToParts(date).map(part => [part.type, part.value]));
     return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function getPosterMatches(matches, now) {
+    const today = dateKey(now);
+    return matches.flatMap(match => {
+      if (match.type !== 'season' || !match.matchAt || match.cancelledAt || match.sieger != null
+        || match.team1.playerIds.length !== 2 || match.team2.playerIds.length !== 2) return [];
+      const start = new Date(match.matchAt);
+      const expiresAt = start.getTime() + POSTER_MINUTES_AFTER_START * 60_000;
+      return expiresAt > now.getTime() && dateKey(start) === today ? [{ match, start, expiresAt }] : [];
+    }).sort((left, right) => left.start - right.start);
+  }
+
+  function renderPosterPlayer(player) {
+    const images = window.PadelPlayerImages;
+    const emoji = ['👨', '👩'].includes(player.profileEmoji) ? player.profileEmoji : '👤';
+    return `<li class="home-match-poster-player">
+      <span class="home-match-poster-portrait" aria-hidden="true">
+        <img ${images.attributes(player.id)} alt="" decoding="async">
+        <span${images.fallbackAttribute(player.id)}>${emoji}</span>
+      </span>
+      <span class="home-match-poster-name">${escapeHtml(player.name)}</span>
+    </li>`;
+  }
+
+  function renderPoster({ match, start }, players, entry) {
+    const label = escapeHtml(publicSeason.getMatchLabel(match));
+    const court = entry?.court || window.PadelMatchCourt.fullLabel(match);
+    const location = entry ? `Lucky Star Padel · ${court || 'Platz noch offen'}` : court;
+    const action = entry
+      ? '<button class="secondary-button" type="button" data-home-matchday-open>Zu meiner Partie</button>'
+      : publicSeason.renderAction(match);
+    const team = playerIds => `<ul class="home-match-poster-team" role="list">${playerIds.map(id => renderPosterPlayer(players.get(id))).join('')}</ul>`;
+    return `<article class="home-match-poster" aria-label="${label}">
+      <div class="home-match-poster-matchup">
+        ${team(match.team1.playerIds)}
+        <span class="home-match-poster-vs" aria-hidden="true">VS</span><span class="sr-only">gegen</span>
+        ${team(match.team2.playerIds)}
+      </div>
+      <footer class="home-match-poster-footer">
+        <div class="home-match-poster-meta"><time datetime="${start.toISOString()}">${timeFormatter.format(start)} Uhr</time><span>${label}</span>${location ? `<span>${escapeHtml(location)}</span>` : ''}</div>
+        ${renderHallCode(entry, 'home-poster')}
+        ${action}
+      </footer>
+    </article>`;
+  }
+
+  function renderPosters(now, entries, isGuest) {
+    const target = document.getElementById('home-match-posters');
+    if (!target) return { ids: new Set(), nextExpiry: Number.POSITIVE_INFINITY };
+    const ownMatches = new Map(entries.filter(entry => entry.kind === 'match').map(entry => [entry.id, entry]));
+    const matches = publicSeason && (isGuest || ownMatches.size)
+      ? getPosterMatches(publicSeason.matches, now).filter(({ match, start }) =>
+          isGuest || ownMatches.get(match.id)?.startsAt === start.getTime())
+      : [];
+    target.hidden = !matches.length;
+    const players = new Map(matches.length ? publicSeason.players.map(player => [player.id, player]) : []);
+    target.querySelector('[data-home-match-posters]').innerHTML = matches
+      .map(item => renderPoster(item, players, ownMatches.get(item.match.id))).join('');
+    return { ids: new Set(matches.map(item => item.match.id)), nextExpiry: matches[0]?.expiresAt ?? Number.POSITIVE_INFINITY };
+  }
+
+  function setPublicSeason(season) {
+    if (publicSeason?.matches === season?.matches && publicSeason?.players === season?.players) return;
+    publicSeason = season;
+    render(currentData);
   }
 
   function getEntries(data, now = new Date()) {
@@ -35,7 +105,7 @@
       const booking = (data.courtBookings || []).find(item => item.match_id === task.match_id
         && Date.parse(item.starts_at) === at.getTime());
       return [{
-        id: task.match_id, kind: 'match', time: timeFormatter.format(at), sortTime: timeFormatter.format(at),
+        id: task.match_id, kind: 'match', startsAt: at.getTime(), time: timeFormatter.format(at), sortTime: timeFormatter.format(at),
         label: data.getMatchLabel(task), season: task.season_label,
         partner: partner ? data.getPlayerName(partner.player_id) : '',
         opponents: opponents.map(member => data.getPlayerName(member.player_id)),
@@ -62,6 +132,12 @@
     return [...matches, ...trainings].sort((left, right) => left.sortTime.localeCompare(right.sortTime));
   }
 
+  function renderHallCode(entry, surface) {
+    const booking = entry?.hallBooking;
+    if (!booking) return '';
+    return `<div class="hall-code" data-hall-code-surface="${surface}" data-hall-code-${entry.kind}="${escapeHtml(entry.id)}" data-hall-code-booking="${escapeHtml(booking.booking_id)}" data-hall-code-until="${Date.parse(booking.ends_at)}" role="status" aria-live="polite" hidden></div>`;
+  }
+
   function renderEntry(entry) {
     const matchup = entry.kind === 'training'
       ? `<strong>Du trainierst mit</strong><p>${entry.participants.map(escapeHtml).join(' &amp; ')}</p>`
@@ -76,9 +152,37 @@
         <div class="match-meta">${[entry.season, entry.label].filter(Boolean).map(escapeHtml).join(' · ')}</div>
         <div class="home-matchday-matchup">${matchup}</div>
         <div class="home-matchday-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>${location}</span></div>
-        ${entry.hallBooking ? `<div class="hall-code" data-hall-code-surface="home" data-hall-code-${entry.kind === 'training' ? 'training' : 'match'}="${escapeHtml(entry.id)}" data-hall-code-booking="${entry.hallBooking.booking_id}" data-hall-code-until="${Date.parse(entry.hallBooking.ends_at)}" role="status" aria-live="polite" hidden></div>` : ''}
+        ${renderHallCode(entry, 'home')}
       </div>
     </article>`;
+  }
+
+  function scheduleDayRefresh(now, isGuest, nextPosterExpiry) {
+    const hasPrivateData = currentData?.session?.user && currentData.ready;
+    if (!hasPrivateData && !(isGuest && publicSeason?.matches.length)) return;
+    const today = dateKey(now);
+    const time = now.getTime();
+    const delay = Math.min(60_000 - time % 60_000, nextPosterExpiry - time);
+    dayTimer = window.setTimeout(() => {
+      const currentTime = new Date();
+      if (hasPrivateData || currentTime.getTime() >= nextPosterExpiry || dateKey(currentTime) !== today) {
+        render(currentData, currentTime);
+      } else {
+        scheduleDayRefresh(currentTime, isGuest, nextPosterExpiry);
+      }
+    }, delay);
+  }
+
+  function refreshHallCodes() {
+    void currentData?.onHallCodesRendered?.();
+  }
+
+  function updateVisibleAppointments(posterIds, calendarEntries) {
+    const appointments = new Set([...posterIds].map(id => `match:${id}`));
+    calendarEntries.forEach(({ kind, id }) => appointments.add(`${kind}:${id}`));
+    if (appointments.size === visibleAppointments.size && [...appointments].every(id => visibleAppointments.has(id))) return;
+    visibleAppointments = appointments;
+    window.dispatchEvent(new Event('padel:home-matchday-changed'));
   }
 
   function render(data, now = new Date()) {
@@ -86,7 +190,10 @@
     const target = document.getElementById('home-matchday');
     if (!target) return;
     window.clearTimeout(dayTimer);
-    const entries = getEntries(data, now);
+    const isGuest = accountInitialized && !data?.session?.user;
+    const appointments = getEntries(data, now);
+    const { ids: posterIds, nextExpiry } = renderPosters(now, appointments, isGuest);
+    const entries = appointments.filter(entry => entry.kind !== 'match' || !posterIds.has(entry.id));
     target.hidden = !entries.length;
     if (!entries.length) target.innerHTML = '';
     else {
@@ -98,16 +205,30 @@
       <div class="home-matchday-list">${entries.map(renderEntry).join('')}</div>
       <button class="text-link" type="button" data-home-matchday-open>Zu meiner Partie</button>`;
     }
-    void data?.onHallCodesRendered?.();
+    updateVisibleAppointments(posterIds, entries);
+    refreshHallCodes();
     // Auch eine über Mitternacht geöffnete Startseite folgt dem Berliner Spieltag.
-    if (data?.session?.user && data.ready) dayTimer = window.setTimeout(() => render(currentData), 60_000);
+    scheduleDayRefresh(now, isGuest, nextExpiry);
   }
 
   document.addEventListener('click', event => {
     if (event.target.closest('[data-home-matchday-open]')) window.PadelKonto?.openDialog();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && currentData) render(currentData);
+    if (!document.hidden) render(currentData);
   });
-  window.PadelHomeMatchday = { render, getEntries };
+  document.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('.home-match-poster-portrait > img')) return;
+    image.hidden = true;
+    image.nextElementSibling.hidden = false;
+  }, true);
+  window.addEventListener('padel:account-initialized', () => {
+    accountInitialized = true;
+    render({ ...currentData, session: window.PadelKonto?.getSession() });
+  });
+  window.PadelHomeMatchday = {
+    render, getEntries, setPublicSeason, refreshHallCodes,
+    showsAppointment: (kind, id) => visibleAppointments.has(`${kind}:${id}`)
+  };
 })();

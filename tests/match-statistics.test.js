@@ -390,7 +390,8 @@ test('embedded detail view closes without leaving the tipp page through shared h
 test('homepage match cards link only their center values without a details icon',()=>{
  const renderer=appSource.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?\n\}/)?.[0]||'';
  assert.match(renderer,/window\.PadelMatchStatistics\?\.entry\(match, PADEL_DATA\)/);
- assert.match(renderer,/<button type="button" class="mini-match-status\$\{statusClass\} mini-match-status-action" \$\{statistics\.attributes\}>\$\{centerContent\}<\/button>/);
+ assert.match(renderer,/<button type="button" class="mini-match-status mini-match-status-action" \$\{statistics\.attributes\}\$\{resultAttribute\}>\$\{centerContent\}<\/button>/);
+ assert.match(renderer,/data-match-result="\$\{escapeHtml\(match\.ergebnis\)\}"/);
  assert.doesNotMatch(renderer,/\.icon|mc-score-details-icon/);
 });
 test('graph remains finite and clipped for identical, tight and extreme Elo values',()=>{

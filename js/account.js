@@ -36,6 +36,7 @@
   const state = {
     client: null,
     session: null,
+    sessionChecked: false,
     profile: null,
     authMode: 'login',
     passwordFlow: requestedAuthFlow,
@@ -487,9 +488,11 @@
     // Das Codefeld selbst startet mit `hidden`; sichtbar sein muss die zugehörige
     // Spieltagskarte, sonst würde der Startseiten-Code nie geladen.
     const visible = target => {
-      if (target.dataset.hallCodeSurface !== 'home') return !!document.getElementById('auth-dialog')?.open;
-      const card = target.closest?.('.home-matchday-entry') || target.parentElement;
-      return document.getElementById('home-matchday')?.hidden === false
+      const surface = target.dataset.hallCodeSurface;
+      if (surface !== 'home' && surface !== 'home-poster') return !!document.getElementById('auth-dialog')?.open;
+      const poster = surface === 'home-poster';
+      const card = target.closest?.(poster ? '.home-match-poster' : '.home-matchday-entry') || target.parentElement;
+      return document.getElementById(poster ? 'home-match-posters' : 'home-matchday')?.hidden === false
         && (!card?.getClientRects || card.getClientRects().length > 0);
     };
     const targets = [...document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]')].filter(visible);
@@ -899,39 +902,47 @@
     );
   }
 
-  function renderAuthState() {
+  function renderAuthButton() {
     const button = document.getElementById('auth-button');
+    if (!button || !state.sessionChecked) return;
+
+    const isLoggedIn = Boolean(state.session?.user);
+    const displayName = getProfileDisplayName();
+    const taskCount = isLoggedIn ? getActionableResultTasks().length
+      + state.courtCancellationTasks.length
+      + state.trainingTasks.filter(task => isTrainingTaskVisible(task) && (
+        isScheduledTrainingDue(task)
+        || (!isScheduledTrainingTask(task) && !task.created_by_me)
+      )).length
+      + Number(window.PadelLiveTicker?.pendingTaskCount || 0) : 0;
+    const label = button.querySelector('.auth-button-label');
+    const badge = button.querySelector('.auth-task-badge');
+    label.textContent = isLoggedIn ? 'Konto' : 'Login';
+    label.hidden = false;
+    badge.textContent = taskCount || '';
+    badge.hidden = !taskCount;
+    window.PadelGlobalActions?.setAccountTaskCount(taskCount);
+    button.classList.remove('is-auth-pending');
+    button.classList.toggle('is-authenticated', isLoggedIn);
+    button.classList.toggle('secondary-button', isLoggedIn);
+    button.classList.toggle('primary-button', !isLoggedIn);
+    button.setAttribute('aria-label', isLoggedIn ? `Partienübersicht von ${displayName} öffnen` : 'Einloggen');
+    button.title = isLoggedIn ? displayName : '';
+  }
+
+  function renderAuthState() {
+    renderAuthButton();
     const guestView = document.getElementById('auth-guest-view');
     const accountView = document.getElementById('auth-account-view');
     const passwordView = document.getElementById('auth-password-view');
     const confirmationView = document.getElementById('auth-confirmation-view');
-    if (!button || !guestView || !accountView || !passwordView || !confirmationView) return;
+    if (!guestView || !accountView || !passwordView || !confirmationView) return;
     renderCourtAccessHealth();
 
     const isLoggedIn = Boolean(state.session?.user);
     const isConfirmingLink = Boolean(state.confirmationUrl);
     const isSettingPassword = isLoggedIn && ['invite', 'recovery', 'change'].includes(state.passwordFlow);
     const displayName = getProfileDisplayName();
-    const taskCount = getActionableResultTasks().length
-      + state.courtCancellationTasks.length
-      + state.trainingTasks.filter(task => isTrainingTaskVisible(task) && (
-        isScheduledTrainingDue(task)
-        || (!isScheduledTrainingTask(task) && !task.created_by_me)
-      )).length
-      + Number(window.PadelLiveTicker?.pendingTaskCount || 0);
-    button.innerHTML = isLoggedIn
-      ? `<svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
-        </svg><span class="auth-button-label">Konto</span>${taskCount ? `<span class="auth-task-badge">${taskCount}</span>` : ''}`
-      : `<svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
-        </svg><span class="auth-button-label">Login</span>`;
-    window.PadelGlobalActions?.setAccountTaskCount(taskCount);
-    button.classList.toggle('is-authenticated', isLoggedIn);
-    button.classList.toggle('secondary-button', isLoggedIn);
-    button.classList.toggle('primary-button', !isLoggedIn);
-    button.setAttribute('aria-label', isLoggedIn ? `Partienübersicht von ${displayName} öffnen` : 'Einloggen');
-    button.title = isLoggedIn ? displayName : '';
     guestView.hidden = isLoggedIn || isConfirmingLink;
     accountView.hidden = !isLoggedIn || isSettingPassword || isConfirmingLink;
     passwordView.hidden = !isSettingPassword;
@@ -4707,6 +4718,8 @@ Dein Hanako-Leben-Squad`;
       return;
     }
     state.session = session;
+    state.sessionChecked = true;
+    renderAuthButton();
     state.client.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'INITIAL_SESSION') return;
       if (event === 'SIGNED_OUT') { pendingCourtSlot = null; courtAccountRequested = false; replacementCancellationTask = null; }
@@ -4714,6 +4727,7 @@ Dein Hanako-Leben-Squad`;
       state.session = nextSession;
       if (event === 'TOKEN_REFRESHED') return;
       resetPlayerTools();
+      renderAuthButton();
       renderHomeMatchday();
       window.setTimeout(async () => {
         await refresh();

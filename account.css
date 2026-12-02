@@ -10,7 +10,7 @@
       padding: 0.45rem 0.9rem;
       white-space: nowrap;
     }
-    .auth-button.is-authenticated {
+    .auth-button:is(.is-auth-pending, .is-authenticated) {
       width: 38px;
       min-width: 38px;
       padding: 0;
