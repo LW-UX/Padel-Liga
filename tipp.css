@@ -269,18 +269,19 @@
     }
     .prediction-ranking-table .pname-short { display: none; }
     .prediction-ranking-table .prediction-table-label-short { display: none; }
-    .prediction-ranking-value { gap: 0.7em; white-space: nowrap; }
+    .prediction-ranking-value {
+      display: inline-grid;
+      grid-template-columns: max-content 3ch;
+      gap: 0.7em;
+      white-space: nowrap;
+    }
     .prediction-ranking-value small {
       color: var(--dim);
       font-size: var(--text-xs);
       font-weight: 500;
       transform: translateY(-0.15em);
     }
-    table.prediction-ranking-table tbody td.col-bonus {
-      color: var(--accent2);
-      font-weight: 400;
-    }
-    table.prediction-ranking-table tbody td.col-passive {
+    table.prediction-ranking-table tbody td:is(.col-games, .col-passive, .col-bonus) {
       color: var(--accent2);
       font-weight: 400;
     }
@@ -486,9 +487,10 @@
       display: inline-block;
       width: 16px;
       height: 16px;
-      color: var(--dim);
+      color: var(--muted);
       vertical-align: -2px;
     }
+    .prediction-table-racket:has(+ .prediction-table-points) { color: var(--text); }
     .prediction-table-racket svg {
       display: block;
       width: 100%;
@@ -801,7 +803,7 @@
     @media (max-width: 768px) {
       .prediction-ranking-table.compact .col-passive { display: none; }
       .prediction-ranking-table.compact .col-bonus { display: none; }
-      .prediction-ranking-table.compact .col-games { width: 78px; }
+      .prediction-ranking-table.compact .col-games { width: 5.25rem; }
       .prediction-ranking-table.compact .col-points { width: 44px; }
       .prediction-ranking-table.compact .prediction-table-label-full { display: none; }
       .prediction-ranking-table.compact .prediction-table-label-short { display: inline; }

@@ -2225,13 +2225,14 @@
       .home-grid:has(> .home-main > .widget-articles:not([hidden])) {
         grid-template-columns: minmax(320px, 1.4fr) minmax(320px, 1fr);
       }
-      .home-grid:not(:has(> .home-main > :not([hidden]))) {
-        grid-template-columns: minmax(0, 1fr);
-      }
     }
     .home-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section-gap); }
     .home-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--section-gap); align-content: start; }
     .home-main:not(:has(> :not([hidden]))) { display: none; }
+    .home-grid--without-article > .home-side { display: contents; }
+    .home-grid--without-article > .home-main,
+    .home-grid--without-article .home-short-info-widget { grid-column: 1 / -1; }
+    #start > .home-final-four-cta { margin-bottom: var(--section-gap); }
     .widget.home-match-posters {
       margin-bottom: var(--section-gap);
       padding: 0;
@@ -2316,10 +2317,24 @@
       text-wrap: balance;
     }
     @media (max-width: 768px) {
+      .home-match-posters-header h2 {
+        font-size: min(var(--text-heading), 7vw);
+        white-space: nowrap;
+      }
       .home-match-poster-name {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+    }
+    @media (max-width: 480px) {
+      .home-match-poster-team {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 0.7rem;
+      }
+      .home-match-poster-portrait {
+        width: min(100%, 5rem);
+        margin-inline: auto;
       }
     }
     .home-match-poster-vs {
@@ -2827,29 +2842,6 @@
     }
     .inline-link { margin-top: 0; font-size: inherit; }
 
-    .home-widget-links {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      margin-top: 1rem;
-    }
-    .home-widget-links .text-link { margin-top: 0; }
-    .home-widget-note {
-      display: flex;
-      align-items: baseline;
-      justify-content: flex-end;
-      gap: 0.35rem;
-      margin-top: 0;
-      margin-left: auto;
-      line-height: 1.35;
-      white-space: nowrap;
-    }
-    .home-widget-note .text-link {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
-
     .home-announcement .article-card {
       background: transparent;
       border: 0;
@@ -2953,7 +2945,6 @@
       font-size: var(--text-sm);
       font-style: normal;
     }
-    .article-body cite::before { content: "- "; }
     .home-article-preview,
     .info-article-preview { isolation: isolate; }
     .home-article-preview::after,
@@ -3089,13 +3080,15 @@
       font-weight: 700;
     }
     .mini-rank-row.r4 .rank-position { color: var(--dim); font-weight: 500; }
+    .mini-rank-row.viewer-highlight,
+    #home-prediction-ranking .mini-rank-row,
+    #home-ranking .mini-rank-row[data-player-profile-id] {
+      margin-inline: -0.45rem;
+      padding-inline: 0.45rem;
+    }
     .mini-rank-row.viewer-highlight {
-      margin-left: -0.45rem;
-      margin-right: -0.45rem;
       padding-top: 0.65rem;
       padding-bottom: 0.65rem;
-      padding-left: 0.45rem;
-      padding-right: 0.45rem;
       background: color-mix(in srgb, var(--accent2) 20%, transparent);
       box-shadow: inset 3px 0 0 var(--accent2);
     }
@@ -3109,10 +3102,6 @@
     }
     /* Wie in der großen Rangliste öffnet die ganze Zeile das Profil und kündigt das mit gelbem Hover an. */
     #home-ranking .mini-rank-row[data-player-profile-id] {
-      margin-left: -0.45rem;
-      margin-right: -0.45rem;
-      padding-left: 0.45rem;
-      padding-right: 0.45rem;
       cursor: var(--cursor-pointer);
       transition: background 0.1s, box-shadow 0.1s;
     }
@@ -3433,7 +3422,8 @@
     }
     /* Gelber Hover kündigt Zeilen an, die das Profil öffnen; nicht klickbare Zeilen behalten den grauen Hover. */
     table.rt tbody tr[data-player-profile-id]:hover td .player-profile-link { color: var(--accent); }
-    table.rt tbody tr[data-player-profile-id]:not(.viewer-highlight, .profile-open-highlight):hover {
+    table.rt tbody tr[data-player-profile-id]:not(.viewer-highlight, .profile-open-highlight):hover,
+    table.rt.match-statistics-ranking tbody tr[data-player-profile-id]:focus-within {
       --ranking-row-bg: color-mix(in srgb, var(--accent) 12%, var(--ranking-table-bg, transparent));
     }
     table.rt tbody tr.top-four-highlight td:first-child {

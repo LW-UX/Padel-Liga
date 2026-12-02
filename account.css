@@ -539,7 +539,7 @@
     }
     .result-card-resources:not(:has(> :not([hidden]))) { display: none; }
     .result-card-resources > .racket-status { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-    .hall-code {
+    .hall-code, .court-booking-missing {
       margin-left: auto;
       min-width: 0;
       max-width: 100%;
@@ -551,6 +551,15 @@
     .hall-code:not([data-hall-code-surface="home"])[data-hall-code-state="available"] {
       white-space: nowrap;
     }
+    .hall-code-help { margin-inline-start: 0.4rem; vertical-align: middle; }
+    .hall-code-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .hall-code-tooltip.help-tooltip {
+      position: fixed;
+      inset: auto;
+      width: min(260px, calc(100vw - 24px));
+      margin: 0;
+    }
+    .hall-code-tooltip:popover-open { opacity: 1; pointer-events: auto; }
     .hall-code[data-hall-code-surface="home"] {
       position: absolute;
       top: 1rem;

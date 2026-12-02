@@ -1013,9 +1013,7 @@
       <article class="widget prediction-overview-block prediction-overview-leaders">
         <h3>Spitzenfeld</h3>
         <div class="prediction-overview-ranks">${renderOverviewRankRows()}</div>
-        <div class="home-widget-links">
-          <button class="text-link" type="button" data-tip-nav="tippuebersicht">Zur Tipprangliste</button>
-        </div>
+        <button class="text-link" type="button" data-tip-nav="tippuebersicht">Zur Tipprangliste</button>
       </article>
     `;
     const latest = state.session?.user ? renderLatestEvaluation() : renderGuestCommunity();
@@ -1169,7 +1167,7 @@
 
   function getPredictionLeaderboardSortValue(entry, sortMode) {
     let value;
-    if (sortMode === 'predictions') value = getScoredPredictionCount(entry);
+    if (sortMode === 'predictions') value = getLeaderboardActiveTipPoints(entry);
     else if (sortMode === 'passive') value = entry.points == null ? null : getLeaderboardPassivePoints(entry);
     else if (sortMode === 'bonus') value = entry.bonus_points;
     else value = entry.points;
@@ -1255,11 +1253,12 @@
         ? `<span class="rank-main">${rank}</span>${renderPredictionRankReference(rank, canonicalRank)}`
         : '';
       const nameTitle = entry.is_benchmark ? ` title="${BENCHMARK_LABEL}"` : '';
+      const tipsRatio = `${Number(entry.exact_count) || 0}/${getScoredPredictionCount(entry)}`;
       return `
       <tr class="ranking-row ${rowClass} ${state.session?.user?.id === entry.user_id ? 'authenticated-player-highlight' : ''}" data-ranking-entry="${escapeHtml(entry.user_id)}">
         <td class="col-rank rank-position"><span class="rank-cell-inner">${rankHtml}</span></td>
         <td class="col-name"><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry)}</span></td>
-        <td class="col-games">${renderPredictionRankingValue(Number(entry.exact_count) || 0, getScoredPredictionCount(entry), 'exakte Treffer', 'gewertete Tipps')}</td>
+        <td class="col-games">${renderPredictionRankingValue(tipsRatio, getLeaderboardActiveTipPoints(entry), 'exakte Treffer / gewertete Tipps', 'Punkte aus Partietipps')}</td>
         <td class="col-passive">${renderPredictionRankingValue(Number(entry.passive_count) || 0, getLeaderboardPassivePoints(entry), 'eigene Partien mit Wertung', 'passive Punkte')}</td>
         <td class="col-bonus">${renderPredictionRankingValue(entry.bonus_prediction_count == null ? null : Number(entry.bonus_prediction_count), Number(entry.bonus_points) || 0, 'beantwortete Bonusfragen', 'Bonuspunkte')}</td>
         <td class="col-points rank-score">${Number(entry.points) || 0}</td>
@@ -1312,13 +1311,16 @@
     document.querySelectorAll('.widget.is-empty-season').forEach(updateEmptySeasonHeight);
   }
 
+  function getLeaderboardActiveTipPoints(entry) {
+    return ((Number(entry?.exact_count) || 0) * 4)
+      + ((Number(entry?.tendency_count) || 0) * 2)
+      + (Number(entry?.near_count) || 0);
+  }
+
   function getLeaderboardPassivePoints(entry) {
     const totalPoints = Number(entry?.points) || 0;
     const bonusPoints = Number(entry?.bonus_points) || 0;
-    const activeTipPoints = ((Number(entry?.exact_count) || 0) * 4)
-      + ((Number(entry?.tendency_count) || 0) * 2)
-      + (Number(entry?.near_count) || 0);
-    return Math.max(0, totalPoints - bonusPoints - activeTipPoints);
+    return Math.max(0, totalPoints - bonusPoints - getLeaderboardActiveTipPoints(entry));
   }
 
   function isPredictionTableVisible() {

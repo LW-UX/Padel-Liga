@@ -91,6 +91,7 @@
   let courtAccessHealthRun = 0;
   let hallCodeTimer = null;
   let hallCodeCacheUser = null;
+  let hallCodeTooltipId = 0;
   const hallCodeCache = new Map();
   const hallCodeRequests = new Map();
   const shownAccountTaskPromptKeys = new Set();
@@ -471,6 +472,14 @@
     });
   }
 
+  function renderAvailableHallCode(target, code) {
+    if (target.querySelector('[data-hall-code-value]')?.textContent === code) return;
+    const tooltipId = `hall-code-tooltip-${++hallCodeTooltipId}`;
+    const label = target.dataset.hallCodeSurface === 'home' ? '<span class="hall-code-label">Code: </span>' : 'Hallencode: ';
+    target.innerHTML = `${label}<span data-hall-code-value>${code}</span><button class="help-icon hall-code-help" type="button" popovertarget="${tooltipId}" aria-describedby="${tooltipId}" aria-label="Hinweis zum Öffnen der Hallentür">?</button>
+      <span class="help-tooltip hall-code-tooltip" id="${tooltipId}" role="tooltip" popover><span class="help-block">Nach dem Bestätigen des Codes leuchtet das ganze Display rot. Das ist normal. Warte 1–2 Sekunden und zieh dann an der Tür. Falls sie klemmt, zieh etwas kräftiger.</span></span>`;
+  }
+
   async function loadHallAccessCodes() {
     const run = ++hallCodeRun;
     window.clearTimeout(hallCodeTimer);
@@ -489,7 +498,7 @@
     // Spieltagskarte, sonst würde der Startseiten-Code nie geladen.
     const visible = target => {
       const surface = target.dataset.hallCodeSurface;
-      if (surface !== 'home' && surface !== 'home-poster') return !!document.getElementById('auth-dialog')?.open;
+      if (surface !== 'home' && surface !== 'home-poster') return false;
       const poster = surface === 'home-poster';
       const card = target.closest?.(poster ? '.home-match-poster' : '.home-matchday-entry') || target.parentElement;
       return document.getElementById(poster ? 'home-match-posters' : 'home-matchday')?.hidden === false
@@ -545,9 +554,8 @@
         target.hidden = true;
       } else if (result?.state === 'available' && /^\d{4}#$/.test(result.code) && until > Date.now()) {
         target.dataset.hallCodeState = 'available';
-        // Der Code ist oben geprüft (vier Ziffern und #); mobil blendet die Startseite die Beschriftung aus.
-        if (target.dataset.hallCodeSurface === 'home') target.innerHTML = `<span class="hall-code-label">Code: </span>${result.code}`;
-        else target.textContent = `Hallencode: ${result.code}`;
+        // Der Code ist oben auf vier Ziffern und # geprüft.
+        renderAvailableHallCode(target, result.code);
         nextRefresh = Math.min(nextRefresh, until, cached.until);
       } else if (result?.state === 'pending') {
         target.dataset.hallCodeState = 'loading';
@@ -1384,8 +1392,6 @@
     const isWaiting = task.task_type === 'waiting';
     const hasAuthenticatedPlayer = [1, 2].includes(Number(task.my_team));
     const linkedBooking = state.courtBookings.find(booking => booking.match_id === task.match_id);
-    const hasHallBooking = linkedBooking && /^H[1-4]$/.test(getBookedCourtNumber(linkedBooking.court_name))
-      && task.task_type === 'enter' && Date.parse(linkedBooking.ends_at) > Date.now();
     return `<div class="result-task-wrap">
       <article class="account-task-card result-task-card${hasAuthenticatedPlayer ? ' has-authenticated-player' : ''}${isActionable ? ' is-actionable' : ''}${isWaiting ? ' is-waiting' : ''}" data-result-task-match="${escapeHtml(task.match_id)}">
         <div class="account-task-meta">
@@ -1394,9 +1400,9 @@
         </div>
         ${renderTaskMatchup(task)}
         ${groupKey === 'future' ? `<div class="result-card-timing">${escapeHtml(formatMatchAt(task.proposed_match_at || task.match_at))}</div>` : ''}
-        ${groupKey === 'future' || hasHallBooking ? `<div class="result-card-resources">
-          ${groupKey === 'future' ? `<div class="racket-status" data-racket-status="match:${escapeHtml(task.match_id)}" data-racket-starts-at="${Date.parse(task.match_at) || 0}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>` : ''}
-          ${hasHallBooking ? `<div class="hall-code" data-hall-code-match="${escapeHtml(task.match_id)}" data-hall-code-booking="${linkedBooking.booking_id}" data-hall-code-until="${Date.parse(linkedBooking.ends_at)}" role="status" aria-live="polite" hidden></div>` : groupKey === 'future' && !linkedBooking ? '<div class="hall-code">Platzbuchung steht aus.</div>' : ''}
+        ${groupKey === 'future' ? `<div class="result-card-resources">
+          <div class="racket-status" data-racket-status="match:${escapeHtml(task.match_id)}" data-racket-starts-at="${Date.parse(task.match_at) || 0}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>
+          ${linkedBooking ? '' : '<div class="court-booking-missing">Platzbuchung steht aus.</div>'}
         </div>` : ''}
         ${renderResultTaskBody(task, groupKey)}
         ${typeof window !== 'undefined' ? window.PadelLiveTicker?.renderGameAssignment(task.match_id) || '' : ''}
@@ -1434,6 +1440,7 @@
       return { ...group, items };
     });
     target.innerHTML = groupedItems
+      .filter(group => group.items.length || (group.key !== 'review' && group.key !== 'past'))
       .map(group => `<section class="match-group" data-result-task-group="${group.key}">
           <h3><span>${escapeHtml(group.label)}</span></h3>
           ${group.items.length
@@ -1482,7 +1489,6 @@
     });
     syncDateTimeHints(document.getElementById('result-task-list'));
     void loadRacketStatuses();
-    void loadHallAccessCodes();
     maybeShowAccountTaskPrompt();
   }
 
@@ -2422,19 +2428,15 @@
     const linkedBooking = state.courtBookings.find(booking => String(booking.training_session_id) === String(task.session_id));
     const canManage = task.created_by_me || state.profile?.app_role === 'admin';
     const hasAuthenticatedPlayer = Boolean(state.profile?.player_id && task.player_ids.includes(state.profile.player_id));
-    // Wie bei Partien: Code nur für die zum Termin passende aktive H1–H4-Buchung bis zum Buchungsende.
-    const hasHallBooking = linkedBooking && /^H[1-4]$/.test(getBookedCourtNumber(linkedBooking.court_name))
-      && Date.parse(linkedBooking.starts_at) === getTrainingTaskTimestamp(task, 0)
-      && Date.parse(linkedBooking.ends_at) > Date.now();
     return `<article class="account-task-card training-task-card scheduled-training-card${hasAuthenticatedPlayer ? ' has-authenticated-player' : ''}${due ? ' is-actionable' : ''}">
       <div class="account-task-meta">
         <span class="match-meta">Training · Partie ${escapeHtml(task.training_number || task.session_id)}</span>
         <span class="account-task-status${due ? ' is-open' : ''}">${due ? 'Ergebnis eintragen' : 'Terminiert'}</span>
       </div>
       ${due ? '' : `<div class="result-card-timing">${escapeHtml(formatTaskDate(task.played_on, task.display_time))}</div>`}
-      ${!due || hasHallBooking ? `<div class="result-card-resources">
-        ${due ? '' : `<div class="racket-status" data-racket-status="training:${escapeHtml(task.session_id)}" data-racket-starts-at="${getTrainingTaskTimestamp(task, 0)}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>`}
-        ${hasHallBooking ? `<div class="hall-code" data-hall-code-training="${escapeHtml(task.session_id)}" data-hall-code-booking="${linkedBooking.booking_id}" data-hall-code-until="${Date.parse(linkedBooking.ends_at)}" role="status" aria-live="polite" hidden></div>` : !due && !linkedBooking ? '<div class="hall-code">Platzbuchung steht aus.</div>' : ''}
+      ${!due ? `<div class="result-card-resources">
+        <div class="racket-status" data-racket-status="training:${escapeHtml(task.session_id)}" data-racket-starts-at="${getTrainingTaskTimestamp(task, 0)}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>
+        ${linkedBooking ? '' : '<div class="court-booking-missing">Platzbuchung steht aus.</div>'}
       </div>` : ''}
       ${due ? '' : renderTrainingParticipants(task)}
       ${!due && canManage ? `<div class="account-task-actions scheduled-result-actions">
@@ -2802,7 +2804,6 @@
     updateAuthMailCooldown();
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
     if (!dialog.open) dialog.showModal();
-    void loadHallAccessCodes();
     void init().then(() => {
       void loadCourtAccessHealth();
       // Konto-Spielkarten werden zehn Minuten wiederverwendet; Aktionen und Fehler-Retry laden weiterhin sofort neu.
@@ -4135,6 +4136,19 @@ Dein Hanako-Leben-Squad`;
   }
 
   function bindEvents() {
+    document.addEventListener('toggle', event => {
+      const tooltip = event.target;
+      if (event.newState !== 'open' || !tooltip.matches?.('.hall-code-tooltip')) return;
+      const anchor = tooltip.previousElementSibling.getBoundingClientRect();
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const below = anchor.bottom + 8;
+      const viewport = document.documentElement;
+      const left = Math.max(12, Math.min(anchor.right - width, viewport.clientWidth - width - 12));
+      const top = below + height <= viewport.clientHeight - 12 ? below : Math.max(12, anchor.top - height - 8);
+      tooltip.style.left = `${left}px`;
+      tooltip.style.top = `${top}px`;
+    }, true);
     window.addEventListener('padel:live-account-updated', () => {
       renderAuthState();
       renderResultTasks();
@@ -4654,13 +4668,11 @@ Dein Hanako-Leben-Squad`;
     document.getElementById('auth-dialog')?.addEventListener('close', () => {
       keepAccountOpenAfterLogin = false;
       shouldOpenAccountFromLink = false;
-      clearHallAccessCodes();
       pendingCourtSlot = null;
       courtAccountRequested = false;
       replacementCancellationTask = null;
       renderCourtMatchSelection();
       renderCourtBookingInbox();
-      void loadHallAccessCodes();
     });
     document.addEventListener('visibilitychange', () => {
       void loadHallAccessCodes();

@@ -205,20 +205,26 @@ test('court and racket confirmation share one exact booking message', () => {
   assert.match(account, /bookingInput\.value = ''[\s\S]*delete target\.dataset\.courtBookingFrom/);
 });
 
-test('Hallencode-Platzhalter erscheinen ausschließlich bei zugeordneten H1–H4-Buchungen', () => {
-  const helper = account.match(/ {2}function getBookedCourtNumber\([\s\S]*?\n {2}\}\n/)[0];
+test('Kontokarten zeigen den Buchungsstatus auch bei Hallenbuchungen ohne Codefeld', () => {
   const renderer = account.slice(account.indexOf('  function renderResultTaskCard('), account.indexOf('  function renderResultTaskGroups('));
+  const trainingRenderer = account.slice(account.indexOf('  function renderScheduledTrainingTaskCard('), account.indexOf('  function renderTrainingTaskCard('));
   const context = vm.createContext({ state: { courtBookings: [] }, escapeHtml: String,
     getTaskLeagueLabel: () => 'Liga', getTaskMatchLabel: () => 'Partie', renderResultTaskStatus: () => '',
-    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '' });
-  vm.runInContext(helper + renderer, context);
+    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '',
+    formatTaskDate: () => '', getTrainingTaskTimestamp: () => 0, renderTrainingParticipants: () => '', renderScheduledTrainingForm: () => '' });
+  vm.runInContext(renderer + trainingRenderer, context);
   const task = { match_id: 'm1', match_at: '2099-11-13T11:00:00Z', my_team: 1, task_type: 'enter' };
-  for (const name of ['Indoor H1', 'CUPRA Indoor H2', 'Indoor H3', 'Indoor H4',
-    ...Array.from({ length: 10 }, (_, i) => `Court ${i + 1}`), 'Indoor H5', 'H10', 'Unbekannt']) {
-    context.state.courtBookings = [{ match_id: 'm1', court_name: name, ends_at: '2099-11-13T12:00:00Z' }];
-    const html = context.renderResultTaskCard(task, 'future');
-    assert.equal(html.includes('data-hall-code-match='), /\bH[1-4]$/.test(name), name);
-    assert.match(html, /data-racket-status=/, 'Platz-/Schlägerhinweis bleibt auch draußen erhalten');
+  const training = { session_id: 7, player_ids: [] };
+  for (const courtName of ['CUPRA Indoor H2', 'Court 10', null]) {
+    context.state.courtBookings = courtName ? [
+      { match_id: 'm1', court_name: courtName, ends_at: '2099-11-13T12:00:00Z' },
+      { training_session_id: 7, court_name: courtName, ends_at: '2099-11-13T12:00:00Z' }
+    ] : [];
+    for (const html of [context.renderResultTaskCard(task, 'future'), context.renderScheduledTrainingTaskCard(training, 'future')]) {
+      assert.doesNotMatch(html, /hall-code/);
+      assert.match(html, /data-racket-status=/);
+      assert.equal(html.includes('Platzbuchung steht aus.'), !courtName);
+    }
   }
 });
 

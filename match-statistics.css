@@ -146,9 +146,9 @@ table.rt.match-statistics-ranking { width: 100%; min-width: 0; margin: 0; table-
 #detail-view-dialog[data-mode="statistics"] .match-detail-team .match-detail-player:is(:hover, :focus-visible) .match-detail-player-photo {
   border-color: var(--accent);
 }
-table.rt.match-statistics-ranking tbody tr { background: transparent; }
+table.rt.match-statistics-ranking tbody tr { --ranking-row-bg: transparent; }
 table.rt.match-statistics-ranking tbody tr.match-statistics-ranking-player {
-  background: color-mix(in srgb, var(--statistics-team-color) 10%, transparent);
+  --ranking-row-bg: color-mix(in srgb, var(--statistics-team-color) 10%, transparent);
 }
 .match-statistics-ranking tbody tr.match-statistics-ranking-other td {
   padding-top: .2rem;
@@ -195,7 +195,7 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
   max-width: 100%;
   overflow: hidden;
   color: inherit;
-  font: inherit;
+  font-size: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -230,6 +230,9 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
 .match-statistics-impact-player-name { font-size: var(--text-base); }
 #detail-view-dialog[data-mode="statistics"] .viewer-player { color: var(--accent2); font-weight: 700; }
 #detail-view-dialog[data-mode="statistics"] .player-profile-link:is(:hover, :focus-visible, :active) { color: var(--accent) !important; border-color: var(--accent); }
+#detail-view-dialog[data-mode="statistics"] .match-statistics-ranking tr[data-player-profile-id]:is(:hover, :focus-within) .player-profile-link {
+  color: var(--accent);
+}
 .match-statistics-empty-impact { color: var(--dim); }
 .match-statistics-form-row {
   display: grid;

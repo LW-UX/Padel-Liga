@@ -53,7 +53,7 @@ test('the start page stays a summary instead of duplicating match cards', () => 
   assert.doesNotMatch(overviewSource, /prediction-match-card|renderMatch\(/);
 });
 
-test('league home shows a Top 4 prediction ranking below recent matches', () => {
+test('league home shows a Top 4 prediction ranking and adapts its placement to the article layout', () => {
   assert.match(ligaPage, /Letzte Partien[\s\S]*Top 4 · Tipprangliste[\s\S]*id="home-prediction-ranking"/);
   assert.match(ligaPage, /id="home-prediction-ranking-link"[^>]*href="tipp\/index\.html\?bereich=tippuebersicht"[^>]*>Zur Tipprangliste<\/a>/);
   assert.match(ligaScript, /get_prediction_leaderboard/);
@@ -63,7 +63,7 @@ test('league home shows a Top 4 prediction ranking below recent matches', () => 
   assert.match(ligaScript, /PadelSeasonRouting\.getSeasonUrl\(selectedSeason\.id, 'tipp'\)/);
   assert.match(ligaScript, /PadelSeasonRouting\.getSectionUrl\(\s*selectedSeason\.id, 'tippuebersicht', \{ area: 'tipp' \}/);
   assert.match(pageScript, /showSection\(window\.PadelSeasonRouting\.getRequestedSection\('tipp'\)\)/);
-  assert.match(decisions, /direkt unter „Letzte Partien“ eine Top-4-Kurzrangliste[\s\S]*angemeldete Konto außerhalb der Top 4/);
+  assert.match(decisions, /Mit Artikel steht sie direkt unter „Letzte Partien“, ohne Artikel neben der Ligakurzrangliste[\s\S]*angemeldete Konto außerhalb der Top 4/);
 });
 
 test('league-home prediction Top 4 appends the signed-in account from lower ranks', () => {

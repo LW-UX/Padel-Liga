@@ -85,27 +85,46 @@ test('ranking exposes passive own-match points as a separate blue value', () => 
   assert.match(page, /data-prediction-ranking-sort="points" aria-label="Gesamt"[^]*?aria-hidden="true">Ω/);
   assert.match(page, /data-prediction-ranking-view="compact"[\s\S]*?data-prediction-ranking-view="expanded"/);
   assert.match(style, /\.prediction-ranking-table\.expanded \.pname-short \{ display: inline; \}/);
-  assert.match(style, /table\.prediction-ranking-table tbody td\.col-passive \{[\s\S]*color: var\(--accent2\);/);
+  assert.match(style, /table\.prediction-ranking-table tbody td:is\(\.col-games, \.col-passive, \.col-bonus\)\s*\{\s*color: var\(--accent2\);/);
   assert.match(source, /getLeaderboardPassivePoints\(entry\)/);
   const context = vm.createContext({});
-  vm.runInContext(fn('getLeaderboardPassivePoints'), context);
+  vm.runInContext([fn('getLeaderboardActiveTipPoints'), fn('getLeaderboardPassivePoints')].join('\n'), context);
   assert.equal(context.getLeaderboardPassivePoints({ points: 16, bonus_points: 4, exact_count: 2, tendency_count: 1 }), 2);
 });
 
-test('prediction ranking sorts by scored partietips and renders secondary counts inline', () => {
-  const context = vm.createContext({});
-  vm.runInContext([
-    fn('getScoredPredictionCount'), fn('getPredictionLeaderboardSortValue'),
-    fn('getLeaderboardPassivePoints'), fn('renderPredictionRankingValue')
-  ].join('\n'), context);
+test('prediction ranking displays and sorts by active tip points with the exact-to-scored ratio', () => {
   const entry = {
-    predictions_count: 22, scored_count: 5, passive_count: 2,
-    exact_count: 1, tendency_count: 1, bonus_points: 4, points: 10
+    user_id: 'active', display_name: 'Active', predictions_count: 22, scored_count: 6, passive_count: 2,
+    exact_count: 1, tendency_count: 2, near_count: 1, bonus_points: 4, points: 15
   };
-  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'predictions'), 3);
-  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'passive'), 0);
+  const moreTips = { user_id: 'more', display_name: 'More', scored_count: 7, tendency_count: 3, bonus_points: 14, points: 20 };
+  const passiveOnly = { user_id: 'passive', display_name: 'Passive', scored_count: 1, passive_count: 1, points: 2 };
+  const body = {};
+  const elements = { 'prediction-ranking-body': body, 'prediction-ranking-empty': {} };
+  const context = vm.createContext({
+    state: { leaderboard: [moreTips, entry, passiveOnly], benchmarkLeaderboard: [], leaderboardSortMode: 'predictions' },
+    document: { getElementById: id => elements[id] },
+    window: { PadelTable: { getRankingRowPositions() {}, updateSortHeaders() {}, animateRankingRows() {} } },
+    escapeHtml: String,
+    getPredictionAccountShortLabel: () => '',
+    renderPredictionAccountBadges: () => '',
+    renderPredictionRankReference: () => '',
+    renderEmptySeasonActions: () => {}
+  });
+  vm.runInContext([
+    'getScoredPredictionCount', 'getPredictionLeaderboardSortValue', 'getSortedPredictionLeaderboard',
+    'getLeaderboardActiveTipPoints', 'getLeaderboardPassivePoints', 'renderPredictionRankingValue',
+    'insertBenchmarkRows', 'renderLeaderboard'
+  ].map(fn).join('\n'), context);
+
+  context.renderLeaderboard();
+  assert.deepEqual([...body.innerHTML.matchAll(/data-ranking-entry="([^"]+)"/g)].map(match => match[1]), ['active', 'more', 'passive']);
+  assert.deepEqual([...body.innerHTML.matchAll(/<td class="col-games">[^\n]*?<small>(\d+\/\d+)<\/small>(\d+)/g)].map(match => match.slice(1)), [
+    ['1/4', '9'], ['0/7', '6'], ['0/0', '0']
+  ]);
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'passive'), 2);
   assert.equal(context.getPredictionLeaderboardSortValue(entry, 'bonus'), 4);
-  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'points'), 10);
+  assert.equal(context.getPredictionLeaderboardSortValue(entry, 'points'), 15);
   assert.match(context.renderPredictionRankingValue(2, 0, 'eigene Partien', 'passive Punkte'), /<small>2<\/small>0/);
   assert.match(context.renderPredictionRankingValue(0, 0, 'Bonusfragen', 'Bonuspunkte'), /<small>0<\/small>0/);
   assert.match(context.renderPredictionRankingValue(null, 0, 'Bonusfragen', 'Bonuspunkte'), /<small>–<\/small>0/);

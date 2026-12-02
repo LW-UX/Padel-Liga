@@ -88,25 +88,34 @@ test('Nur echte Leseversuche melden feste Fehlerklassen an die geschützte Stör
   }
 });
 
-function ui({ open = true, hidden = false, invoke } = {}) {
+function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
   const source = fs.readFileSync(require.resolve('../js/account.js'), 'utf8');
-  const target = { textContent: '', hidden: true, isConnected: true,
-    dataset: { hallCodeMatch: 'm1', hallCodeUntil: String(Date.parse(subject.endsAt)) } };
-  const dialog = { open };
+  const target = {
+    innerHTML: '', hidden: true, isConnected: true,
+    get textContent() { return this.innerHTML.replace(/<[^>]*>/g, ''); },
+    set textContent(value) { this.innerHTML = value; },
+    querySelector(selector) {
+      assert.equal(selector, '[data-hall-code-value]');
+      const code = this.innerHTML.match(/<span data-hall-code-value>([^<]+)<\/span>/)?.[1];
+      return code ? { textContent: code } : null;
+    },
+    dataset: { hallCodeSurface: surface, hallCodeMatch: 'm1', hallCodeUntil: String(Date.parse(subject.endsAt)) }
+  };
   const context = { Date, state: { session: { user: { id: 'actor' } }, client: {
     functions: { invoke: invoke || (async () => ({ data: { state: 'available', code: '1234#', endsAt: subject.endsAt } })) }
-  } }, document: { hidden, getElementById: () => dialog, querySelectorAll: () => [target] },
+  } }, document: { hidden, getElementById: id => id === 'auth-dialog' ? { open: true } : { hidden: false }, querySelectorAll: () => [target] },
   window: { clearTimeout: () => {}, setTimeout: () => 1 }, hallCodeRun: 0, hallCodeTimer: null,
-  hallCodeCacheUser: null, hallCodeCache: new Map(), hallCodeRequests: new Map() };
+  hallCodeCacheUser: null, hallCodeTooltipId: 0, hallCodeCache: new Map(), hallCodeRequests: new Map() };
   vm.createContext(context);
   vm.runInContext(source.slice(source.indexOf('  function clearHallAccessCodes()'), source.indexOf('  function getProfileDisplayName()')), context);
-  return { context, target, dialog };
+  return { context, target };
 }
 
-test('Kontoanzeige entfernt Codes beim Schließen, Verbergen und Buchungsende', async () => {
+test('Startseitenanzeige entfernt Codes beim Verbergen und Buchungsende', async () => {
   const { context, target } = ui();
   await context.loadHallAccessCodes();
-  assert.equal(target.textContent, 'Hallencode: 1234#');
+  assert.match(target.innerHTML, /Hallencode: <span data-hall-code-value>1234#<\/span><button/);
+  assert.match(target.innerHTML, /popover[\s\S]*Display rot[\s\S]*1–2 Sekunden[\s\S]*kräftiger/);
   context.document.hidden = true;
   await context.loadHallAccessCodes();
   assert.equal(target.textContent, '');
@@ -114,6 +123,15 @@ test('Kontoanzeige entfernt Codes beim Schließen, Verbergen und Buchungsende', 
   target.dataset.hallCodeUntil = '1';
   await context.loadHallAccessCodes();
   assert.equal(target.hidden, true);
+});
+
+test('ein geöffnetes Konto löst keinen Hallencode-Abruf aus', async () => {
+  const { context, target } = ui({ surface: null, invoke: async () => {
+    assert.fail('Ein Konto-Codefeld darf keinen Abruf auslösen.');
+  } });
+  await context.loadHallAccessCodes();
+  assert.equal(target.hidden, true);
+  assert.equal(target.innerHTML, '');
 });
 
 test('Antworten einer vorherigen Kontositzung erscheinen nicht nach einem Kontowechsel', async () => {
@@ -230,16 +248,15 @@ test('Trainings mit Hallenbuchung verwenden eine eigene Kennung, nicht die match
 });
 
 test('Spieltagscontainer lädt den Code, obwohl das Codefeld anfangs verborgen ist', async () => {
-  const { context, target } = ui({ open: false });
+  const { context, target } = ui({ surface: 'home' });
   const card = { getClientRects: () => [{}] };
-  target.dataset.hallCodeSurface = 'home';
   // Ein verborgenes Element hat keine Rechtecke; maßgeblich ist die sichtbare Karte.
   target.getClientRects = () => (target.hidden ? [] : [{}]);
   target.closest = () => card;
   context.document.getElementById = id => (id === 'home-matchday' ? { hidden: false } : { open: false });
   await context.loadHallAccessCodes();
   assert.equal(target.hidden, false);
-  assert.equal(target.innerHTML, '<span class="hall-code-label">Code: </span>1234#');
+  assert.match(target.innerHTML, /<span class="hall-code-label">Code: <\/span><span data-hall-code-value>1234#<\/span><button/);
   card.getClientRects = () => [];
   context.hallCodeCache.clear();
   target.hidden = true;
@@ -250,20 +267,20 @@ test('Spieltagscontainer lädt den Code, obwohl das Codefeld anfangs verborgen i
 
 test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne geöffnetes Konto', async () => {
   const matchIds = [];
-  const { context, target } = ui({ open: false, invoke: async (_name, { body }) => {
+  const { context, target } = ui({ invoke: async (_name, { body }) => {
     matchIds.push(body.matchId);
     return { data: { state: 'available', code: body.matchId === 'm1' ? '1234#' : '5678#', endsAt: subject.endsAt, refreshAt } };
   } });
   const card = { getClientRects: () => [{}] };
-  target.dataset.hallCodeSurface = 'home-poster';
   target.closest = selector => selector === '.home-match-poster' ? card : null;
-  const second = { ...target, dataset: { ...target.dataset, hallCodeMatch: 'm2' } };
+  const second = Object.defineProperties({}, Object.getOwnPropertyDescriptors(target));
+  second.dataset = { ...target.dataset, hallCodeMatch: 'm2' };
   context.document.getElementById = id => id === 'home-match-posters' ? { hidden: false } : { open: false };
   context.document.querySelectorAll = () => [target, second];
   await context.loadHallAccessCodes();
   assert.deepEqual(matchIds, ['m1', 'm2']);
-  assert.equal(target.textContent, 'Hallencode: 1234#');
-  assert.equal(second.textContent, 'Hallencode: 5678#');
+  assert.match(target.innerHTML, /Hallencode: <span data-hall-code-value>1234#<\/span>.*popovertarget="hall-code-tooltip-1"/);
+  assert.match(second.innerHTML, /Hallencode: <span data-hall-code-value>5678#<\/span>.*popovertarget="hall-code-tooltip-2"/);
 
   context.state.session = null;
   await context.loadHallAccessCodes();
@@ -271,16 +288,16 @@ test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne g
   assert.equal(second.textContent, '');
 });
 
-test('Kontoanzeige fragt Trainingscodes über trainingId an', async () => {
+test('der persönliche Spieltagscontainer fragt Trainingscodes über trainingId an', async () => {
   const bodies = [];
-  const { context, target } = ui({ invoke: async (_name, { body }) => {
+  const { context, target } = ui({ surface: 'home', invoke: async (_name, { body }) => {
     bodies.push(body);
     return { data: { state: 'available', code: '1234#', endsAt: subject.endsAt, refreshAt } };
   } });
   delete target.dataset.hallCodeMatch;
   target.dataset.hallCodeTraining = '7';
   await context.loadHallAccessCodes();
-  assert.equal(target.textContent, 'Hallencode: 1234#');
+  assert.match(target.innerHTML, /Code: <\/span><span data-hall-code-value>1234#<\/span>/);
   assert.deepEqual(JSON.parse(JSON.stringify(bodies)), [{ trainingId: 7 }]);
 });
 

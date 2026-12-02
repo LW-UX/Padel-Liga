@@ -5972,6 +5972,24 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refreshHomeNextMatches();
 });
 
+function updateHomeArticleLayout(hasArticle) {
+  const grid = document.querySelector('#start .home-grid');
+  const withoutArticle = !hasArticle;
+  if (grid.classList.contains('home-grid--without-article') === withoutArticle) return;
+
+  const side = grid.querySelector('.home-side');
+  const overview = document.getElementById('home-final-four-cta');
+  const tipRanking = document.getElementById('home-prediction-ranking').closest('.widget');
+  if (withoutArticle) {
+    document.getElementById('home-match-posters').after(overview);
+    document.getElementById('home-next-matches').closest('.widget').before(tipRanking);
+  } else {
+    side.prepend(overview);
+    document.getElementById('home-recent-matches').closest('.widget').after(tipRanking);
+  }
+  grid.classList.toggle('home-grid--without-article', withoutArticle);
+}
+
 function renderHome() {
   ['home-short-info', 'home-ranking', 'home-next-matches', 'home-recent-matches'].forEach(id => {
     const target = document.getElementById(id);
@@ -5991,16 +6009,18 @@ function renderHome() {
 
   renderHomeAnnouncement();
   renderHomeSeasonPodium();
-  window.PadelHomeMatchday?.setPublicSeason(selectedSeason.hidden || isDetailEmbed ? null : {
+  const showMatchPosters = !isDetailEmbed && (!selectedSeason.hidden || window.PadelSeasonRouting.usesQueryRoutes(window.location));
+  window.PadelHomeMatchday?.setPublicSeason(showMatchPosters ? {
     matches: PADEL_DATA.matches,
     players: PADEL_DATA.players,
     getMatchLabel: getMatchDisplayLabel,
     renderAction: renderHomeMatchPosterAction
-  });
+  } : null);
 
   const article = getCurrentArticle(PADEL_DATA.articles);
   const homeArticle = document.getElementById('home-articles');
   homeArticle.closest('.widget-articles').hidden = !article;
+  updateHomeArticleLayout(Boolean(article));
   homeArticle.innerHTML = article ? `
     <div class="home-article-preview" id="home-article-preview">${renderArticleCard(article)}</div>
     <button class="text-link article-readmore" type="button" data-expand-home-article>Weiterlesen</button>
@@ -6094,9 +6114,15 @@ function getStatisticsPlayerFilter() {
 
 function formatStatisticsMatchLabel(match) {
   const matchLabel = formatMatchNumberLabel(match);
-  return isAllTimeStatistics() && match.seasonLabel
-    ? `${match.seasonLabel} · ${matchLabel}`
-    : matchLabel;
+  if (!isAllTimeStatistics()) return matchLabel;
+
+  const seasonId = normalizeSeasonId(match.seasonId);
+  const season = getAllSeasonOptions().find(option => option.id === seasonId || option.label === match.seasonLabel);
+  const seasonLabel = season?.label || match.seasonLabel || '';
+  const [, type, year] = seasonLabel.match(/^(Sommer|Winter|Cup) (\d{4})$/) || [];
+  const shortLabel = season?.shortLabel || (type && `${type === 'Cup' ? type : type.slice(0, 2)}${year.slice(-2)}`);
+  const prefix = shortLabel?.toUpperCase() || seasonLabel;
+  return prefix ? `${prefix} · ${matchLabel}` : matchLabel;
 }
 
 function renderStatisticsModeState({ loading = false } = {}) {

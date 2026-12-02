@@ -320,6 +320,7 @@
     getRequestedSection,
     getSectionUrl,
     ensureDocumentBase,
+    usesQueryRoutes,
     isAccountPath,
     isAccountRequested,
     getAccountUrl,

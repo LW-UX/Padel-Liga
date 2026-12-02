@@ -132,6 +132,7 @@ Treffen mehr optionale Punkte zu, als verwendet werden dürfen, entscheiden dies
 ## Datenformat
 
 - Blocktypen: `p` (Absatz), `h` (Zwischenüberschrift), `match` (Spielblock), `quote` (Zitat mit `author`).
+- Unter Zitaten steht der Name des Urhebers ohne vorangestellten Strich.
 - Spielblöcke mit Detailansicht erhalten zusätzlich eine explizite `matchId`. Der Block öffnet bei regulären Partien die aktuelle Partiestatistik und bei Final-Four-Partien den jeweiligen Liveticker-Verlauf; Spielerlinks öffnen weiterhin das Profil. Beim Hover und Tastaturfokus färbt sich die Ergebnis- beziehungsweise Gewinnwahrscheinlichkeitszeile gelb. Artikeltexte bleiben redaktionelle Momentaufnahmen. Partiezuordnungen werden nicht zur Laufzeit aus Texten hergeleitet.
 - Spielblock: `text` enthält `Vorname I. & Vorname I. vs. Vorname I. & Vorname I.` mit Team 1 zuerst. `result` und `resultLabel` stehen getrennt:
   - Vorschau: `"result": "61 : 39 %"`, `"resultLabel": "Gewinnwahrscheinlichkeit"`

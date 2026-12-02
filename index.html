@@ -43,9 +43,9 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-02-viewer-label-alignment">
+  <link rel="stylesheet" href="style.css?v=2026-12-02-mobile-poster-teams">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-02-account-button">
+  <link rel="stylesheet" href="account.css?v=2026-12-02-home-hall-code">
   <link rel="stylesheet" href="court-availability.css?v=2026-11-17-compact-calendar-error">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
@@ -61,12 +61,12 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="match-statistics.css?v=2026-11-19-muted-inputs">
+  <link rel="stylesheet" href="match-statistics.css?v=2026-12-02-ranking-name-weight">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-11-19-joni-alias"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
-  <script defer src="js/season-routing.js?v=2026-11-30-tab-links"></script>
+  <script defer src="js/season-routing.js?v=2026-12-02-local-test-posters"></script>
   <script defer src="data/training-matches.js"></script>
   <script defer src="data/info.js?v=2026-11-18-training-hall-code"></script>
   <script defer src="data/supabase-config.js"></script>
@@ -83,7 +83,7 @@
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-11-27-training-courts"></script>
   <script defer src="js/home-matchday.js?v=2026-12-02-upcoming-home-matches"></script>
-  <script defer src="js/account.js?v=2026-12-02-account-button"></script>
+  <script defer src="js/account.js?v=2026-12-02-home-hall-code"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -98,7 +98,7 @@
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
   <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
-  <script defer src="js/app.js?v=2026-12-02-viewer-season-switch"></script>
+  <script defer src="js/app.js?v=2026-12-02-match-posters-before-finals"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -259,10 +259,10 @@
               <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
             </div>
           </div>
-          <div class="home-widget-links">
+          <div class="heading-row heading-row--between">
             <button class="text-link" data-nav-target="rangliste">Zur Rangliste</button>
-            <div class="hint home-widget-note" id="home-calculator-link">
-              <span>Prognose wagen?</span>
+            <div class="hint" id="home-calculator-link">
+              Prognose wagen?
               <button class="text-link" data-nav-target="rechner">Zum Rechner</button>
             </div>
           </div>
@@ -357,7 +357,7 @@
           <a class="text-link" id="home-prediction-ranking-link" href="tipp/index.html?bereich=tippuebersicht">Zur Tipprangliste</a>
         </article>
 
-        <article class="widget">
+        <article class="widget home-short-info-widget">
           <div class="eyebrow">Kurzinfos</div>
           <h2>So funktioniert die Liga</h2>
           <ul id="home-short-info" class="clean-list loading-skeleton skeleton-short-info" aria-hidden="true">
@@ -1261,5 +1261,6 @@
     </section>
   </div>
 </dialog>
+<script src="js/web-analytics.js"></script>
 </body>
 </html>
