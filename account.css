@@ -560,6 +560,9 @@
       margin: 0;
     }
     .hall-code-tooltip:popover-open { opacity: 1; pointer-events: auto; }
+    @media (hover: hover) {
+      .hall-code-help:hover + .hall-code-tooltip { display: block; opacity: 1; }
+    }
     .racket-check, .racket-status { color: var(--muted); font: var(--text-sm) var(--font-body); letter-spacing: 0.02rem; white-space: pre-line; }
     .racket-check.is-free { color: var(--positiv); }
     .racket-check.is-busy { color: var(--negativ); }

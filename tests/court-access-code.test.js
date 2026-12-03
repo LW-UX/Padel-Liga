@@ -114,7 +114,7 @@ function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
 test('Startseitenanzeige entfernt Codes beim Verbergen und Buchungsende', async () => {
   const { context, target } = ui();
   await context.loadHallAccessCodes();
-  assert.match(target.innerHTML, /Hallencode: <span data-hall-code-value>1234#<\/span><button/);
+  assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span><button/);
   assert.match(target.innerHTML, /popover[\s\S]*Display rot[\s\S]*1–2 Sekunden[\s\S]*kräftiger/);
   context.document.hidden = true;
   await context.loadHallAccessCodes();
@@ -261,8 +261,8 @@ test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne g
   context.document.querySelectorAll = () => [target, second];
   await context.loadHallAccessCodes();
   assert.deepEqual(matchIds, ['m1', 'm2']);
-  assert.match(target.innerHTML, /Hallencode: <span data-hall-code-value>1234#<\/span>.*popovertarget="hall-code-tooltip-1"/);
-  assert.match(second.innerHTML, /Hallencode: <span data-hall-code-value>5678#<\/span>.*popovertarget="hall-code-tooltip-2"/);
+  assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span>.*popovertarget="hall-code-tooltip-1"/);
+  assert.match(second.innerHTML, /Code: <span data-hall-code-value>5678#<\/span>.*popovertarget="hall-code-tooltip-2"/);
 
   context.state.session = null;
   await context.loadHallAccessCodes();

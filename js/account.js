@@ -475,7 +475,7 @@
   function renderAvailableHallCode(target, code) {
     if (target.querySelector('[data-hall-code-value]')?.textContent === code) return;
     const tooltipId = `hall-code-tooltip-${++hallCodeTooltipId}`;
-    target.innerHTML = `Hallencode: <span data-hall-code-value>${code}</span><button class="help-icon hall-code-help" type="button" popovertarget="${tooltipId}" aria-describedby="${tooltipId}" aria-label="Hinweis zum Öffnen der Hallentür">?</button>
+    target.innerHTML = `Code: <span data-hall-code-value>${code}</span><button class="help-icon hall-code-help" type="button" popovertarget="${tooltipId}" aria-describedby="${tooltipId}" aria-label="Hinweis zum Öffnen der Hallentür">?</button>
       <span class="help-tooltip hall-code-tooltip" id="${tooltipId}" role="tooltip" popover><span class="help-block">Nach dem Bestätigen des Codes leuchtet das ganze Display rot. Das ist normal. Warte 1–2 Sekunden und zieh dann an der Tür. Falls sie klemmt, zieh etwas kräftiger.</span></span>`;
   }
 
@@ -559,7 +559,7 @@
         nextRefresh = Math.min(nextRefresh, cached.until);
       } else {
         target.dataset.hallCodeState = 'unavailable';
-        target.textContent = 'Hallencode gerade nicht verfügbar';
+        target.textContent = 'Code gerade nicht verfügbar';
         // A failure is retried only on a new user view, not by endless polling.
       }
     }
@@ -4125,19 +4125,26 @@ Dein Hanako-Leben-Squad`;
     }
   }
 
+  function positionHallCodeTooltip(tooltip) {
+    const anchor = tooltip.previousElementSibling.getBoundingClientRect();
+    const width = tooltip.offsetWidth;
+    const height = tooltip.offsetHeight;
+    const below = anchor.bottom + 8;
+    const viewport = document.documentElement;
+    const left = Math.max(12, Math.min(anchor.right - width, viewport.clientWidth - width - 12));
+    const top = below + height <= viewport.clientHeight - 12 ? below : Math.max(12, anchor.top - height - 8);
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+  }
+
   function bindEvents() {
+    document.addEventListener('pointerover', event => {
+      const trigger = event.target.closest('.hall-code-help');
+      if (trigger && event.pointerType === 'mouse') positionHallCodeTooltip(trigger.nextElementSibling);
+    });
     document.addEventListener('toggle', event => {
       const tooltip = event.target;
-      if (event.newState !== 'open' || !tooltip.matches?.('.hall-code-tooltip')) return;
-      const anchor = tooltip.previousElementSibling.getBoundingClientRect();
-      const width = tooltip.offsetWidth;
-      const height = tooltip.offsetHeight;
-      const below = anchor.bottom + 8;
-      const viewport = document.documentElement;
-      const left = Math.max(12, Math.min(anchor.right - width, viewport.clientWidth - width - 12));
-      const top = below + height <= viewport.clientHeight - 12 ? below : Math.max(12, anchor.top - height - 8);
-      tooltip.style.left = `${left}px`;
-      tooltip.style.top = `${top}px`;
+      if (event.newState === 'open' && tooltip.matches?.('.hall-code-tooltip')) positionHallCodeTooltip(tooltip);
     }, true);
     window.addEventListener('padel:live-account-updated', () => {
       renderAuthState();
