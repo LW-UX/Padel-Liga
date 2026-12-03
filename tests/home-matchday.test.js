@@ -74,16 +74,19 @@ test('all visitors see both teams, and signed-in accounts can request only indoo
   assert.match(app.posterList.innerHTML, /Erste[\s\S]*Indoor H1[\s\S]*Zweite[\s\S]*Indoor H2[\s\S]*Dritte[\s\S]*Outdoor C10/);
   assert.match(app.posterList.innerHTML, /Anna[\s\S]*Ben[\s\S]*>VS<[\s\S]*Ich[\s\S]*Paula &amp; Co\./);
   assert.doesNotMatch(app.posterList.innerHTML, /data-hall-code-match/);
+  assert.equal((app.posterList.innerHTML.match(/Code: <button[^>]+data-auth-open>Login<\/button>/g) || []).length, 2);
+  assert.doesNotMatch(app.posterList.innerHTML.split('Outdoor C10')[1], /data-auth-open/);
   for (const profile of [{ id: 'account', player_id: 'me' }, { id: 'account', app_role: 'tipper' }]) {
     app.render({ session: { user: { id: 'account' } }, profile });
     assert.match(app.posterList.innerHTML, /data-hall-code-match="m1"[\s\S]*data-hall-code-match="m2"/);
-    assert.doesNotMatch(app.posterList.innerHTML, /data-hall-code-match="m3"/);
+    assert.doesNotMatch(app.posterList.innerHTML, /data-hall-code-match="m3"|data-auth-open/);
     assert.match(app.posterList.innerHTML, /Dritte/);
     assert.equal(app.posterList.innerHTML.includes('Zu meiner Partie'), profile.player_id === 'me');
     assert.equal(app.showsMatch('m3'), true);
   }
   app.render({ session: null });
   assert.doesNotMatch(app.posterList.innerHTML, /data-hall-code-match|Zu meiner Partie/);
+  assert.match(app.posterList.innerHTML, /Code: <button[^>]+data-auth-open>Login<\/button>/);
   assert.match(app.posterList.innerHTML, /Dritte/);
 });
 

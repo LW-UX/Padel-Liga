@@ -57,9 +57,12 @@
     const action = isParticipant
       ? '<button class="secondary-button" type="button" data-home-matchday-open>Zu meiner Partie</button>'
       : publicSeason.renderAction(match);
-    const hallCode = userId && /^H[1-4]$/.test(window.PadelMatchCourt.shortLabel(match))
-      ? `<div class="hall-code" data-hall-code-surface="home-poster" data-hall-code-match="${escapeHtml(match.id)}" data-hall-code-court="${escapeHtml(court)}" data-hall-code-until="${expiresAt}" role="status" aria-live="polite" hidden></div>`
-      : '';
+    let hallCode = '';
+    if (/^H[1-4]$/.test(window.PadelMatchCourt.shortLabel(match))) {
+      hallCode = userId
+        ? `<div class="hall-code" data-hall-code-surface="home-poster" data-hall-code-match="${escapeHtml(match.id)}" data-hall-code-court="${escapeHtml(court)}" data-hall-code-until="${expiresAt}" role="status" aria-live="polite" hidden></div>`
+        : '<div class="hall-code">Code: <button type="button" class="text-link hall-code-login" data-auth-open>Login</button></div>';
+    }
     const team = playerIds => `<ul class="home-match-poster-team" role="list">${playerIds.map(id => renderPosterPlayer(players.get(id))).join('')}</ul>`;
     return `<article class="home-match-poster" aria-label="${label}">
       <div class="home-match-poster-matchup">

@@ -551,6 +551,7 @@
     .hall-code[data-hall-code-state="available"] {
       white-space: nowrap;
     }
+    .hall-code-login { margin: 0; padding: 0; }
     .hall-code-help { margin-inline-start: 0.4rem; vertical-align: middle; }
     .hall-code-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .hall-code-tooltip.help-tooltip {
