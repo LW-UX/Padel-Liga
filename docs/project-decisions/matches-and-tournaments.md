@@ -115,7 +115,7 @@ Diese Datei ist die kanonische Quelle für Terminierung, Ergebnisse, Bestätigun
 
 ## Hallencode-Mails
 
-- Rund eine Stunde vor Beginn erhalten beteiligte Spieler mit bestätigtem Konto und eingeschalteter Hallencode-Mail bei einer aktiven, zeitlich passenden Hallenbuchung auf H1–H4 „Mach dich bereit!“. Der Code steht groß im Mailtext, darunter Termin, Platz und der Link zum Spieltag oder Konto. Das gilt auch für geplante Trainings. Die Kalendereinladung wird durch die Terminierung ausgelöst.
+- Rund eine Stunde vor Beginn erhalten beteiligte Spieler mit bestätigtem Konto und eingeschalteter Hallencode-Mail bei einer aktiven, zeitlich passenden Hallenbuchung auf H1–H4 „Mach dich bereit!“. Der Code steht groß im Mailtext, darunter Termin und Platz. Der Button „Zur PadelLiga“ führt in Erst- und Korrekturmails auf die PadelLiga-Startseite. Das gilt auch für geplante Trainings. Die Kalendereinladung wird durch die Terminierung ausgelöst.
 - Ab acht Minuten vor Beginn prüft der nächste Versandlauf den Hallencode erneut. Nur wenn er sich seit der letzten erfolgreichen Hallencode-Mail für diesen Empfänger und Termin geändert hat, folgt „Aktualisierter Hallencode“. Bei einer später verknüpften oder ersetzten Buchung sowie spät eingeschalteter Einstellung prüft der nächste Lauf den aktuellen Stand. Bei einem vorübergehenden Abruffehler kann der Versand bis zum Beginn erneut versuchen. Stornierte Buchungen, Außenplätze, abgeschlossene Termine und fehlende Berechtigungen lösen keinen Versand aus. Der Klartextcode bleibt außerhalb der tatsächlichen Nachricht im vorhandenen geschützten Buchungscache.
 
 ## Schlägerbuchung in Clearooms

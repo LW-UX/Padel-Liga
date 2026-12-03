@@ -22,7 +22,7 @@ test('code mail renders the code in the body and prepares separate, protected fi
       return { code: '2468#', courtNumber: 'H2' };
     },
     fingerprintKey: 'fixture-secret',
-    siteUrl: new URL('https://league.invalid/'),
+    siteUrl: new URL('https://league.invalid/?saison=2026-test#home-match-posters'),
     prepare: async (job, _token, digest, payloadDigest) => {
       assert.match(digest, /^[a-f0-9]{64}$/);
       assert.match(payloadDigest, /^[a-f0-9]{64}$/);
@@ -37,7 +37,8 @@ test('code mail renders the code in the body and prepares separate, protected fi
   for (const { mail } of sent) {
     assert.match(mail.html, /Hallencode[\s\S]*2468#[\s\S]*&lt;Training&gt;[\s\S]*Indoor H2/);
     assert.match(mail.text, /18:00 Uhr/);
-    assert.match(mail.html, /saison=2026-test#home-match-posters/);
+    assert.match(mail.html, /href="https:\/\/league\.invalid\/"[^>]*>Zur PadelLiga<\/a>/);
+    assert.match(mail.text, /Zur PadelLiga: https:\/\/league\.invalid\/\n/);
     assert.doesNotMatch(mail.subject, /2468/);
   }
   assert.equal(completed.length, 2);
@@ -90,10 +91,13 @@ test('PostgreSQL requires opt-in and rechecks booking, participant and changed c
       $$;
     `);
     for (const migration of ['20261106230000_court_access_code_subject.sql', '20261107000000_court_access_health_alerts.sql',
-      '20261202170000_shared_matchday_hall_codes.sql', '20261203200000_hall_code_email.sql']) {
+      '20261202170000_shared_matchday_hall_codes.sql', '20261203210000_matchday_hall_code_75_minutes.sql',
+      '20261203200000_hall_code_email.sql']) {
       const sql = fs.readFileSync(require.resolve(`../supabase/migrations/${migration}`), 'utf8');
       await db.exec(sql.replaceAll('now()', 'private.test_now()'));
     }
+    const cacheDefinition = await db.query("select pg_get_functiondef('private.claim_court_access_code_for_subject(jsonb,uuid)'::regprocedure) as definition");
+    assert.match(cacheDefinition.rows[0].definition, /greatest\(booking.ends_at, booking.starts_at \+ interval '75 minutes'\)/);
     const now = async time => db.exec(`set padel.test_now = '2099-12-03T${time}Z'`);
     const status = async (name, args = []) => (await db.query(
       `select public.${name}(${args.map((_, index) => '$' + (index + 1)).join(',')}) as value`, args,
@@ -137,7 +141,7 @@ test('PostgreSQL requires opt-in and rechecks booking, participant and changed c
     assert.deepEqual(await claim(actor(16)), []);
     assert.equal((await read(first, actor(15), actor(21))).state, 'read');
     assert.equal((await read(first, actor(15), actor(21), true, '2468#')).code, '2468#');
-    assert.equal(await status('get_court_access_code_subject', ['m1', actor(1)]), null, 'mail context never escapes its transaction');
+    assert.equal(await status('get_court_access_code_subject', ['m1', actor(1)]), null, 'mail does not grant access to the website resolver');
     const firstId = await prepare(first, actor(15), 'digest-1', 'payload-1');
     await finish(first, actor(15), firstId, false);
     assert.equal((await claim(actor(16)))[0].job_id, first.job_id);
@@ -146,12 +150,22 @@ test('PostgreSQL requires opt-in and rechecks booking, participant and changed c
     assert.deepEqual(await claim(actor(17)), []);
 
     await now('16:52:00');
+    await db.exec('begin; savepoint unchanged_code');
     const [revision] = await claim(actor(17));
     assert.deepEqual([revision.phase, revision.is_correction], [1, true]);
     assert.equal((await read(revision, actor(17), actor(22))).state, 'read', 'refreshes the shared pre-start cache');
     assert.equal((await read(revision, actor(17), actor(22), true, '2468#')).code, '2468#');
     assert.equal(await prepare(revision, actor(17), 'digest-1', 'payload-2'), null, 'same code suppresses correction');
     assert.deepEqual(await claim(actor(18)), []);
+    await db.exec('rollback to unchanged_code');
+    const [changed] = await claim(actor(17));
+    assert.equal((await read(changed, actor(17), actor(22))).state, 'read');
+    assert.equal((await read(changed, actor(17), actor(22), true, '1357#')).code, '1357#');
+    const updatedId = await prepare(changed, actor(17), 'digest-updated', 'payload-updated');
+    assert.ok(updatedId && updatedId !== firstId, 'a changed code on the same booking creates a correction');
+    await finish(changed, actor(17), updatedId, true);
+    assert.deepEqual(await claim(actor(18)), []);
+    await db.exec('commit');
 
     await db.exec(`update private.court_bookings set cancelled_at = private.test_now() where id = 1;
       insert into private.court_bookings values

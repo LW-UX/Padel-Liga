@@ -8,8 +8,6 @@ type HallCodeJob = {
   phase: number;
   recipient_email: string;
   label: string;
-  season_id: string | null;
-  has_poster: boolean;
   is_correction: boolean;
 };
 
@@ -23,11 +21,8 @@ const escapeHtml = (value: string) => value.replaceAll("&", "&amp;").replaceAll(
 export function renderHallCodeMail(job: HallCodeJob, courtNumber: string, code: string, siteUrl: URL): Mail {
   const subject = job.is_correction ? "Aktualisierter Hallencode" : "Mach dich bereit!";
   const intro = job.is_correction ? "Bitte verwende diesen Hallencode." : "Dein Termin bei Lucky Star Padel steht an.";
-  const linkLabel = job.has_poster ? "Spieltag öffnen" : "Zum Konto";
-  const link = new URL(siteUrl);
-  if (job.season_id) link.searchParams.set("saison", job.season_id);
-  if (job.has_poster) link.hash = "home-match-posters";
-  else link.searchParams.set("konto", "1");
+  const linkLabel = "Zur PadelLiga";
+  const link = new URL("./", siteUrl).href;
   const startsAt = new Intl.DateTimeFormat("de-DE", {
     timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit",
     year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -48,11 +43,11 @@ export function renderHallCodeMail(job: HallCodeJob, courtNumber: string, code: 
       <p style="margin:20px 0 4px;">${escapeHtml(when)}</p>
       <p style="margin:0 0 16px;color:#A8ADB7;">${escapeHtml(location)}</p>
     </td></tr>
-    <tr><td style="padding:0 28px 24px;"><a href="${escapeHtml(link.href)}" style="display:inline-block;background:#D4F53A;color:#07080C;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:8px;">${linkLabel}</a></td></tr>
+    <tr><td style="padding:0 28px 24px;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#D4F53A;color:#07080C;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:8px;">${linkLabel}</a></td></tr>
     <tr><td style="padding:0 28px 28px;color:#A8ADB7;font-size:13px;">${footer}</td></tr>
   </table></td></tr>
 </table>`;
-  return { subject, html, text: `${subject}\n${intro}\n\nHallencode: ${code}\n\n${when}\n${location}\n${linkLabel}: ${link.href}\n\n${footer}` };
+  return { subject, html, text: `${subject}\n${intro}\n\nHallencode: ${code}\n\n${when}\n${location}\n${linkLabel}: ${link}\n\n${footer}` };
 }
 
 type Code = { code: string; courtNumber: string };

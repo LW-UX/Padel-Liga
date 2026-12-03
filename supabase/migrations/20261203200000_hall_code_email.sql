@@ -106,34 +106,19 @@ create table private.hall_code_mail_deliveries (
 create index hall_code_mail_deliveries_start_idx on private.hall_code_mail_deliveries(starts_at);
 revoke all on private.hall_code_mail_deliveries from public, anon, authenticated;
 
--- Both callers keep the same phase, cache lease and failure handling.
--- The web resolver retains its independent audience and display window.
-create function private.resolve_court_access_code_read_subject(p_subject text, p_user_id uuid)
-returns jsonb language sql stable set search_path = ''
-as $$
-  select case when current_setting('padel.hall_code_mail', true) = 'on' then (
-    select jsonb_build_object('bookingId', candidate.booking_id, 'providerId', candidate.provider_id,
-      'startsAt', candidate.starts_at, 'endsAt', candidate.ends_at, 'courtNumber', candidate.court_number)
-    from private.hall_code_mail_candidates as candidate
-    where candidate.subject = p_subject and candidate.user_id = p_user_id
-  ) else public.get_court_access_code_subject(p_subject, p_user_id) end;
-$$;
-revoke all on function private.resolve_court_access_code_read_subject(text, uuid) from public, anon, authenticated;
-
-create or replace function public.claim_court_access_code_read(p_match_id text, p_user_id uuid, p_claim_id uuid)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+-- The website and mail worker share the same booking cache, leases and
+-- health handling. Each resolves its own audience before entering the cache.
+create function private.claim_court_access_code_for_subject(subject jsonb, p_claim_id uuid)
+returns jsonb language plpgsql set search_path = '' as $$
 declare
-  subject jsonb;
   cached private.court_access_codes%rowtype;
   expected_phase integer;
   refresh_at timestamptz;
 begin
-  if coalesce((select auth.jwt() ->> 'role'), '') <> 'service_role' then return jsonb_build_object('state', 'none'); end if;
-  subject := private.resolve_court_access_code_read_subject(p_match_id, p_user_id);
   if subject is null then return jsonb_build_object('state', 'none'); end if;
   -- Opportunistic cleanup never contacts Playtomic and needs no background job.
   delete from private.court_access_codes as cache using private.court_bookings as booking
-    where cache.booking_id = booking.id and (booking.ends_at <= now() or booking.cancelled_at is not null);
+    where cache.booking_id = booking.id and (greatest(booking.ends_at, booking.starts_at + interval '75 minutes') <= now() or booking.cancelled_at is not null);
   refresh_at := (subject ->> 'startsAt')::timestamptz - interval '8 minutes';
   expected_phase := case when now() >= refresh_at then 1 else 0 end;
   insert into private.court_access_codes(booking_id) values ((subject ->> 'bookingId')::bigint) on conflict do nothing;
@@ -155,16 +140,13 @@ begin
 end;
 $$;
 
-create or replace function public.finish_court_access_code_read(p_match_id text, p_user_id uuid, p_claim_id uuid, p_booking_id bigint, p_code text)
-returns jsonb language plpgsql security definer set search_path = '' as $$
+create function private.finish_court_access_code_for_subject(subject jsonb, p_claim_id uuid, p_booking_id bigint, p_code text)
+returns jsonb language plpgsql set search_path = '' as $$
 declare
-  subject jsonb;
   cached private.court_access_codes%rowtype;
   refresh_at timestamptz;
   expected_phase integer;
 begin
-  if coalesce((select auth.jwt() ->> 'role'), '') <> 'service_role' then return jsonb_build_object('state', 'none'); end if;
-  subject := private.resolve_court_access_code_read_subject(p_match_id, p_user_id);
   if subject is null or (subject ->> 'bookingId')::bigint <> p_booking_id then return jsonb_build_object('state', 'none'); end if;
   select * into cached from private.court_access_codes where booking_id = p_booking_id and claim_id = p_claim_id for update;
   if not found then return jsonb_build_object('state', 'pending', 'retryAt', now() + interval '1 second'); end if;
@@ -183,6 +165,87 @@ begin
   return jsonb_build_object('state', 'available', 'code', p_code, 'endsAt', subject ->> 'endsAt',
     'refreshAt', case when expected_phase = 0 then refresh_at else (subject ->> 'endsAt')::timestamptz end);
 end;
+$$;
+
+create function private.finish_court_access_code_with_health_for_subject(
+  subject jsonb, p_claim_id uuid, p_booking_id bigint,
+  p_code text, p_failure_reason text
+) returns jsonb language plpgsql set search_path = '' as $$
+declare
+  cached private.court_access_codes%rowtype;
+  health private.court_access_health%rowtype;
+  result jsonb;
+  started_at timestamptz;
+  failure text;
+begin
+  if subject is null or (subject ->> 'bookingId')::bigint <> p_booking_id then
+    return jsonb_build_object('state', 'none');
+  end if;
+  select * into cached from private.court_access_codes
+    where booking_id = p_booking_id and claim_id = p_claim_id for update;
+  if not found then return jsonb_build_object('state', 'none'); end if;
+  started_at := cached.claim_until - interval '30 seconds';
+  result := private.finish_court_access_code_for_subject(subject, p_claim_id, p_booking_id, p_code);
+  if result ->> 'state' = 'none' then return result; end if;
+  select * into health from private.court_access_health where singleton for update;
+  -- Compare request start times: a slow earlier read cannot overwrite a newer
+  -- failure or recovery from a different booking.
+  if health.checked_at is not null and started_at < health.checked_at then return result; end if;
+  if p_code ~ '^[0-9]{4}#$' then
+    update private.court_access_health set active = false, reason = null, since = null,
+      checked_at = started_at where singleton;
+    update private.court_access_alert_deliveries set cancelled_at = now()
+      where incident_id = health.incident_id and sent_at is null and cancelled_at is null;
+  else
+    failure := case when p_failure_reason in ('login_required', 'configuration', 'code_unavailable')
+      then p_failure_reason else 'unavailable' end;
+    if not health.active then
+      health.incident_id := health.incident_id + 1;
+      update private.court_access_health set incident_id = health.incident_id, active = true,
+        reason = failure, since = now(), checked_at = started_at where singleton;
+      insert into private.court_access_alert_deliveries(incident_id, user_id)
+        select health.incident_id, profile.id from public.profiles as profile
+        join auth.users as account on account.id = profile.id
+        where profile.app_role = 'admin' and account.email_confirmed_at is not null
+          and account.email is not null
+        on conflict do nothing;
+    else
+      update private.court_access_health set reason = failure, checked_at = started_at where singleton;
+    end if;
+  end if;
+  return result;
+end;
+$$;
+
+revoke all on function private.claim_court_access_code_for_subject(jsonb, uuid),
+  private.finish_court_access_code_for_subject(jsonb, uuid, bigint, text),
+  private.finish_court_access_code_with_health_for_subject(jsonb, uuid, bigint, text, text)
+  from public, anon, authenticated, service_role;
+
+-- The HTTP reader retains its independent audience and display window.
+create or replace function public.claim_court_access_code_read(p_match_id text, p_user_id uuid, p_claim_id uuid)
+returns jsonb language sql security definer set search_path = '' as $$
+  select case when coalesce((select auth.jwt() ->> 'role'), '') = 'service_role'
+    then private.claim_court_access_code_for_subject(public.get_court_access_code_subject(p_match_id, p_user_id), p_claim_id)
+    else jsonb_build_object('state', 'none') end;
+$$;
+
+create or replace function public.finish_court_access_code_read(
+  p_match_id text, p_user_id uuid, p_claim_id uuid, p_booking_id bigint, p_code text
+) returns jsonb language sql security definer set search_path = '' as $$
+  select case when coalesce((select auth.jwt() ->> 'role'), '') = 'service_role'
+    then private.finish_court_access_code_for_subject(
+      public.get_court_access_code_subject(p_match_id, p_user_id), p_claim_id, p_booking_id, p_code)
+    else jsonb_build_object('state', 'none') end;
+$$;
+
+create or replace function public.finish_court_access_code_read_with_health(
+  p_match_id text, p_user_id uuid, p_claim_id uuid, p_booking_id bigint, p_code text, p_failure_reason text
+) returns jsonb language sql security definer set search_path = '' as $$
+  select case when coalesce((select auth.jwt() ->> 'role'), '') = 'service_role'
+    then private.finish_court_access_code_with_health_for_subject(
+      public.get_court_access_code_subject(p_match_id, p_user_id), p_claim_id, p_booking_id, p_code, p_failure_reason)
+    else jsonb_build_object('state', 'none') end;
 $$;
 
 create function public.claim_hall_code_mail(p_token uuid, p_limit integer)
@@ -217,22 +280,20 @@ begin
 end;
 $$;
 
--- This configuration is scoped to the function call and selects the mail
--- audience in the otherwise unchanged, service-only booking resolver.
 create function public.read_hall_code_for_mail(p_job_id uuid, p_token uuid, p_booking_id bigint,
   p_read_id uuid, p_finish boolean, p_code text, p_reason text, p_provider_id text)
 returns jsonb language plpgsql security definer
-set search_path = ''
-set padel.hall_code_mail = 'on'
-as $$
+set search_path = '' as $$
 declare
-  target record;
+  target jsonb;
   result jsonb;
 begin
   if coalesce((select auth.jwt() ->> 'role'), '') <> 'service_role' then
     return jsonb_build_object('state', 'none');
   end if;
-  select job.subject, job.user_id, candidate.court_number into target
+  select jsonb_build_object('bookingId', candidate.booking_id, 'providerId', candidate.provider_id,
+    'startsAt', candidate.starts_at, 'endsAt', candidate.ends_at, 'courtNumber', candidate.court_number)
+    into target
     from private.hall_code_mail_deliveries as job
     join private.hall_code_mail_candidates as candidate using (subject, starts_at, user_id)
     where job.id = p_job_id and job.claim_token = p_token and job.claim_until > now()
@@ -240,12 +301,12 @@ begin
       and (not p_finish or candidate.provider_id::text = p_provider_id);
   if not found then return jsonb_build_object('state', 'none'); end if;
   if p_finish then
-    result := public.finish_court_access_code_read_with_health(
-      target.subject, target.user_id, p_read_id, p_booking_id, p_code, p_reason);
+    result := private.finish_court_access_code_with_health_for_subject(
+      target, p_read_id, p_booking_id, p_code, p_reason);
   else
-    result := public.claim_court_access_code_read(target.subject, target.user_id, p_read_id);
+    result := private.claim_court_access_code_for_subject(target, p_read_id);
   end if;
-  return result || jsonb_build_object('courtNumber', target.court_number);
+  return result || jsonb_build_object('courtNumber', target ->> 'courtNumber');
 end;
 $$;
 

@@ -437,8 +437,9 @@ Deno.serve(async (request) => {
   });
   if (error) return jsonResponse({ error: error.message }, 500);
 
+  const siteUrl = normalizeSiteUrl(publicSiteUrl);
   const hallCodeMails = runHallCodeMail({
-    database: serviceClient, siteUrl: normalizeSiteUrl(publicSiteUrl), serviceKey: serviceRoleKey,
+    database: serviceClient, siteUrl, serviceKey: serviceRoleKey,
     playtomicCookie: Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), resendKey: resendApiKey, sender,
   }).catch(() => {
     console.error("Hallencode-Mails konnten nicht vollständig verarbeitet werden.");
@@ -460,7 +461,6 @@ Deno.serve(async (request) => {
       if (job.notification_type === "prediction_reminder") job.short_notice = reminderContext.get(job.job_id) ?? null;
     }
   }
-  const siteUrl = normalizeSiteUrl(publicSiteUrl);
   const calendarDetails = new Map<number, CalendarDetails>();
   if (jobs.some(isCalendarJob)) {
     const { data: calendarRows, error: calendarError } = await serviceClient.rpc(
