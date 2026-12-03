@@ -206,9 +206,9 @@ if (command === 'list-tools') {
     arguments: {
       name: argument,
       entrypoint_path: entrypointPath,
-      // Verfügbarkeit ist öffentlich; der Empfangs-Webhook prüft stattdessen
-      // zwingend seine Resend-/Svix-Signatur vor jedem Zugriff.
-      verify_jwt: !['court-availability', 'racket-availability', 'receive-court-booking', 'send-invite-reminders'].includes(argument),
+      // Verfügbarkeit und Seitenaufrufzähler sind öffentlich; der Empfangs-Webhook prüft
+      // stattdessen zwingend seine Resend-/Svix-Signatur vor jedem Zugriff.
+      verify_jwt: !['court-availability', 'racket-availability', 'receive-court-booking', 'send-invite-reminders', 'nutzung'].includes(argument),
       files
     }
   }));

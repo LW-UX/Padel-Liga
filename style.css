@@ -2233,9 +2233,8 @@
     .home-grid--without-article > .home-main,
     .home-grid--without-article .home-short-info-widget { grid-column: 1 / -1; }
     #start > .home-final-four-cta { margin-bottom: var(--section-gap); }
-    .widget.home-match-posters {
+    .home-match-posters {
       margin-bottom: var(--section-gap);
-      padding: 0;
     }
     .home-match-posters-header {
       display: flex;
