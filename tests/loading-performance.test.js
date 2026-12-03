@@ -283,7 +283,7 @@ test('public PadelTipp rankings render while account, matches and Elo are still 
   const request = window.PadelTippspiel.init({ id: '2026-winter', matches: [] });
   assert.deepEqual(calls, ['get_public_season', 'matches', 'get_prediction_leaderboard', 'get_prediction_match_floors']);
   assert.equal(events.has('padel:auth-state-changed'), false);
-  leaderboard.resolve({ data: [{ user_id: 'viewer', display_name: 'Tipper', points: 4 }] });
+  leaderboard.resolve({ data: [{ user_id: 'viewer', display_name: 'Tipper', predictions_count: 1, points: 4 }] });
   await new Promise(resolve => setImmediate(resolve));
   assert.match(nodes.get('prediction-ranking-body').innerHTML, /Tipper/);
   assert.equal(nodes.get('prediction-ranking-empty').textContent, '');
@@ -308,7 +308,7 @@ test('PadelTipp legacy rankings fall back independently and recover from a reque
   state.client = { async rpc(name, { p_season_id }) {
     calls.push(p_season_id);
     if (failure) return { error: { message: 'offline' } };
-    return { data: p_season_id === '2026' ? [{ user_id: 'legacy' }] : [] };
+    return { data: p_season_id === '2026' ? [{ user_id: 'legacy', predictions_count: 1 }] : [] };
   } };
   let renders = 0;
   const context = vm.createContext({ state, renderLeaderboard: () => renders++ });

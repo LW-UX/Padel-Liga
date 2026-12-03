@@ -182,7 +182,7 @@ if (command === 'list-tools') {
   let files = await readFunctionFiles(functionPath);
   if (!files.some((file) => file.name === 'index.ts')) fail('Der Function-Einstieg index.ts fehlt.');
   let entrypointPath = 'index.ts';
-  if (argument === 'court-access-code') {
+  if (['court-access-code', 'send-match-notifications'].includes(argument)) {
     files = files.map(file => ({ ...file, name: `${argument}/${file.name}` }));
     for (const name of ['_shared/playtomic-access-code.ts', '_shared/playtomic-session.ts']) {
       files.push({ name, content: await readFile(resolve(functionsDirectory, name), 'utf8') });

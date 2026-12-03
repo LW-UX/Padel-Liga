@@ -66,12 +66,19 @@ test('league home shows a Top 4 prediction ranking and adapts its placement to t
   assert.match(decisions, /Mit Artikel steht sie direkt unter „Letzte Partien“, ohne Artikel neben der Ligakurzrangliste[\s\S]*angemeldete Konto außerhalb der Top 4/);
 });
 
-test('league-home prediction Top 4 appends the signed-in account from lower ranks', () => {
+test('league-home prediction Top 4 ranks accounts with tips and appends the signed-in account from lower ranks', async () => {
   const helper = ligaScript.match(/function getHomePredictionRankingEntries\([^]*?\n\}/)?.[0] || '';
   assert.ok(helper);
-  const context = vm.createContext({});
-  vm.runInContext(`${helper}\nthis.getEntries = getHomePredictionRankingEntries;`, context);
-  const leaderboard = Array.from({ length: 7 }, (_, index) => ({ user_id: `u${index + 1}` }));
+  const loader = ligaScript.match(/async function loadDatabasePredictionLeaderboard\([^]*?\n\}/)?.[0] || '';
+  const accounts = Array.from({ length: 7 }, (_, index) => ({ user_id: `u${index + 1}`, predictions_count: 1 }));
+  const context = vm.createContext({ getSupabaseClient: () => ({ rpc: async () => ({ data: [
+    { user_id: 'passive', predictions_count: 0, points: 4 },
+    { user_id: 'benchmark', predictions_count: 1, is_benchmark: true, points: 4 },
+    ...accounts
+  ] }) }) });
+  vm.runInContext(`${loader}\n${helper}\nthis.getEntries = getHomePredictionRankingEntries;`, context);
+  const leaderboard = await context.loadDatabasePredictionLeaderboard({ id: 'winter' });
+  assert.deepEqual(Array.from(leaderboard), accounts);
 
   const outsideTopFour = JSON.parse(JSON.stringify(context.getEntries(leaderboard, 'u6', 4)));
   assert.deepEqual(outsideTopFour.map(item => [item.entry.user_id, item.rank, item.separated]), [

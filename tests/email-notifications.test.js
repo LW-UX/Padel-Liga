@@ -79,12 +79,14 @@ test('account settings expose and persist every notification separately', () => 
     assert.match(source, /data-email-notification="resultConfirmation" checked/);
     assert.match(source, /data-email-notification="predictionReminder" checked/);
     assert.match(source, /data-email-notification="calendarInvitation" checked/);
+    assert.match(source, /type="checkbox" role="switch" data-email-notification="hallCodeMail">/);
     assert.match(source, /data-account-settings-panel hidden[\s\S]*data-password-change[\s\S]*data-auth-logout/);
   });
   assert.match(accountScript, /state\.notificationPreferences\[key\] = Boolean\(changedInput\.checked\)/);
   assert.match(accountScript, /p_result_entry: state\.notificationPreferences\.resultEntry/);
   assert.match(accountScript, /p_result_confirmation: state\.notificationPreferences\.resultConfirmation/);
   assert.match(accountScript, /p_prediction_reminder: state\.notificationPreferences\.predictionReminder/);
+  assert.match(accountScript, /update_my_hall_code_mail_preference/);
   assert.match(accountScript, /readInitialUrlParam\(initialSearch, 'konto'\) === '1'/);
 });
 
@@ -279,6 +281,7 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
       },
     }),
     dispatchCourtAccessAlerts: async () => ({}),
+    runHallCodeMail: async () => ({ claimed: 0, sent: 0, failed: 0 }),
     async fetch(url, options) {
       requests.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
       return Response.json({ id: `mail-${requests.length}` });
@@ -288,7 +291,9 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
   const response = await handler(new Request('https://example.invalid/', {
     method: 'POST', headers: { Authorization: 'Bearer https://example.invalid/' },
   }));
-  assert.deepEqual(await response.json(), { claimed: 3, sent: 2, failed: 0, courtAccessAlerts: {} });
+  assert.deepEqual(await response.json(), {
+    claimed: 3, sent: 2, failed: 0, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {},
+  });
   const [bundle, individual] = requests;
   assert.equal(bundle.key, 'bundle-alex');
   assert.deepEqual(bundle.to, [first.recipient_email]);

@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { dispatchCourtAccessAlerts } from "./court-access-alerts.ts";
+import { runHallCodeMail } from "./hall-code-mail.ts";
 
 type NotificationType =
   | "result_entry"
@@ -436,6 +437,13 @@ Deno.serve(async (request) => {
   });
   if (error) return jsonResponse({ error: error.message }, 500);
 
+  const hallCodeMails = runHallCodeMail({
+    database: serviceClient, siteUrl: normalizeSiteUrl(publicSiteUrl), serviceKey: serviceRoleKey,
+    playtomicCookie: Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), resendKey: resendApiKey, sender,
+  }).catch(() => {
+    console.error("Hallencode-Mails konnten nicht vollständig verarbeitet werden.");
+    return { unavailable: true };
+  });
   const jobs = (data || []) as NotificationJob[];
   if (jobs.some(job => job.notification_type === "prediction_reminder")) {
     const { data: reminderRows, error: reminderError } = await serviceClient.rpc(
@@ -540,8 +548,8 @@ Deno.serve(async (request) => {
     }
   }
 
-  // Use the existing dispatcher after match mail. This only delivers queued
-  // incidents; it never polls Playtomic or tests/renews a Playtomic session.
+  const hallCodeMail = await hallCodeMails;
+  // Deliver any incidents raised by this run along with earlier alerts.
   let courtAccessAlerts;
   try {
     courtAccessAlerts = await dispatchCourtAccessAlerts({
@@ -579,5 +587,5 @@ Deno.serve(async (request) => {
     console.error("Hallencode-Betriebswarnungen konnten nicht vollständig verarbeitet werden.");
     courtAccessAlerts = { unavailable: true };
   }
-  return jsonResponse({ claimed: jobs.length, sent, failed, courtAccessAlerts });
+  return jsonResponse({ claimed: jobs.length, sent, failed, hallCodeMail, courtAccessAlerts });
 });

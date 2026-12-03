@@ -4,6 +4,8 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Produktion
 
+- Hallencode-Mails mit Opt-in und Korrektur bei geändertem Code sind lokal vorbereitet. Die Migration `20261203200000_hall_code_email.sql` und die Aktualisierung von `send-match-notifications` warten auf Freigabe zur produktiven Aktivierung. Der Schalter benötigt den GitHub-Push des Nutzers.
+
 - Die Hallencode-Berechtigung für Spieltagsplakate ist mit Nutzerfreigabe produktiv aktiv. Supabase führt `shared_matchday_hall_codes` als `20261202172509` (lokal `20261202170000_shared_matchday_hall_codes.sql`). Live lesend geprüft sind das 45-Minuten-Limit und die Beschränkung der internen Abfrage auf `service_role`. Die Berechtigung für ein angemeldetes Tipper-Konto ist lokal mit PostgreSQL geprüft. Zum Live-Prüfzeitpunkt gab es keine offene heutige Partie mit zugeordneter Hallenbuchung.
 
 - Der Zähler beantworteter Bonusfragen ist mit Nutzerfreigabe produktiv aktiv. Supabase führt die Migration `prediction_leaderboard_bonus_count` unter Version `20261202152315` (lokal `20261130143000_prediction_leaderboard_bonus_count.sql`). Für die Test-Saison und Winter 2026 wurden die Zähler gegen die gespeicherten Antworten sowie Punkte und Reihenfolge gegen die bisherige Abfrage geprüft.
@@ -93,6 +95,7 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 ## Noch ausstehend
 
 - Das gemeinsame Spieltagsplakat mit Hallencode und Tooltip für bestätigte Konten ersetzt lokal die persönliche Spielankündigung. Die Oberfläche benötigt den GitHub-Push des Nutzers.
+- Trainingsplakate mit Platzkürzel und geschütztem Trainingscode sind lokal vorbereitet. Für die Aktivierung benötigt `20261203190000_training_matchday_posters.sql` die Freigabe zur Supabase-Anwendung. Die Website benötigt den GitHub-Push des Nutzers.
 
 - Der eigene Seitenaufrufzähler ist datenbankseitig mit Nutzerfreigabe produktiv: Supabase führt `page_view_counter` unter Version `20261203070758` (lokal `20261202190000_page_view_counter.sql`), die öffentliche Edge Function `nutzung` läuft in Version 1 ohne JWT-Prüfung. Live geprüft sind Zählung eines Aufrufs von `padelliga.envidual.com`, Ablehnung fremder Origins, Salz-Löschjob und fehlende Ausführungsrechte für `anon`. Das erweiterte `js/web-analytics.js` benötigt den GitHub-Push des Nutzers; danach steht der Nachweis eines Safari-Aufrufs aus.
 

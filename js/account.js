@@ -50,8 +50,10 @@
       resultEntry: true,
       resultConfirmation: true,
       predictionReminder: true,
-      calendarInvitation: true
+      calendarInvitation: true,
+      hallCodeMail: false
     },
+    hallCodeMailSupported: false,
     notificationPreferencesReady: false,
     notificationPreferencesAvailable: true,
     courtAccessHealth: null,
@@ -465,7 +467,7 @@
     hallCodeRun++;
     window.clearTimeout(hallCodeTimer);
     hallCodeTimer = null;
-    document.querySelectorAll('[data-hall-code-match]').forEach(target => {
+    document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]').forEach(target => {
       target.textContent = '';
       delete target.dataset.hallCodeState;
       target.hidden = true;
@@ -501,7 +503,7 @@
       return document.getElementById('home-match-posters')?.hidden === false
         && (!card?.getClientRects || card.getClientRects().length > 0);
     };
-    const targets = [...document.querySelectorAll('[data-hall-code-match]')].filter(visible);
+    const targets = [...document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]')].filter(visible);
     let nextRefresh = Number.POSITIVE_INFINITY;
     for (const target of targets) {
       const active = () => run === hallCodeRun && state.session?.user?.id === userId
@@ -513,8 +515,9 @@
         continue;
       }
       target.hidden = false;
-      const matchId = target.dataset.hallCodeMatch;
-      const key = `${matchId}:${target.dataset.hallCodeCourt || ''}:${target.dataset.hallCodeUntil}`;
+      const { hallCodeMatch: matchId, hallCodeTraining: trainingId, hallCodeCourt, hallCodeUntil } = target.dataset;
+      const subject = trainingId ? `training:${trainingId}` : `match:${matchId}`;
+      const key = `${subject}:${hallCodeCourt || ''}:${hallCodeUntil}`;
       let cached = hallCodeCache.get(key);
       if (!cached || cached.until <= Date.now()) {
         target.dataset.hallCodeState = 'loading';
@@ -523,7 +526,7 @@
           const request = (async () => {
             let result;
             try {
-              const body = { matchId };
+              const body = trainingId ? { trainingId } : { matchId };
               const response = await state.client.functions.invoke('court-access-code', { body });
               if (!response.error) result = response.data;
               if (state.profile?.app_role === 'admin') void loadCourtAccessHealth();
@@ -1038,7 +1041,8 @@
       document.querySelectorAll('[data-email-notification]').forEach(input => {
         const key = input.dataset.emailNotification;
         const row = input.closest('.account-setting-row');
-        if (row) row.hidden = isTipperAccount && key !== 'predictionReminder';
+        if (row) row.hidden = (isTipperAccount && key !== 'predictionReminder')
+          || (key === 'hallCodeMail' && (!state.hallCodeMailSupported || !state.profile?.player_id));
         input.checked = Boolean(state.notificationPreferences[key]);
         input.disabled = !state.notificationPreferencesReady || !state.notificationPreferencesAvailable;
       });
@@ -2506,20 +2510,29 @@
   async function loadNotificationPreferences() {
     state.notificationPreferencesReady = false;
     state.notificationPreferencesAvailable = true;
-    if (!state.session?.user) return;
+    state.hallCodeMailSupported = false;
+    const userId = state.session?.user?.id;
+    if (!userId) return;
     const { data, error } = await state.client.rpc('get_my_email_notification_preferences');
+    if (state.session?.user?.id !== userId) return;
     if (error) {
       state.notificationPreferencesAvailable = false;
       console.error('E-Mail-Einstellungen konnten nicht geladen werden:', error);
       return;
     }
+    applyNotificationPreferences(data);
+    state.notificationPreferencesReady = true;
+  }
+
+  function applyNotificationPreferences(data) {
+    state.hallCodeMailSupported = typeof data?.hallCodeMail === 'boolean';
     state.notificationPreferences = {
       resultEntry: data?.resultEntry !== false,
       resultConfirmation: data?.resultConfirmation !== false,
       predictionReminder: data?.predictionReminder !== false,
-      calendarInvitation: data?.calendarInvitation !== false
+      calendarInvitation: data?.calendarInvitation !== false,
+      hallCodeMail: data?.hallCodeMail === true
     };
-    state.notificationPreferencesReady = true;
   }
 
   function hasCompleteMatchLineup(match) {
@@ -3134,7 +3147,8 @@
   }
 
   async function saveNotificationPreferences(changedInput) {
-    if (!state.session?.user || !state.notificationPreferencesReady) return;
+    const userId = state.session?.user?.id;
+    if (!userId || !state.notificationPreferencesReady) return;
     const key = changedInput?.dataset?.emailNotification;
     if (!Object.hasOwn(state.notificationPreferences, key)) return;
     const previous = { ...state.notificationPreferences };
@@ -3143,12 +3157,16 @@
     setAccountSettingsMessage('Einstellung wird gespeichert …');
     renderAuthState();
 
-    const { data, error } = await state.client.rpc('update_my_email_notification_preferences', {
-      p_result_entry: state.notificationPreferences.resultEntry,
-      p_result_confirmation: state.notificationPreferences.resultConfirmation,
-      p_prediction_reminder: state.notificationPreferences.predictionReminder,
-      p_calendar_invitation: state.notificationPreferences.calendarInvitation
-    });
+    const request = key === 'hallCodeMail'
+      ? state.client.rpc('update_my_hall_code_mail_preference', { p_enabled: state.notificationPreferences.hallCodeMail })
+      : state.client.rpc('update_my_email_notification_preferences', {
+        p_result_entry: state.notificationPreferences.resultEntry,
+        p_result_confirmation: state.notificationPreferences.resultConfirmation,
+        p_prediction_reminder: state.notificationPreferences.predictionReminder,
+        p_calendar_invitation: state.notificationPreferences.calendarInvitation
+      });
+    const { data, error } = await request;
+    if (state.session?.user?.id !== userId) return;
     if (error) {
       state.notificationPreferences = previous;
       state.notificationPreferencesReady = true;
@@ -3156,12 +3174,7 @@
       setAccountSettingsMessage(getFriendlyAuthError(error), 'error');
       return;
     }
-    state.notificationPreferences = {
-      resultEntry: data?.resultEntry !== false,
-      resultConfirmation: data?.resultConfirmation !== false,
-      predictionReminder: data?.predictionReminder !== false,
-      calendarInvitation: data?.calendarInvitation !== false
-    };
+    applyNotificationPreferences(data);
     state.notificationPreferencesReady = true;
     renderAuthState();
     setAccountSettingsMessage('E-Mail-Einstellung gespeichert.', 'success');

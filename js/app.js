@@ -33,7 +33,8 @@ let homePredictionLeaderboardReady = false;
 let homePredictionLeaderboardError = '';
 let homePredictionLeaderboardRequest = 0;
 let previousLeagueRankingAchievements = new Map();
-let publicTrainingFeed = { upcoming: [], recent: [] };
+let publicTrainingFeed = { matchday: [], upcoming: [], recent: [] };
+let publicTrainingFeedRequest = 0;
 let activeSeasonRefreshPromise = null;
 let seasonRefreshRequested = false;
 let playerProfileChart = null;
@@ -325,8 +326,8 @@ async function loadDatabasePredictionLeaderboard(seasonReference) {
   if (!client) throw new Error('Supabase ist nicht konfiguriert.');
   const seasonId = seasonReference?.databaseId || seasonReference?.id;
   if (!seasonId) return [];
-  // Benchmark-Konten erscheinen nur in der vollständigen Tipprangliste, nicht in Kurzranglisten.
-  const officialEntries = rows => (Array.isArray(rows) ? rows : []).filter(entry => !entry.is_benchmark);
+  const officialEntries = rows => (Array.isArray(rows) ? rows : [])
+    .filter(entry => !entry.is_benchmark && Number(entry.predictions_count) > 0);
   const { data, error } = await client.rpc('get_prediction_leaderboard', { p_season_id: seasonId });
   if (error) throw error;
   if (Array.isArray(data) && data.length) return officialEntries(data);
@@ -413,12 +414,16 @@ function filterPublicTrainingFeedForSeason(
 
 async function loadDatabasePublicTrainingFeed() {
   const client = getSupabaseClient();
-  if (!client) return { upcoming: [], recent: [] };
+  const emptyFeed = { matchday: [], upcoming: [], recent: [] };
+  if (!client) return emptyFeed;
   const testMode = normalizeSeasonId(selectedSeason?.id) === '2026-test';
   const cutoffDate = getSeasonTrainingCutoffDate(selectedSeason?.completedAt);
   let response;
   try {
-    response = await client.rpc('get_public_training_feed', { p_test_mode: testMode, p_until: cutoffDate });
+    response = await client.rpc('get_public_training_feed', { p_test_mode: testMode, p_until: cutoffDate, p_include_matchday: true });
+    if (response.error?.code === 'PGRST202') {
+      response = await client.rpc('get_public_training_feed', { p_test_mode: testMode, p_until: cutoffDate });
+    }
     if (response.error?.code === 'PGRST202') {
       response = await client.rpc('get_public_training_feed', { p_test_mode: testMode });
     }
@@ -427,15 +432,15 @@ async function loadDatabasePublicTrainingFeed() {
     }
   } catch (error) {
     console.warn('Öffentliche Trainingstermine konnten nicht geladen werden:', error);
-    return { upcoming: [], recent: [] };
+    return emptyFeed;
   }
   const { data, error } = response;
   if (error) {
     if (error.code === 'PGRST202' || /get_public_training_feed/i.test(String(error.message || ''))) {
-      return { upcoming: [], recent: [] };
+      return emptyFeed;
     }
     console.warn('Öffentliche Trainingstermine konnten nicht geladen werden:', error);
-    return { upcoming: [], recent: [] };
+    return emptyFeed;
   }
   const normalize = item => ({
     ...item,
@@ -445,14 +450,20 @@ async function loadDatabasePublicTrainingFeed() {
     roundCount: Number(item?.roundCount) || 0,
     completedSetCount: Number(item?.completedSetCount) || 0
   });
+  const normalizeList = items => filterPublicTrainingFeedForSeason(Array.isArray(items) ? items.map(normalize) : []);
   return {
-    upcoming: filterPublicTrainingFeedForSeason(Array.isArray(data?.upcoming) ? data.upcoming.map(normalize) : []),
-    recent: filterPublicTrainingFeedForSeason(Array.isArray(data?.recent) ? data.recent.map(normalize) : [])
+    matchday: normalizeList(data?.matchday),
+    upcoming: normalizeList(data?.upcoming),
+    recent: normalizeList(data?.recent)
   };
 }
 
 async function refreshPublicTrainingFeed() {
-  publicTrainingFeed = await loadDatabasePublicTrainingFeed();
+  const request = ++publicTrainingFeedRequest;
+  const seasonId = selectedSeason?.id;
+  const feed = await loadDatabasePublicTrainingFeed();
+  if (request !== publicTrainingFeedRequest || selectedSeason?.id !== seasonId) return;
+  publicTrainingFeed = feed;
   invalidateSections(['start']);
   renderActiveSection();
 }
@@ -5557,6 +5568,8 @@ function getHomeFeedTimestamp(dateValue, timeValue) {
 }
 
 function getHomeTrainingTimestamp(training) {
+  const trainingAt = Date.parse(training.trainingAt);
+  if (Number.isFinite(trainingAt)) return trainingAt;
   if (!training.displayTime) return 0;
   const wallTime = getHomeFeedTimestamp(training.playedOn, training.displayTime);
   if (!wallTime) return 0;
@@ -5937,7 +5950,8 @@ function renderHomeNextMatches(now = Date.now()) {
   const nextMatchEntries = PADEL_DATA.matches
     .filter(match => !isCancelledMatch(match) && match.sieger === null && !matchday?.showsMatch?.(match.id))
     .map(match => ({ kind: 'match', match, timestamp: Date.parse(match.matchAt) }));
-  const nextTrainingEntries = publicTrainingFeed.upcoming
+  const nextTrainingEntries = [...publicTrainingFeed.matchday, ...publicTrainingFeed.upcoming]
+    .filter(training => !matchday?.showsTraining?.(training.sessionId))
     .map(training => ({ kind: 'training', training, timestamp: getHomeTrainingTimestamp(training) }));
   const nextEntries = [...nextMatchEntries, ...nextTrainingEntries]
     .filter(entry => entry.timestamp > now)
@@ -6011,7 +6025,9 @@ function renderHome() {
   const showMatchPosters = !isDetailEmbed && (!selectedSeason.hidden || selectedSeason.id === '2026-test');
   window.PadelHomeMatchday?.setPublicSeason(showMatchPosters ? {
     matches: PADEL_DATA.matches,
-    players: PADEL_DATA.players,
+    trainings: publicTrainingFeed.matchday,
+    players: PADEL_DATA.allPlayers || PADEL_DATA.players,
+    getTrainingTimestamp: getHomeTrainingTimestamp,
     getMatchLabel: getMatchDisplayLabel,
     renderAction: renderHomeMatchPosterAction
   } : null);
@@ -9498,6 +9514,9 @@ async function initApp() {
   }
 
   window.addEventListener('padel:training-data-changed', () => {
+    void refreshPublicTrainingFeed();
+  });
+  window.addEventListener('padel:home-matchday-date-changed', () => {
     void refreshPublicTrainingFeed();
   });
 

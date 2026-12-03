@@ -2289,6 +2289,15 @@
     .home-match-poster-team:last-child::before {
       clip-path: polygon(0 0, 100% 12%, 100% 100%, 0 88%);
     }
+    .home-match-poster-training {
+      --poster-team: var(--accent);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 8.75rem));
+      justify-content: center;
+      gap: clamp(0.35rem, 2vw, 1.3rem);
+      padding: clamp(0.2rem, 1.5vw, 0.75rem) 0 0;
+      list-style: none;
+    }
     .home-match-poster-player { min-width: 0; text-align: center; }
     .home-match-poster-profile { display: block; width: 100%; }
     .home-match-poster-portrait {

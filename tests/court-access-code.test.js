@@ -111,7 +111,7 @@ function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
   return { context, target };
 }
 
-test('Startseitenanzeige entfernt Codes beim Verbergen und Buchungsende', async () => {
+test('Startseitenanzeige entfernt Codes beim Verbergen und Ablauf', async () => {
   const { context, target } = ui();
   await context.loadHallAccessCodes();
   assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span><button/);
@@ -247,20 +247,20 @@ test('Trainings mit Hallenbuchung verwenden eine eigene Kennung, nicht die match
   }
 });
 
-test('sichtbare Spieltagsplakate laden je Partie den richtigen Hallencode ohne geöffnetes Konto', async () => {
-  const matchIds = [];
+test('sichtbare Spieltagsplakate laden den richtigen Hallencode für Partie und Training', async () => {
+  const requests = [];
   const { context, target } = ui({ invoke: async (_name, { body }) => {
-    matchIds.push(body.matchId);
+    requests.push({ ...body });
     return { data: { state: 'available', code: body.matchId === 'm1' ? '1234#' : '5678#', endsAt: subject.endsAt, refreshAt } };
   } });
   const card = { getClientRects: () => [{}] };
   target.closest = selector => selector === '.home-match-poster' ? card : null;
   const second = Object.defineProperties({}, Object.getOwnPropertyDescriptors(target));
-  second.dataset = { ...target.dataset, hallCodeMatch: 'm2' };
+  second.dataset = { ...target.dataset, hallCodeMatch: undefined, hallCodeTraining: '7' };
   context.document.getElementById = id => id === 'home-match-posters' ? { hidden: false } : { open: false };
   context.document.querySelectorAll = () => [target, second];
   await context.loadHallAccessCodes();
-  assert.deepEqual(matchIds, ['m1', 'm2']);
+  assert.deepEqual(requests, [{ matchId: 'm1' }, { trainingId: '7' }]);
   assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span>.*popovertarget="hall-code-tooltip-1"/);
   assert.match(second.innerHTML, /Code: <span data-hall-code-value>5678#<\/span>.*popovertarget="hall-code-tooltip-2"/);
 
@@ -313,7 +313,7 @@ test('PostgreSQL gibt Trainingscodes nur Teilnehmern und Admins bis zur Ergebnis
   } finally { await db.close(); }
 });
 
-test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis zur Plakatgrenze', {
+test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis zum Ablauf des Codezeitfensters', {
   skip: !process.env.PADEL_PGLITE_MODULE && 'Requires local PGlite'
 }, async () => {
   const { PGlite } = await import(pathToFileURL(process.env.PADEL_PGLITE_MODULE).href);
@@ -322,13 +322,15 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
     await db.exec(fs.readFileSync(require.resolve('./fixtures/court-booking-schema.sql'), 'utf8'));
     await db.exec(`
       alter table public.seasons add column tournament_mode text not null default 'none';
-      create table public.training_sessions (id bigint primary key, played_on date, display_time time, player_ids text[], status text);
+      create table public.training_sessions (id bigint primary key, played_on date, display_time time, player_ids text[], created_by uuid, status text);
       create function private.training_session_at(day date, start_time time) returns timestamptz
         language sql as $$ select (day + start_time) at time zone 'Europe/Berlin' $$;
-      create table private.court_bookings (id bigint, provider_booking_id uuid, starts_at timestamptz,
-        ends_at timestamptz, court_name text, cancelled_at timestamptz, match_id text, training_session_id bigint);
     `);
-    await db.exec(fs.readFileSync(require.resolve('../supabase/migrations/20261202170000_shared_matchday_hall_codes.sql'), 'utf8'));
+    for (const file of ['20261106190000_court_booking_workflow.sql', '20261106230000_court_access_code_subject.sql',
+      '20261111140000_training_court_bookings.sql', '20261202170000_shared_matchday_hall_codes.sql',
+      '20261203210000_matchday_hall_code_75_minutes.sql']) {
+      await db.exec(fs.readFileSync(require.resolve(`../supabase/migrations/${file}`), 'utf8'));
+    }
     const viewer = '00000000-0000-0000-0000-000000000001';
     await db.exec(`
       begin;
@@ -336,14 +338,17 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
       insert into public.seasons (id) values ('winter');
       insert into public.matches (id, season_id, match_at) values ('m1', 'winter', now());
       insert into public.match_players values ('m1','p1',1), ('m1','p2',1), ('m1','p3',2), ('m1','p4',2);
-      insert into private.court_bookings (id, provider_booking_id, starts_at, ends_at, court_name, match_id)
-      values (1, '${subject.providerId}', now(), now() + interval '90 minutes', 'CUPRA Indoor H1', 'm1');
+      insert into private.court_bookings (provider_booking_id, starts_at, ends_at, court_name, match_id, organizer, source_occurred_at)
+      values ('${subject.providerId}', now(), now() + interval '90 minutes', 'CUPRA Indoor H1', 'm1', 'Testgruppe', now());
       set request.jwt.claim.role = 'service_role';
     `);
     const read = async (id = viewer) => (await db.query("select public.get_court_access_code_subject('m1', $1) as value", [id])).rows[0].value;
     const booking = await read();
     assert.equal(booking.courtNumber, 'H1');
-    assert.equal(Date.parse(booking.endsAt) - Date.parse(booking.startsAt), 45 * 60_000);
+    assert.equal(Date.parse(booking.endsAt) - Date.parse(booking.startsAt), 75 * 60_000);
+    await db.exec("update private.court_bookings set ends_at = now() + interval '60 minutes'");
+    const shorterBooking = await read();
+    assert.equal(Date.parse(shorterBooking.endsAt) - Date.parse(shorterBooking.startsAt), 75 * 60_000);
     assert.equal(await read('00000000-0000-0000-0000-000000000002'), null);
     await db.exec("set request.jwt.claim.role = 'authenticated'");
     assert.equal(await read(), null);
@@ -352,9 +357,25 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
     await db.exec("delete from public.result_proposals; update private.court_bookings set court_name = 'Court 1'");
     assert.equal(await read(), null);
     await db.exec(`
-      update private.court_bookings set court_name = 'CUPRA Indoor H1', starts_at = now() - interval '45 minutes';
-      update public.matches set match_at = now() - interval '45 minutes';
+      update private.court_bookings set court_name = 'CUPRA Indoor H1', starts_at = now() - interval '75 minutes',
+        ends_at = now() + interval '15 minutes';
+      update public.matches set match_at = now() - interval '75 minutes';
     `);
     assert.equal(await read(), null);
+    await db.exec(`
+      update public.profiles set app_role = 'admin' where id = '${viewer}';
+      insert into public.training_sessions (id, played_on, display_time, status)
+      select 7, local_start::date, local_start::time, 'scheduled'
+      from (select (now() - interval '65 minutes') at time zone 'Europe/Berlin' as local_start) as start;
+      update private.court_bookings set match_id = null, training_session_id = 7,
+        starts_at = now() - interval '65 minutes', ends_at = now() - interval '5 minutes';
+      insert into private.court_access_codes (booking_id, code, phase) values (1, '1234#', 1);
+    `);
+    const cached = (await db.query(
+      "select public.claim_court_access_code_read('training:7', $1, '00000000-0000-0000-0000-000000000010') as value",
+      [viewer])).rows[0].value;
+    assert.equal(cached.state, 'available');
+    assert.equal(cached.code, '1234#');
+    assert.equal(Date.parse(cached.endsAt), Date.parse(booking.startsAt) + 10 * 60_000);
   } finally { await db.close(); }
 });

@@ -29,6 +29,7 @@
     bonusAnswers: new Map(),
     matchFloorPredictions: new Map(),
     leaderboard: [],
+    unrankedEntries: [],
     benchmarkLeaderboard: [],
     leaderboardReady: false,
     leaderboardError: null,
@@ -718,7 +719,8 @@
     const userId = state.session?.user?.id;
     if (!userId) return { entry: null, index: -1 };
     const index = state.leaderboard.findIndex(entry => entry.user_id === userId);
-    return { entry: index >= 0 ? state.leaderboard[index] : null, index };
+    const entry = index >= 0 ? state.leaderboard[index] : state.unrankedEntries.find(entry => entry.user_id === userId);
+    return { entry: entry || null, index };
   }
 
   function getHighestTiedPlace(leaderboard, index) {
@@ -860,7 +862,7 @@
           ${context ? `<p>${escapeHtml(context)}</p>` : ''}
         </div>
         <div class="prediction-overview-scoreline">
-          <div><div class="stat-main">${entry ? index + 1 : '–'}</div><div class="hint">Platz</div></div>
+          <div><div class="stat-main">${index >= 0 ? index + 1 : '–'}</div><div class="hint">Platz</div></div>
           <div><div class="stat-main">${formatCount(entry?.points)}</div><div class="hint">Punkte</div></div>
           <div>
             <div class="stat-main prediction-passive-points-value">
@@ -1819,8 +1821,9 @@
         if (fallback.error) throw fallback.error;
         leaderboard = fallback.data || [];
       }
-      // Benchmark-Konten zählen für keine Platzierung, kein Spitzenfeld und keine Abstände.
-      state.leaderboard = leaderboard.filter(entry => !entry.is_benchmark);
+      const accounts = leaderboard.filter(entry => !entry.is_benchmark);
+      state.leaderboard = accounts.filter(entry => Number(entry.predictions_count) > 0);
+      state.unrankedEntries = accounts.filter(entry => !Number(entry.predictions_count));
       state.benchmarkLeaderboard = leaderboard.filter(entry => entry.is_benchmark);
       state.leaderboardReady = true;
       state.leaderboardError = null;
