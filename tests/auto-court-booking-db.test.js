@@ -27,10 +27,17 @@ test('automatic training and league booking assignment, exclusions and half-hour
     await db.exec(migration('20261209110000_lucky_star_court_names.sql'));
     await db.exec(migration('20261209120000_manual_court_booking_confirmations.sql'));
     await db.exec(migration('20261209130000_auto_assign_private_training_bookings.sql'));
+    await db.exec(migration('20261209140000_training_participant_court_bookings.sql'));
     await db.exec(`set request.jwt.claim.role = 'service_role';
       set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
-      insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'p1@example.com', now());
-      insert into public.profiles values ('00000000-0000-0000-0000-000000000001', 'p1', 'player');
+      insert into auth.users values
+        ('00000000-0000-0000-0000-000000000001', 'p1@example.com', now()),
+        ('00000000-0000-0000-0000-000000000002', 'p2@example.com', now()),
+        ('00000000-0000-0000-0000-000000000003', 'p3@example.com', now());
+      insert into public.profiles values
+        ('00000000-0000-0000-0000-000000000001', 'p1', 'player'),
+        ('00000000-0000-0000-0000-000000000002', 'p2', 'player'),
+        ('00000000-0000-0000-0000-000000000003', 'p3', 'player');
       insert into public.seasons (id, results_entry_enabled, label) values ('test', true, 'Test');
       insert into public.leagues values ('test', 'liga', 'Liga');`);
     const addMatch = async (number, time, extra = {}) => {
@@ -124,6 +131,30 @@ test('automatic training and league booking assignment, exclusions and half-hour
     assert.deepEqual((await trainingDayBookings()).rows, [], 'linked booking leaves the inbox');
     const oneAlreadyBooked = await recordManual('training-ambiguous-booked', sameStart, 'Privater Bucher', 'H2');
     assert.equal(await trainingLink(oneAlreadyBooked.bookingId), null, 'an already booked training still counts');
+
+    await db.exec(`update public.training_sessions
+      set created_by = '00000000-0000-0000-0000-000000000001', player_ids = array['p1', 'p2', 'p4', 'p5']
+      where id in (103, 104, 105);
+      set role authenticated;
+      set request.jwt.claim.role = 'authenticated';
+      set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';`);
+    const assignTraining = (trainingId, bookingId) => db.query(
+      'select public.assign_court_booking_to_training($1, $2)', [trainingId, bookingId]
+    );
+    await assert.rejects(assignTraining(104, oneAlreadyBooked.bookingId), /nicht zur Platzzuordnung verfügbar/);
+    await db.exec("set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';");
+    await assert.rejects(assignTraining(103, oneAlreadyBooked.bookingId), /bereits eine Platzbuchung/);
+    await assert.rejects(assignTraining(105, oneAlreadyBooked.bookingId), /Termin und Platzbuchung stimmen nicht überein/);
+    await assignTraining(104, oneAlreadyBooked.bookingId);
+    await assignTraining(104, oneAlreadyBooked.bookingId);
+    assert.deepEqual((await trainingDayBookings()).rows, [], 'a participant can move the booking from the inbox to their training');
+    await db.exec(`reset role;
+      set request.jwt.claim.role = 'service_role';
+      set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';`);
+    assert.equal(await trainingLink(oneAlreadyBooked.bookingId), 104);
+    assert.equal(await trainingLink(ambiguousTraining.bookingId), 103, 'the other training keeps its own booking');
+    assert.equal((await db.query(`select has_function_privilege('anon',
+      'public.assign_court_booking_to_training(bigint,bigint)', 'execute') as allowed`)).rows[0].allowed, false);
 
     const laterTraining = await recordManual('training-later', '2099-12-22T11:30:00Z', 'Privater Bucher');
     assert.equal(await trainingLink(laterTraining.bookingId), null, 'only an exact start time matches');

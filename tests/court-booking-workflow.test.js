@@ -170,6 +170,54 @@ test('clicking the selected booking collapses its match choices, while another b
   assert.deepEqual(calls.at(-1), ['replacement', 2]);
 });
 
+test('a participant can select and confirm a booking for their existing training', async () => {
+  const booking = { booking_id: 7, court_name: 'Halle', starts_at: '2099-12-20T11:30:00Z', ends_at: '2099-12-20T13:00:00Z' };
+  const training = { session_id: 21, training_number: 4, played_on: '2099-12-20', display_time: '12:30:00',
+    status: 'scheduled', player_ids: ['participant'], created_by_me: false };
+  const panel = {};
+  const confirmButton = { focus() { this.focused = true; } };
+  const writes = [];
+  const context = vm.createContext({
+    state: {
+      profile: { player_id: 'participant', app_role: 'player' }, session: { user: {} }, playerToolsReady: true,
+      courtBookings: [booking],
+      trainingTasks: [training, { ...training, session_id: 22, player_ids: ['other'] },
+        { ...training, session_id: 23, display_time: '13:00:00' }],
+      client: { rpc: async (name, payload) => { writes.push([name, { ...payload }]); return {}; } }
+    },
+    document: { getElementById: () => panel, querySelector: () => confirmButton },
+    window: { dispatchEvent() {} }, CustomEvent: class {},
+    pendingCourtSlot: null, replacementCancellationTask: null, courtAccountRequested: false,
+    renderCourtMatchSelection() {}, setAuthMessage() {}, refresh() {},
+    escapeHtml: String, getPlayerName: String, formatMatchAt: String, formatTaskDate: String,
+    getLeagueLabel: String, getTaskLeagueLabel: String, isTrainingGuestKey: () => false,
+    isPlayerAccount: () => true, courtSelectableTasks: () => []
+  });
+  const selectionSource = account.slice(account.indexOf('  function canManageTraining('),
+    account.indexOf('  function renderCourtMatchSelection('));
+  const actionSource = account.slice(account.indexOf('  async function linkTrainingCourtBooking('),
+    account.indexOf('  function chooseCourtMatch('));
+  const dateSource = account.slice(account.indexOf('  function getMatchAtTimestamp('),
+    account.indexOf('  function buildMatchAtValue('));
+  const clickSource = account.slice(account.indexOf('      const trainingCourtSelect ='),
+    account.indexOf('      const courtSelect ='));
+  vm.runInContext(`${dateSource}${selectionSource}${actionSource}
+    async function clickTraining(target) {
+      const event = { target: { closest: selector => target[selector] } };
+      ${clickSource}
+    }`, context);
+  context.pendingCourtSlot = context.courtBookingSlot(booking);
+  context.renderCourtBookingInbox();
+  assert.match(panel.innerHTML, /data-court-training-select="21"/);
+  assert.doesNotMatch(panel.innerHTML, /data-court-training-select="2[23]"/);
+  await context.clickTraining({ '[data-court-training-select]': { dataset: { courtTrainingSelect: '21' } } });
+  assert.match(panel.innerHTML, /data-court-training-select="21" aria-pressed="true"/);
+  assert.equal(confirmButton.focused, true);
+  assert.equal(writes.length, 0, 'selecting the training does not save before confirmation');
+  await context.clickTraining({ '[data-court-training-link]': confirmButton });
+  assert.deepEqual(writes, [['assign_court_booking_to_training', { p_session_id: 21, p_court_booking_id: 7 }]]);
+});
+
 test('court and racket confirmation share one exact booking message', () => {
   const source = ['describeRacketCheck', 'describeRacketBooking', 'getBookedCourtNumber', 'getCourtBookingWindow', 'describeCourtAndRacket']
     .map(name => account.match(new RegExp(` {2}function ${name}\\([\\s\\S]*?\\n {2}\\}\\n`))?.[0])
@@ -205,27 +253,37 @@ test('court and racket confirmation share one exact booking message', () => {
   assert.match(account, /bookingInput\.value = ''[\s\S]*delete target\.dataset\.courtBookingFrom/);
 });
 
-test('Kontokarten zeigen den Buchungsstatus auch bei Hallenbuchungen ohne Codefeld', () => {
+test('Kontokarten zeigen den Buchungsstatus und den Code bei passenden terminierten Hallenpartien', () => {
   const renderer = account.slice(account.indexOf('  function renderResultTaskCard('), account.indexOf('  function renderResultTaskGroups('));
   const trainingRenderer = account.slice(account.indexOf('  function renderScheduledTrainingTaskCard('), account.indexOf('  function renderTrainingTaskCard('));
+  const courtNumber = account.slice(account.indexOf('  function getBookedCourtNumber('), account.indexOf('  function getCourtBookingWindow('));
   const context = vm.createContext({ state: { courtBookings: [] }, escapeHtml: String,
     getTaskLeagueLabel: () => 'Liga', getTaskMatchLabel: () => 'Partie', renderResultTaskStatus: () => '',
-    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '',
-    formatTaskDate: () => '', getTrainingTaskTimestamp: () => 0, renderTrainingParticipants: () => '', renderScheduledTrainingForm: () => '' });
-  vm.runInContext(renderer + trainingRenderer, context);
+    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '', getMatchAtTimestamp: Date.parse,
+    formatTaskDate: () => '', getTrainingTaskTimestamp: () => 0, renderTrainingParticipants: () => '',
+    renderScheduledTrainingForm: () => '', canManageTraining: () => false });
+  vm.runInContext(courtNumber + renderer + trainingRenderer, context);
   const task = { match_id: 'm1', match_at: '2099-11-13T11:00:00Z', my_team: 1, task_type: 'enter' };
   const training = { session_id: 7, player_ids: [] };
   for (const courtName of ['CUPRA Indoor H2', 'Court 10', null]) {
     context.state.courtBookings = courtName ? [
-      { match_id: 'm1', court_name: courtName, ends_at: '2099-11-13T12:00:00Z' },
+      { booking_id: 1, match_id: 'm1', court_name: courtName, starts_at: task.match_at, ends_at: '2099-11-13T12:00:00Z' },
       { training_session_id: 7, court_name: courtName, ends_at: '2099-11-13T12:00:00Z' }
     ] : [];
-    for (const html of [context.renderResultTaskCard(task, 'future'), context.renderScheduledTrainingTaskCard(training, 'future')]) {
-      assert.doesNotMatch(html, /hall-code/);
+    const matchCard = context.renderResultTaskCard(task, 'future');
+    const trainingCard = context.renderScheduledTrainingTaskCard(training, 'future');
+    for (const html of [matchCard, trainingCard]) {
       assert.match(html, /data-racket-status=/);
       assert.equal(html.includes('Platzbuchung steht aus.'), !courtName);
     }
+    assert.equal(matchCard.includes('data-hall-code-surface="account-match"'), courtName === 'CUPRA Indoor H2');
+    assert.doesNotMatch(trainingCard, /hall-code/);
   }
+
+  context.state.courtBookings = [{ booking_id: 1, match_id: 'm1', court_name: 'Indoor H2', starts_at: task.match_at }];
+  assert.doesNotMatch(context.renderResultTaskCard(task, 'past'), /hall-code/);
+  assert.doesNotMatch(context.renderResultTaskCard({ ...task, my_team: null }, 'future'), /hall-code/);
+  assert.doesNotMatch(context.renderResultTaskCard({ ...task, match_at: '2099-11-13T12:00:00Z' }, 'future'), /hall-code/);
 });
 
 test('all affected players receive the same two-action cancellation modal', () => {

@@ -463,15 +463,17 @@
     }
   }
 
+  function hideHallCode(target) {
+    target.textContent = '';
+    delete target.dataset.hallCodeState;
+    target.hidden = true;
+  }
+
   function clearHallAccessCodes() {
     hallCodeRun++;
     window.clearTimeout(hallCodeTimer);
     hallCodeTimer = null;
-    document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]').forEach(target => {
-      target.textContent = '';
-      delete target.dataset.hallCodeState;
-      target.hidden = true;
-    });
+    document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]').forEach(hideHallCode);
   }
 
   function renderAvailableHallCode(target, code) {
@@ -495,13 +497,19 @@
       clearHallAccessCodes();
       return;
     }
-    // Das Codefeld selbst startet mit `hidden`; sichtbar sein muss die zugehörige
-    // Spieltagskarte, sonst würde der Startseiten-Code nie geladen.
+    // Das Codefeld startet ausgeblendet. Für den Abruf zählt die Sichtbarkeit der Karte.
     const visible = target => {
-      if (target.dataset.hallCodeSurface !== 'home-poster') return false;
-      const card = target.closest?.('.home-match-poster') || target.parentElement;
-      return document.getElementById('home-match-posters')?.hidden === false
-        && (!card?.getClientRects || card.getClientRects().length > 0);
+      const { hallCodeSurface } = target.dataset;
+      if (hallCodeSurface === 'account-match') {
+        return document.getElementById('auth-dialog')?.open
+          && target.closest('.result-task-card')?.getClientRects().length > 0;
+      }
+      if (hallCodeSurface === 'home-poster') {
+        const card = target.closest('.home-match-poster');
+        return document.getElementById('home-match-posters')?.hidden === false
+          && card?.getClientRects().length > 0;
+      }
+      return false;
     };
     const targets = [...document.querySelectorAll('[data-hall-code-match], [data-hall-code-training]')].filter(visible);
     let nextRefresh = Number.POSITIVE_INFINITY;
@@ -509,15 +517,15 @@
       const active = () => run === hallCodeRun && state.session?.user?.id === userId
         && target.isConnected && visible(target) && !document.hidden;
       if (!active()) return;
-      if (!(Number(target.dataset.hallCodeUntil) > Date.now())) {
-        target.textContent = '';
-        target.hidden = true;
+      const { hallCodeMatch: matchId, hallCodeTraining: trainingId, hallCodeCourt, hallCodeUntil, hallCodeBooking } = target.dataset;
+      const expiresAt = Number(hallCodeUntil);
+      if (!(expiresAt > Date.now())) {
+        hideHallCode(target);
         continue;
       }
       target.hidden = false;
-      const { hallCodeMatch: matchId, hallCodeTraining: trainingId, hallCodeCourt, hallCodeUntil } = target.dataset;
       const subject = trainingId ? `training:${trainingId}` : `match:${matchId}`;
-      const key = `${subject}:${hallCodeCourt || ''}:${hallCodeUntil}`;
+      const key = `${subject}:${hallCodeCourt || ''}:${hallCodeUntil}:${hallCodeBooking || ''}`;
       let cached = hallCodeCache.get(key);
       if (!cached || cached.until <= Date.now()) {
         target.dataset.hallCodeState = 'loading';
@@ -546,11 +554,9 @@
       }
       if (!active()) return;
       const result = cached.result;
-      const until = Math.min(Number(target.dataset.hallCodeUntil), Date.parse(result?.endsAt));
-      if (result?.state === 'none' || !(Number(target.dataset.hallCodeUntil) > Date.now())) {
-        target.textContent = '';
-        delete target.dataset.hallCodeState;
-        target.hidden = true;
+      const until = Math.min(expiresAt, Date.parse(result?.endsAt));
+      if (result?.state === 'none' || !(expiresAt > Date.now())) {
+        hideHallCode(target);
       } else if (result?.state === 'available' && /^\d{4}#$/.test(result.code) && until > Date.now()) {
         target.dataset.hallCodeState = 'available';
         // Der Code ist oben auf vier Ziffern und # geprüft.
@@ -559,11 +565,12 @@
       } else if (result?.state === 'pending') {
         target.dataset.hallCodeState = 'loading';
         target.textContent = 'Code wird geladen …';
-        nextRefresh = Math.min(nextRefresh, cached.until);
+        nextRefresh = Math.min(nextRefresh, cached.until, expiresAt);
       } else {
         target.dataset.hallCodeState = 'unavailable';
         target.textContent = 'Code gerade nicht verfügbar';
-        // A failure is retried only on a new user view, not by endless polling.
+        // Nach einem Fehler nur die Anzeige zum Ablauf entfernen.
+        nextRefresh = Math.min(nextRefresh, expiresAt);
       }
     }
     if (Number.isFinite(nextRefresh) && run === hallCodeRun) {
@@ -1392,6 +1399,11 @@
     const isWaiting = task.task_type === 'waiting';
     const hasAuthenticatedPlayer = [1, 2].includes(Number(task.my_team));
     const linkedBooking = state.courtBookings.find(booking => booking.match_id === task.match_id);
+    const startsAt = getMatchAtTimestamp(task.match_at);
+    const court = getBookedCourtNumber(linkedBooking?.court_name);
+    const canShowHallCode = groupKey === 'future' && task.task_type === 'enter' && startsAt > Date.now()
+      && (hasAuthenticatedPlayer || state.profile?.app_role === 'admin')
+      && /^H[1-4]$/.test(court) && Date.parse(linkedBooking.starts_at) === startsAt;
     return `<div class="result-task-wrap">
       <article class="account-task-card result-task-card${hasAuthenticatedPlayer ? ' has-authenticated-player' : ''}${isActionable ? ' is-actionable' : ''}${isWaiting ? ' is-waiting' : ''}" data-result-task-match="${escapeHtml(task.match_id)}">
         <div class="account-task-meta">
@@ -1403,6 +1415,7 @@
         ${groupKey === 'future' ? `<div class="result-card-resources">
           <div class="racket-status" data-racket-status="match:${escapeHtml(task.match_id)}" data-racket-starts-at="${Date.parse(task.match_at) || 0}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>
           ${linkedBooking ? '' : '<div class="court-booking-missing">Platzbuchung steht aus.</div>'}
+          ${canShowHallCode ? `<div class="hall-code" data-hall-code-surface="account-match" data-hall-code-match="${escapeHtml(task.match_id)}" data-hall-code-court="${court}" data-hall-code-booking="${escapeHtml(linkedBooking.booking_id)}" data-hall-code-until="${startsAt}" role="status" aria-live="polite" hidden></div>` : ''}
         </div>` : ''}
         ${renderResultTaskBody(task, groupKey)}
         ${typeof window !== 'undefined' ? window.PadelLiveTicker?.renderGameAssignment(task.match_id) || '' : ''}
@@ -1489,6 +1502,7 @@
     });
     syncDateTimeHints(document.getElementById('result-task-list'));
     void loadRacketStatuses();
+    if (document.getElementById('auth-dialog')?.open) void loadHallAccessCodes();
     maybeShowAccountTaskPrompt();
   }
 
@@ -1499,10 +1513,19 @@
       && (!task.match_at || getMatchAtTimestamp(task.match_at) > Date.now()));
   }
 
-  function courtSelectableTrainings() {
+  function canManageTraining(task) {
+    return task.created_by_me || state.profile?.app_role === 'admin';
+  }
+
+  function courtSelectableTrainings(slot) {
+    const playerId = state.profile?.player_id;
     return state.trainingTasks.filter(task => task.status === 'scheduled'
-      && getTrainingTaskTimestamp(task, 0) > Date.now()
-      && (task.created_by_me || state.profile?.app_role === 'admin'))
+      && (canManageTraining(task) ? getTrainingTaskTimestamp(task, 0) > Date.now() : (
+        slot?.reserved && slot.bookingId && playerId && task.player_ids.includes(playerId)
+        && Date.parse(slot.start) > Date.now()
+        && task.played_on === slot.date && String(task.display_time).slice(0, 5) === slot.time
+        && !state.courtBookings.some(booking => String(booking.training_session_id) === String(task.session_id))
+      )))
       .sort((a, b) => getTrainingTaskTimestamp(a) - getTrainingTaskTimestamp(b));
   }
 
@@ -1536,12 +1559,12 @@
     if (isPlayerAccount() && (state.playerToolsLoading || !state.playerToolsReady)) {
       return '<p class="hint">Partien werden geladen …</p>';
     }
-    const trainings = courtSelectableTrainings();
+    const trainings = courtSelectableTrainings(pendingCourtSlot);
     const trainingOptions = `<button type="button" class="secondary-button secondary-button--with-icon court-training-add" data-court-training-select="new">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
         <span>Training hinzufügen</span>
       </button>`
-      + trainings.map(task => `<button type="button" class="secondary-button match-card is-already-scheduled" data-court-training-select="${escapeHtml(task.session_id)}">
+      + trainings.map(task => `<button type="button" class="secondary-button match-card is-already-scheduled" data-court-training-select="${escapeHtml(task.session_id)}"${canManageTraining(task) ? '' : ` aria-pressed="${String(task.session_id) === pendingCourtSlot?.trainingToLinkId}"`}>
         <span class="account-task-meta"><span class="match-meta">Training · Partie ${escapeHtml(task.training_number || task.session_id)}</span><span class="account-task-status">${escapeHtml(formatTaskDate(task.played_on, task.display_time))}</span></span>
         <span class="match-team court-training-players">${task.player_ids.map(playerId => {
           const isAuthenticated = playerId === state.profile?.player_id;
@@ -1574,6 +1597,9 @@
     }
     const bookings = state.courtBookings.filter(booking => !booking.match_id && !booking.training_session_id && Date.parse(booking.ends_at) > Date.now());
     const isChoosingMatch = Boolean(pendingCourtSlot?.reserved && !replacementCancellationTask);
+    const trainingToLink = isChoosingMatch && pendingCourtSlot.trainingToLinkId
+      ? courtSelectableTrainings(pendingCourtSlot).find(task => String(task.session_id) === pendingCourtSlot.trainingToLinkId)
+      : null;
     panel.hidden = !state.session?.user || (!bookings.length && !replacementCancellationTask && !isChoosingMatch);
     if (panel.hidden) return;
     panel.innerHTML = `<h3>${replacementCancellationTask ? 'Neue Platzbuchung zuordnen' : 'Gebuchte Plätze'}</h3>
@@ -1587,6 +1613,7 @@
             <button type="button" class="text-link" data-court-selection-cancel>Auswahl verwerfen</button>
           </div>
           <div class="court-account-selection-options">${renderCourtMatchOptions()}</div>
+          ${trainingToLink ? '<button type="button" class="primary-button" data-court-training-link>Platzbuchung verknüpfen</button>' : ''}
         </div>` : ''}
       ${replacementCancellationTask ? '<button type="button" class="text-link" data-court-replacement-cancel>Abbrechen</button>' : ''}`;
   }
@@ -1705,6 +1732,36 @@
     setAuthMessage(slot.reserved
       ? 'Gebuchte Zeit übernommen. Bitte die Teilnehmer prüfen und die Platzzuordnung mit dem Training speichern.'
       : 'Zeit übernommen. Bitte die Teilnehmer prüfen und das Training speichern. Der Platz ist noch nicht reserviert.');
+  }
+
+  async function linkTrainingCourtBooking(button) {
+    const slot = pendingCourtSlot;
+    if (!slot?.trainingToLinkId || !courtSelectableTrainings(slot).some(task => String(task.session_id) === slot.trainingToLinkId)) {
+      setAuthMessage('Diese Platzbuchung kann dem Training nicht mehr zugeordnet werden.', 'error');
+      return;
+    }
+    button.disabled = true;
+    setAuthMessage('Platzbuchung wird zugeordnet …');
+    try {
+      const { error } = await state.client.rpc('assign_court_booking_to_training', {
+        p_session_id: Number(slot.trainingToLinkId),
+        p_court_booking_id: slot.bookingId
+      });
+      if (error) throw error;
+      if (pendingCourtSlot === slot) {
+        pendingCourtSlot = null;
+        courtAccountRequested = false;
+        renderCourtMatchSelection();
+        renderCourtBookingInbox();
+      }
+      setAuthMessage('Platzbuchung wurde dem Training zugeordnet.', 'success');
+      await refresh();
+      window.dispatchEvent(new CustomEvent('padel:training-data-changed'));
+    } catch (error) {
+      setAuthMessage(getFriendlyAuthError(error), 'error');
+    } finally {
+      button.disabled = false;
+    }
   }
 
   function chooseCourtMatch(slot) {
@@ -2398,7 +2455,7 @@
   }
 
   function renderScheduledTrainingForm(task, due) {
-    const canManage = task.created_by_me || state.profile?.app_role === 'admin';
+    const canManage = canManageTraining(task);
     const linkedBooking = state.courtBookings.find(booking => String(booking.training_session_id) === String(task.session_id));
     return `<form class="training-form training-alternative-form scheduled-training-form${due ? ' is-result-entry' : ''}" data-training-scheduled="${escapeHtml(task.session_id)}" ${due ? '' : 'hidden'}>
       <input type="hidden" name="courtBookingId" value="${linkedBooking?.booking_id || ''}">
@@ -2426,7 +2483,7 @@
   function renderScheduledTrainingTaskCard(task, groupKey) {
     const due = groupKey === 'past';
     const linkedBooking = state.courtBookings.find(booking => String(booking.training_session_id) === String(task.session_id));
-    const canManage = task.created_by_me || state.profile?.app_role === 'admin';
+    const canManage = canManageTraining(task);
     const hasAuthenticatedPlayer = Boolean(state.profile?.player_id && task.player_ids.includes(state.profile.player_id));
     return `<article class="account-task-card training-task-card scheduled-training-card${hasAuthenticatedPlayer ? ' has-authenticated-player' : ''}${due ? ' is-actionable' : ''}">
       <div class="account-task-meta">
@@ -2807,6 +2864,7 @@
     updateAuthMailCooldown();
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
     if (!dialog.open) dialog.showModal();
+    void loadHallAccessCodes();
     void init().then(() => {
       void loadCourtAccessHealth();
       // Konto-Spielkarten werden zehn Minuten wiederverwendet; Aktionen und Fehler-Retry laden weiterhin sofort neu.
@@ -4184,7 +4242,20 @@ Dein Hanako-Leben-Squad`;
       const trainingCourtOpen = event.target.closest('[data-court-training-open]');
       if (trainingCourtOpen) { openTrainingCourtAvailability(trainingCourtOpen); return; }
       const trainingCourtSelect = event.target.closest('[data-court-training-select]');
-      if (trainingCourtSelect && pendingCourtSlot) { applyTrainingCourtSlot(trainingCourtSelect.dataset.courtTrainingSelect, pendingCourtSlot); return; }
+      if (trainingCourtSelect && pendingCourtSlot) {
+        const sessionId = trainingCourtSelect.dataset.courtTrainingSelect;
+        const task = courtSelectableTrainings(pendingCourtSlot).find(item => String(item.session_id) === sessionId);
+        if (task && !canManageTraining(task)) {
+          pendingCourtSlot = { ...pendingCourtSlot, trainingToLinkId: sessionId };
+          renderCourtBookingInbox();
+          document.querySelector('[data-court-training-link]')?.focus();
+        } else {
+          applyTrainingCourtSlot(sessionId, pendingCourtSlot);
+        }
+        return;
+      }
+      const trainingCourtLink = event.target.closest('[data-court-training-link]');
+      if (trainingCourtLink) { await linkTrainingCourtBooking(trainingCourtLink); return; }
       const courtSelect = event.target.closest('[data-court-match-select]');
       if (courtSelect && pendingCourtSlot) { applyCourtSlot(courtSelect.dataset.courtMatchSelect, pendingCourtSlot); return; }
       const bookedCourtSelect = event.target.closest('[data-court-booking-select]');
@@ -4676,6 +4747,8 @@ Dein Hanako-Leben-Squad`;
       window.setTimeout(maybeShowAccountTaskPrompt, 0);
     }, true);
     document.getElementById('auth-dialog')?.addEventListener('close', () => {
+      document.querySelectorAll('[data-hall-code-surface="account-match"]').forEach(hideHallCode);
+      void loadHallAccessCodes();
       keepAccountOpenAfterLogin = false;
       shouldOpenAccountFromLink = false;
       pendingCourtSlot = null;

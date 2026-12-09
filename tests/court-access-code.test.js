@@ -92,6 +92,7 @@ function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
   const source = fs.readFileSync(require.resolve('../js/account.js'), 'utf8');
   const target = {
     innerHTML: '', hidden: true, isConnected: true,
+    closest: () => ({ getClientRects: () => [{}] }),
     get textContent() { return this.innerHTML.replace(/<[^>]*>/g, ''); },
     set textContent(value) { this.innerHTML = value; },
     querySelector(selector) {
@@ -107,7 +108,7 @@ function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
   window: { clearTimeout: () => {}, setTimeout: () => 1 }, hallCodeRun: 0, hallCodeTimer: null,
   hallCodeCacheUser: null, hallCodeTooltipId: 0, hallCodeCache: new Map(), hallCodeRequests: new Map() };
   vm.createContext(context);
-  vm.runInContext(source.slice(source.indexOf('  function clearHallAccessCodes()'), source.indexOf('  function getProfileDisplayName()')), context);
+  vm.runInContext(source.slice(source.indexOf('  function hideHallCode('), source.indexOf('  function getProfileDisplayName()')), context);
   return { context, target };
 }
 
@@ -125,13 +126,27 @@ test('Startseitenanzeige entfernt Codes beim Verbergen und Ablauf', async () => 
   assert.equal(target.hidden, true);
 });
 
-test('ein geöffnetes Konto löst keinen Hallencode-Abruf aus', async () => {
-  const { context, target } = ui({ surface: null, invoke: async () => {
-    assert.fail('Ein Konto-Codefeld darf keinen Abruf auslösen.');
+test('Hallencodes im Konto werden erst bei geöffneter Partiekarte geladen und enden zum Spielbeginn', async () => {
+  const requests = [];
+  const { context, target } = ui({ surface: 'account-match', invoke: async (_name, { body }) => {
+    requests.push({ ...body });
+    return { data: { state: 'available', code: '1234#', endsAt: subject.endsAt, refreshAt } };
   } });
+  const dialog = { open: false };
+  target.dataset.hallCodeUntil = String(Date.parse(subject.startsAt));
+  target.dataset.hallCodeBooking = '1';
+  context.document.getElementById = () => dialog;
   await context.loadHallAccessCodes();
   assert.equal(target.hidden, true);
-  assert.equal(target.innerHTML, '');
+  assert.deepEqual(requests, []);
+  dialog.open = true;
+  await context.loadHallAccessCodes();
+  assert.match(target.innerHTML, /data-hall-code-value>1234#/);
+  assert.deepEqual(requests, [{ matchId: 'm1' }]);
+  target.dataset.hallCodeUntil = '1';
+  await context.loadHallAccessCodes();
+  assert.equal(target.hidden, true);
+  assert.equal(target.textContent, '');
 });
 
 test('Antworten einer vorherigen Kontositzung erscheinen nicht nach einem Kontowechsel', async () => {
@@ -328,7 +343,8 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
     `);
     for (const file of ['20261106190000_court_booking_workflow.sql', '20261106230000_court_access_code_subject.sql',
       '20261111140000_training_court_bookings.sql', '20261202170000_shared_matchday_hall_codes.sql',
-      '20261203210000_matchday_hall_code_75_minutes.sql', '20261209110000_lucky_star_court_names.sql']) {
+      '20261203210000_matchday_hall_code_75_minutes.sql', '20261209110000_lucky_star_court_names.sql',
+      '20261209235000_account_match_hall_codes.sql']) {
       await db.exec(fs.readFileSync(require.resolve(`../supabase/migrations/${file}`), 'utf8'));
     }
     const viewer = '00000000-0000-0000-0000-000000000001';
@@ -351,6 +367,21 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
     const shorterBooking = await read();
     assert.equal(Date.parse(shorterBooking.endsAt) - Date.parse(shorterBooking.startsAt), 75 * 60_000);
     assert.equal(await read('00000000-0000-0000-0000-000000000002'), null);
+    const [participant, outsider, admin] = [2, 3, 4].map(number => `00000000-0000-0000-0000-00000000000${number}`);
+    await db.exec(`
+      insert into public.profiles values ('${participant}', 'p1', 'player'),
+        ('${outsider}', 'unrelated', 'player'), ('${admin}', null, 'admin');
+      update private.court_bookings set starts_at = now() + interval '1 day', ends_at = now() + interval '25 hours';
+      update public.matches set match_at = now() + interval '1 day';
+    `);
+    assert.equal((await read(participant)).courtNumber, 'H1');
+    assert.equal((await read(admin)).courtNumber, 'H1');
+    assert.equal(await read(outsider), null);
+    assert.equal(await read(), null);
+    await db.exec(`
+      update private.court_bookings set starts_at = now(), ends_at = now() + interval '60 minutes';
+      update public.matches set match_at = now();
+    `);
     await db.exec("set request.jwt.claim.role = 'authenticated'");
     assert.equal(await read(), null);
     await db.exec("set request.jwt.claim.role = 'service_role'; insert into public.result_proposals values ('m1', 'pending')");
