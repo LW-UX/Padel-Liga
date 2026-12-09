@@ -1,10 +1,15 @@
 # Schnittstelle für Playtomic-Buchungsmails
 
-Die Mailverarbeitung ist von der Konto- und Terminierungslogik getrennt. Sie
-übergibt ausschließlich normalisierte Buchungsereignisse und eine gegebenenfalls
-erkannte äußere Zuordnungsanweisung an die service-role-RPC
-`record_court_booking_with_match`. Diese verwendet für den eigentlichen Import
-weiterhin `record_court_booking`.
+Der reguläre Import übergibt normalisierte Buchungsereignisse und eine
+gegebenenfalls erkannte äußere Zuordnungsanweisung an
+`record_court_booking_with_match`. Normale Weiterleitungen von anderen
+authentifizierten Absendern verwenden `record_manual_court_booking_confirmation`.
+Dieser Weg akzeptiert neue zukünftige Bestätigungen und ordnet sie dem einzigen
+bereits geplanten Training mit exakt gleichem Start zu, sofern es noch keine aktive
+Platzbuchung hat. In allen anderen Fällen bleibt die Buchung im Konto auswählbar.
+Der Import übernimmt die folgenden Buchungsdaten ohne Stornierungskennzeichen,
+Absenderadresse oder Partieanweisung. Beide RPCs verwenden `record_court_booking`
+für den eigentlichen Import.
 
 ## Eingabe
 
@@ -41,7 +46,7 @@ Absender, Empfänger und Anhänge werden nicht in der Liga-Datenbank gespeichert
 
 - Eine aktive Buchung erscheint angemeldeten Spielern als zuordenbarer Slot.
 - Beim Terminieren wird sie atomar genau einer Partie zugeordnet.
-- Ohne äußere Anweisung verknüpft `Headsquare United` eine noch freie zukünftige Buchung mit einer offenen, vollständig besetzten Liga- oder Cup-Partie eines aktiven Wettbewerbs am selben Berliner Tag innerhalb einschließlich ±15 Minuten. Passen mehrere Partien, gewinnt die zeitlich nächste, bei gleichem Abstand die frühere. Nur identische am besten passende Termine bleiben unverknüpft. Beim Speichern eines Partietermins wird auch eine bereits vorhandene passende freie Buchung berücksichtigt. Bereits verknüpfte Partie und Buchung bleiben ein festes Paar und zählen bei weiteren Eingängen nicht als Kandidaten. Eine zweite passende freie Buchung wird der zweiten noch ungebuchten Terminierung zugeordnet, unabhängig von deren Eingangsreihenfolge und auch bei identischem Beginn. Trainings, aktive Zuordnungen, abgeschlossene Partien und offene Ergebnisvorschläge bleiben von der Automatik ausgeschlossen. Es gibt keine zusätzliche Einschränkung auf Partien des Weiterleiters. Der Beginn der Buchung wird als Partietermin gespeichert. Wiederholte Mails lassen die Zuordnung unverändert und können einen zuvor fehlgeschlagenen internen Schlägerabgleich erneut anstoßen.
+- Beim regulären Import ohne äußere Anweisung verknüpft `Headsquare United` eine noch freie zukünftige Buchung mit einer offenen, vollständig besetzten Liga- oder Cup-Partie eines aktiven Wettbewerbs am selben Berliner Tag innerhalb einschließlich ±15 Minuten. Passen mehrere Partien, gewinnt die zeitlich nächste, bei gleichem Abstand die frühere. Nur identische am besten passende Termine bleiben unverknüpft. Beim Speichern eines Partietermins wird auch eine bereits vorhandene passende freie Buchung berücksichtigt. Bereits verknüpfte Partie und Buchung bleiben ein festes Paar und zählen bei weiteren Eingängen nicht als Kandidaten. Eine zweite passende freie Buchung wird der zweiten noch ungebuchten Terminierung zugeordnet, unabhängig von deren Eingangsreihenfolge und auch bei identischem Beginn. Trainings, aktive Zuordnungen, abgeschlossene Partien und offene Ergebnisvorschläge bleiben von der Automatik ausgeschlossen. Es gibt keine zusätzliche Einschränkung auf Partien des Weiterleiters. Der Beginn der Buchung wird als Partietermin gespeichert. Wiederholte Mails lassen die Zuordnung unverändert und können einen zuvor fehlgeschlagenen internen Schlägerabgleich erneut anstoßen.
 - Eine erneut weitergeleitete Bestätigung mit eindeutiger Zuordnungsanweisung
   darf Import, Verknüpfung und Terminierung in derselben Transaktion erledigen.
   Die Datenbank ermittelt das bestätigte Konto erneut und erlaubt dies nur

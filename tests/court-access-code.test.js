@@ -328,7 +328,7 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
     `);
     for (const file of ['20261106190000_court_booking_workflow.sql', '20261106230000_court_access_code_subject.sql',
       '20261111140000_training_court_bookings.sql', '20261202170000_shared_matchday_hall_codes.sql',
-      '20261203210000_matchday_hall_code_75_minutes.sql']) {
+      '20261203210000_matchday_hall_code_75_minutes.sql', '20261209110000_lucky_star_court_names.sql']) {
       await db.exec(fs.readFileSync(require.resolve(`../supabase/migrations/${file}`), 'utf8'));
     }
     const viewer = '00000000-0000-0000-0000-000000000001';
@@ -338,9 +338,10 @@ test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis z
       insert into public.seasons (id) values ('winter');
       insert into public.matches (id, season_id, match_at) values ('m1', 'winter', now());
       insert into public.match_players values ('m1','p1',1), ('m1','p2',1), ('m1','p3',2), ('m1','p4',2);
-      insert into private.court_bookings (provider_booking_id, starts_at, ends_at, court_name, match_id, organizer, source_occurred_at)
-      values ('${subject.providerId}', now(), now() + interval '90 minutes', 'CUPRA Indoor H1', 'm1', 'Testgruppe', now());
       set request.jwt.claim.role = 'service_role';
+      select public.record_court_booking('${subject.providerId}', null, 'CUPRA Indoor H1 - aktuell ungeheizt',
+        'Testgruppe', now(), now() + interval '90 minutes', false, now());
+      update private.court_bookings set match_id = 'm1' where provider_booking_id = '${subject.providerId}';
     `);
     const read = async (id = viewer) => (await db.query("select public.get_court_access_code_subject('m1', $1) as value", [id])).rows[0].value;
     const booking = await read();

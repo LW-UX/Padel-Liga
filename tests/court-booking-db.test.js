@@ -20,6 +20,11 @@ test('PostgreSQL: booking order, rebooking, precision, permissions and shared ca
       alter table public.seasons add column label text;`);
     await db.exec(assignmentMigration);
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261117150000_admin_booking_cancellation_tasks.sql'), 'utf8'));
+    await db.exec(`insert into private.court_bookings (provider_booking_id, court_name, organizer, starts_at, ends_at, source_occurred_at)
+      values ('renamed', 'CUPRA Indoor H4 - aktuell ungeheizt', 'Testgruppe',
+        '2099-10-06T10:30:00Z', '2099-10-06T11:30:00Z', '2099-10-05T08:00:00Z')`);
+    const renamed = (await db.query("select id from private.court_bookings where provider_booking_id = 'renamed'")).rows[0];
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261209110000_lucky_star_court_names.sql'), 'utf8'));
     await db.exec("set request.jwt.claim.role = 'service_role'");
     const record = async (id, cancelled, occurred, precision = 1, duration = 60, court = 'Indoor H2', organizer = 'Testgruppe') => {
       const result = await db.query(`select public.record_court_booking($1, null, $2, $7,
@@ -27,6 +32,12 @@ test('PostgreSQL: booking order, rebooking, precision, permissions and shared ca
       [id, court, duration, cancelled, occurred, precision, organizer]);
       return result.rows[0].value;
     };
+    assert.deepEqual((await db.query('select court_name from private.court_bookings where id = $1', [renamed.id])).rows,
+      [{ court_name: 'CUPRA Indoor H4' }]);
+    assert.deepEqual(await record('renamed', false, '2099-10-05T09:00:00Z', 1, 60, 'CUPRA Indoor H4 - aktuell ungeheizt'),
+      { bookingId: renamed.id, status: 'active' });
+    assert.deepEqual(await record(null, true, '2099-10-05T10:00:00Z', 1, 60, 'CUPRA Indoor H4'),
+      { bookingId: renamed.id, status: 'cancelled' });
     // A cancellation arriving first must survive an older confirmation.
     assert.equal((await record(null, true, '2099-10-05T09:21:00Z', 60)).status, 'cancelled');
     assert.equal((await record('old', false, '2099-10-01T08:56:00Z', 60, 60, 'Indoor H2', 'Anderer Bucher')).status, 'cancelled');

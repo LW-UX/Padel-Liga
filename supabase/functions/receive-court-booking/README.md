@@ -23,8 +23,9 @@ Bereitstellungs- und Verbindungsstand steht in `docs/PROJECT_STATUS.md`.
    - `RESEND_BOOKING_FORWARDERS`: zusätzliche ausdrücklich erlaubte
      Absenderadressen, kommagetrennt. Hier bleibt insbesondere der unveränderte
      Playtomic-Absender `no-reply@playtomic.io` für Umleitungen stehen.
-     Aktuelle bestätigte Kontoadressen werden automatisch geprüft und müssen
-     hier nicht einzeln ergänzt werden; nicht pauschal Domains erlauben.
+     Für neue Bestätigungen von anderen Adressen genügt eine authentifizierte
+     normale Weiterleitung. Die Liste erlaubt zusätzlich die reguläre Verarbeitung
+     einschließlich Stornierungen, ohne aktuelle bestätigte Kontoadressen zu duplizieren.
    - `RESEND_BOOKING_ORIGINAL_RECIPIENTS`: zusätzliche ausdrücklich erlaubte
      ursprüngliche Mail-Empfänger für Umleitungen. Auch hier gelten aktuelle
      bestätigte Kontoadressen automatisch. Ohne einen passenden ursprünglichen
@@ -77,21 +78,20 @@ erfolgen erst nach konkreter Nutzerfreigabe über den Supabase-Projekthelfer.
 Die Migration `20261107010000_registered_booking_email_forwarders.sql`
 ergänzt mit ausdrücklicher Datenbankfreigabe die ausschließlich für
 `service_role` ausführbare Prüfung `has_registered_court_booking_email`.
-Sie liefert nur einen Wahrheitswert, keine E-Mail-Adressen oder Kontodaten.
-Der Empfangsadapter prüft darüber bei jedem Eingang die aktuellen bestätigten
-Adressen aller Konten mit Liga-Profil, unabhängig von der Rolle. Es wird keine
+Sie liefert nur einen Wahrheitswert und prüft bestätigte Kontoadressen aller
+Rollen für den regulären Import und als Originalempfänger bei Umleitungen. Es wird keine
 Adressliste kopiert oder zwischengespeichert. Ein Datenbankfehler führt zu
 HTTP 503 für eine Wiederholung und erteilt keine Freigabe.
 
 Für die zusätzlichen festen Ausnahmen lautet der Einrichtungsaufruf weiterhin
 `configure-booking-mail no-reply@playtomic.io,<Weiterleitungsabsender> <ursprüngliche-Empfänger>`.
-In Outlook können die bisherigen Absender-, Betreff- und Clubfilter erhalten
-bleiben. Eine tatsächliche Umleitung muss im Resend-Eingang samt DMARC und
-Originalempfänger geprüft werden; bei einer normalen Weiterleitung werden
-stattdessen die Freigabe des äußeren Kontos, dessen DMARC-Prüfung und der
-vollständige Outlook- oder Gmail-Originalkopf verlangt. Neu registrierte bestätigte Konten
-sind automatisch dabei; unregistrierte Sonderadressen benötigen weiterhin
-eine ausdrückliche Einzel-Freigabe.
+Eine automatische Umleitung benötigt DMARC und einen freigegebenen
+Originalempfänger. Ohne registrierte oder einzeln freigegebene Absenderadresse
+importiert eine normale Weiterleitung ausschließlich neue zukünftige
+Bestätigungen über `record_manual_court_booking_confirmation`. Sie benötigt
+denselben originalen Playtomic-Inhalt. Die Datenbank verknüpft die Buchung bei
+genau einem bereits geplanten Training mit gleicher Startzeit und ohne aktive
+Platzbuchung. Übrige Buchungen stehen im Konto zur manuellen Auswahl.
 
 `replay-booking-mail <IDs,kommagetrennt>` verarbeitet ausdrücklich ausgewählte
 bereits empfangene Mails über denselben signaturgeprüften Empfangsendpunkt.
@@ -105,7 +105,7 @@ Empfangsadapter und entfernt seinen temporären Einrichtungshelfer anschließend
 Ohne vollständige Konfiguration antwortet die Function mit HTTP 503 und schreibt
 nichts. Resend signiert den unveränderten Request-Body; Svix prüft Signatur und
 Zeitfenster. Erst danach werden Mail und Originaldatei aus Resend gelesen.
-Der Empfänger muss passen und der erlaubte Absender muss laut Resends eigener
+Der Empfänger muss passen und der Absender muss laut Resends eigener
 Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
 `needs_review`; der Schutz wird nicht anhand kopierter Mailheader gelockert.
 

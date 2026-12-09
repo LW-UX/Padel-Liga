@@ -27,14 +27,16 @@ Deno.serve(async request => {
     if (input.mode === "diagnose" && typeof input.emailId === "string" && /^[0-9a-f-]{36}$/i.test(input.emailId)) {
       const { createBookingWebhook } = await import("../receive-court-booking/handler.ts");
       const { config, parseMime, hasRegisteredEmail } = await import("../receive-court-booking/runtime.ts");
+      const summarize = (params: Record<string, unknown>, manual = false) => ({
+        court: params.p_court_name, startsAt: params.p_starts_at, endsAt: params.p_ends_at,
+        cancelled: manual ? false : params.p_cancelled, eligibleOrganizer: !manual && String(params.p_organizer).trim()
+          .replace(/\s+/g, " ").toLowerCase() === "headsquare united",
+      });
       const handler = createBookingWebhook(config, {
         verify: body => JSON.parse(body), // This operator-only endpoint already checked the service key.
         fetch, parseMime, hasRegisteredEmail,
-        record: async params => ({
-          court: params.p_court_name, startsAt: params.p_starts_at, endsAt: params.p_ends_at,
-          cancelled: params.p_cancelled, eligibleOrganizer: String(params.p_organizer).trim()
-            .replace(/\s+/g, " ").toLowerCase() === "headsquare united",
-        }),
+        record: async params => summarize(params),
+        recordManualConfirmation: async params => summarize(params, true),
       });
       const response = await handler(new Request(request.url, { method: "POST",
         body: JSON.stringify({ type: "email.received", data: { email_id: input.emailId } }) }));

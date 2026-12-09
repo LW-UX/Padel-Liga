@@ -25,7 +25,7 @@ function parseForwardDate(value: string, gmail: boolean) {
 }
 
 // Inline forwards contain a local, minute-precision date.
-// It is content from an already authenticated, explicitly allowed forwarder;
+// It is content from an already authenticated forwarder;
 // the displayed original From field is never an authentication mechanism.
 export function readOutlookForward(text: string, timezone = "Europe/Berlin") {
   return readInlineForward(text, timezone, false);

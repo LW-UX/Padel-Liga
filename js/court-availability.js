@@ -26,6 +26,10 @@
     return selectable ? racketIcon : racketIcon.replace('aria-hidden="true"', `tabindex="0" role="img" aria-label="${hint}"`);
   }
 
+  function displayCourtName(value) {
+    return String(value || '').trim().replace(/((?:^|\s)H[1-4])\s*[-–—]\s*aktuell\s+ungeheizt$/i, '$1');
+  }
+
   function courtLabel(court) {
     const name = String(court?.name || '').trim();
     const number = Number(name.match(/(10|[1-9])$/)?.[1]);
@@ -141,7 +145,7 @@
       const known = [...courts.values()].find(court => normalizeCourtName(court.name) === normalizeCourtName(booking.court_name));
       const id = booking.court_resource_id || known?.id || `booking-court:${normalizeCourtName(booking.court_name)}`;
       if (!courts.has(id)) courts.set(id, {
-        id, name: booking.court_name,
+        id, name: displayCourtName(booking.court_name),
         location: /indoor|halle|\bH[1-4]\b/i.test(booking.court_name) ? 'indoor' : 'outdoor',
       });
     }
@@ -243,7 +247,7 @@
   }
 
   function normalizeCourtName(value) {
-    return String(value || '').toLocaleLowerCase('de-DE').replace(/[^a-z0-9]+/g, ' ').trim();
+    return displayCourtName(value).toLocaleLowerCase('de-DE').replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
   function bookingMatchNumber(slot) {
@@ -551,6 +555,7 @@
         }
         const result = await response.json();
         if (result.date !== date || !Array.isArray(result.courts) || !Array.isArray(result.slots) || !result.opening) throw new Error('Ungültige Antwort');
+        result.courts = result.courts.map(court => ({ ...court, name: displayCourtName(court.name) }));
         return { value: result };
       })().catch(error => ({ value: null, reason: error?.availabilityReason || 'availability_unavailable' }));
       const [publicData, bookings, appointments] = await Promise.all([

@@ -9,7 +9,7 @@ const mail = () => ({ from: { address: 'no-reply@playtomic.io' }, date: '2026-10
 
 async function setup(overrides = {}) {
   const { createBookingWebhook } = await modulePromise;
-  const writes = [], requests = [];
+  const writes = [], manualWrites = [], requests = [];
   const received = { to: [recipient], from: 'Forwarder <booker@example.com>',
     authentication: { dmarc: 'pass' }, raw: { download_url: 'https://download.example.com/mail' } };
   const config = { apiKey: 'test-key', signingSecret: 'test-secret', recipient, forwarders: ['booker@example.com'] };
@@ -17,6 +17,7 @@ async function setup(overrides = {}) {
     verify: body => JSON.parse(body),
     parseMime: async () => mail(),
     record: async params => { writes.push(params); return { status: 'active' }; },
+    recordManualConfirmation: async params => { manualWrites.push(params); return { status: 'active' }; },
     fetch: async (url, options) => {
       requests.push({ url, options });
       return new Response(url.startsWith('https://api.resend.com/') ? JSON.stringify(received) : 'raw mail');
@@ -30,7 +31,7 @@ async function setup(overrides = {}) {
     }));
     return { status: response.status, body: await response.json() };
   };
-  return { handler, send, writes, requests, received };
+  return { handler, send, writes, manualWrites, requests, received };
 }
 
 test('signierter Eingang lädt Mail und schreibt ausschließlich normalisierte RPC-Werte', async () => {
@@ -45,7 +46,7 @@ test('signierter Eingang lädt Mail und schreibt ausschließlich normalisierte R
 });
 
 test('fehlende Konfiguration und falsche Signatur lesen und schreiben nichts', async () => {
-  for (const options of [{ config: { signingSecret: '' } }, { config: { forwarders: [] } },
+  for (const options of [{ config: { signingSecret: '' } }, { config: { recipient: '' } },
     { deps: { verify: () => { throw new Error('invalid signature'); } } }]) {
     const ctx = await setup(options);
     assert.ok((await ctx.send()).status >= 400);
@@ -54,9 +55,9 @@ test('fehlende Konfiguration und falsche Signatur lesen und schreiben nichts', a
   }
 });
 
-test('fremder Empfänger, fremder Absender und fehlende DMARC-Bestätigung ändern nichts', async () => {
+test('fremder Empfänger, fehlender Absender und fehlende DMARC-Bestätigung ändern nichts', async () => {
   for (const change of [received => { received.to = ['other@example.com']; },
-    received => { received.from = 'attacker@example.com'; },
+    received => { received.from = ''; },
     received => { received.authentication.dmarc = 'fail'; }, received => { delete received.authentication; }]) {
     const ctx = await setup(); change(ctx.received);
     assert.notEqual((await ctx.send()).body.status, 'processed');
@@ -132,8 +133,9 @@ test('manuelle Gmail-Weiterleitung übergibt die äußere Partieanweisung für d
     forwarded.from.address = 'other@gmail.com';
     assert.equal((await ctx.send()).body.reason, 'sender_authentication');
     ctx.received.from = 'other@gmail.com';
-    assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+    assert.equal((await ctx.send()).body.status, 'processed');
     assert.equal(ctx.writes.length, 1);
+    assert.equal(ctx.manualWrites.length, 1);
   }
 });
 
@@ -326,20 +328,38 @@ test('überlange Anfrage wird vor Signaturprüfung und API-Abruf abgewiesen', as
   assert.equal(ctx.requests.length, 0);
 });
 
-test('bestätigte Kontoadressen dürfen dynamisch weiterleiten und verlieren die Freigabe bei einer Adressänderung', async () => {
+test('private Absender importieren Bestätigungen ohne Kontofreigabe oder Partieanweisung', async () => {
   const registered = new Set(['member@example.com']);
-  const lookups = [];
+  const forwarded = { ...mail(), from: { address: 'member@example.com' },
+    text: `Partie 12 | Winter 2026\nVon: Playtomic <no-reply@playtomic.io>\nDatum: Donnerstag, 1. Oktober 2026 um 10:56\nAn: Test <member@example.com>\nBetreff: Playtomic - Buchungsbestätigung / Ticket\n\n${text}` };
   const ctx = await setup({ config: { forwarders: [] }, deps: {
-    hasRegisteredEmail: async emails => { lookups.push(emails); return emails.some(email => registered.has(email)); },
-    parseMime: async () => ({ ...mail(), from: { address: 'member@example.com' },
-      text: `Von: Playtomic <no-reply@playtomic.io>\nDatum: Donnerstag, 1. Oktober 2026 um 10:56\nAn: Test <member@example.com>\nBetreff: Playtomic - Buchungsbestätigung / Ticket\n\n${text}` }),
+    hasRegisteredEmail: async emails => emails.some(email => registered.has(email)),
+    parseMime: async () => forwarded,
   } });
   ctx.received.from = 'Member <MEMBER@example.com>';
   assert.equal((await ctx.send()).body.status, 'processed');
-  assert.deepEqual(lookups, [['member@example.com']]);
+  assert.equal(ctx.writes[0].p_match_number, 12);
   registered.clear();
-  assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+  assert.equal((await ctx.send()).body.status, 'processed');
   assert.equal(ctx.writes.length, 1);
+  assert.deepEqual(ctx.manualWrites, [{
+    p_provider_booking_id: null, p_court_resource_id: null, p_court_name: 'Indoor H2', p_organizer: 'Testgruppe',
+    p_starts_at: '2026-10-06T10:30:00.000Z', p_ends_at: '2026-10-06T11:30:00.000Z',
+    p_source_occurred_at: '2026-10-01T08:56:00.000Z', p_source_precision_seconds: 60,
+  }]);
+  forwarded.from.address = 'other@example.com';
+  assert.equal((await ctx.send()).body.reason, 'sender_authentication');
+  assert.equal(ctx.manualWrites.length, 1);
+});
+
+test('eine Stornierung von einer privaten Adresse wird nicht importiert', async () => {
+  const cancellation = 'Testgruppe hat ein Match von Padel abgebrochen\n\nDie Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar.\n\nSport Padel\nDatum und Uhrzeit 06.10.26, 12:30\nOrt Lucky Star Padel @ Das Anders\nCourt Indoor H2\nDauer 60 Minuten';
+  const ctx = await setup({ config: { forwarders: [] }, deps: {
+    parseMime: async () => ({ ...mail(), from: { address: 'booker@example.com' },
+      text: `Von: Playtomic <no-reply@playtomic.io>\nDatum: Donnerstag, 1. Oktober 2026 um 10:56\nAn: Test <booker@example.com>\nBetreff: Buchung storniert\n\n${cancellation}` }),
+  } });
+  assert.equal((await ctx.send()).body.reason, 'cancellation_sender');
+  assert.equal(ctx.writes.length + ctx.manualWrites.length, 0);
 });
 
 test('neue registrierte Originalempfänger sind bei Umleitungen ohne statischen Eintrag erlaubt', async () => {
@@ -375,6 +395,7 @@ test('Fehler bei der Kontoprüfung führen zur Wiederholung und geben keine priv
   assert.equal(response.status, 503);
   assert.equal(ctx.writes.length, 0);
   assert.equal(ctx.requests.length, 1);
+  assert.equal(ctx.manualWrites.length, 0);
   assert.equal(JSON.stringify(response).includes('private-account-data'), false);
 });
 

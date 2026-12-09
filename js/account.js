@@ -1579,11 +1579,11 @@
     panel.innerHTML = `<h3>${replacementCancellationTask ? 'Neue Platzbuchung zuordnen' : 'Gebuchte Plätze'}</h3>
       ${replacementCancellationTask
         ? `<p class="hint">Wähle die Ersatzbuchung für ${escapeHtml(getTaskLeagueLabel(replacementCancellationTask))} · ${escapeHtml(getTaskMatchLabel(replacementCancellationTask))}. Erst „Termin speichern“ übernimmt sie für die Partie.</p>`
-        : `<p class="hint">${isChoosingMatch ? 'Wähle jetzt die Partie, zu der die markierte Buchung gehört.' : 'Diese Zeiten wurden durch eine eingegangene Buchungsbestätigung erkannt.'}</p>`}
+        : `<p class="hint">${isChoosingMatch ? 'Wähle das passende Training oder die passende Partie für diese Buchung.' : 'Diese Zeiten wurden durch eine eingegangene Buchungsbestätigung erkannt.'}</p>`}
       <div class="court-account-selection-options">${bookings.length ? bookings.map(booking => `<button type="button" class="secondary-button" data-court-booking-select="${booking.booking_id}" aria-pressed="${Number(booking.booking_id) === Number(pendingCourtSlot?.bookingId)}"><span class="court-booking-time">${escapeHtml(formatMatchAt(booking.starts_at))}–${escapeHtml(getBerlinMatchAtParts(booking.ends_at).time)} Uhr</span><strong class="court-booking-court">${escapeHtml(booking.court_name)}</strong></button>`).join('') : '<p class="hint">Noch keine neue Buchungsbestätigung eingegangen.</p>'}</div>
       ${isChoosingMatch ? `<div class="court-booking-match-selection">
           <div class="heading-row heading-row--between">
-            <h4>Partie auswählen</h4>
+            <h4>Training oder Partie auswählen</h4>
             <button type="button" class="text-link" data-court-selection-cancel>Auswahl verwerfen</button>
           </div>
           <div class="court-account-selection-options">${renderCourtMatchOptions()}</div>

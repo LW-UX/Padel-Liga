@@ -130,7 +130,7 @@ window.PADEL_INFO = {
         {
           "title": "Privates Training verknüpfen",
           "paragraphs": [
-            "Wenn ihr ein privat gebuchtes Training bei Lucky Star mit der Webseite verknüpfen möchtet, leitet die ursprüngliche Playtomic-Buchungsmail von eurer bestätigten Konto-E-Mail-Adresse an <a class=\"text-link inline-link\" href=\"mailto:buchungen@kiroimyon.resend.app\">buchungen@kiroimyon.resend.app</a> weiter. Anschließend könnt ihr die eingegangene Buchung <a class=\"text-link inline-link\" href=\"{{accountUrl}}\" data-auth-open data-account-link>im Konto</a> auswählen und einem neuen oder bestehenden Training zuordnen.",
+            "Wenn ihr ein privat gebuchtes Training bei Lucky Star mit der Webseite verknüpfen möchtet, leitet die ursprüngliche Playtomic-Buchungsmail von einer beliebigen E-Mail-Adresse an <a class=\"text-link inline-link\" href=\"mailto:buchungen@kiroimyon.resend.app\">buchungen@kiroimyon.resend.app</a> weiter. Bei einer Weiterleitung von einer privaten Adresse wird die Buchung automatisch zugeordnet, wenn zur gleichen Startzeit genau ein Training geplant ist und es noch keine Platzbuchung hat. Sonst könnt ihr die Buchung <a class=\"text-link inline-link\" href=\"{{accountUrl}}\" data-auth-open data-account-link>im Konto</a> einem neuen oder bestehenden Training zuordnen.",
             "Wenn ihr den Hallencode auf der Webseite sehen möchtet, fügt Headsquare United auf Playtomic als Mitspieler zum Spiel hinzu."
           ]
         },
