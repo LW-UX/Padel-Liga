@@ -515,10 +515,7 @@
       .account-booking-help-panel:not(:popover-open)::before { bottom: 100%; }
       .account-booking-help-panel:not(:popover-open)::after { top: 100%; }
     }
-    .booking-email-line {
-      display: flex;
-      align-items: center;
-      gap: 0.3rem;
+    .booking-email {
       color: var(--text);
       overflow-wrap: anywhere;
       user-select: text;
@@ -526,9 +523,9 @@
     .booking-email-copy {
       display: inline-grid;
       place-items: center;
-      flex: 0 0 auto;
-      width: 28px;
-      height: 28px;
+      vertical-align: -0.15em;
+      width: 24px;
+      height: 1em;
       border: 0;
       border-radius: var(--control-radius);
       padding: 0;
@@ -539,8 +536,8 @@
     .booking-email-copy:hover { background: var(--surface2); color: var(--accent); }
     .account-booking-help > .help-icon:focus-visible,
     .booking-email-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .booking-email-copy svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
-    .booking-email-status { display: block; color: var(--text); }
+    .booking-email-copy svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; }
+    .booking-email-status { color: var(--text); }
     [data-account-result-scope-toggle] { justify-self: start; }
     .account-task-list { display: grid; gap: 1rem; }
     #result-task-list { gap: var(--section-gap); }
