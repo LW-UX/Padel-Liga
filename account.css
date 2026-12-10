@@ -484,15 +484,63 @@
       opacity: 0;
       transform: scaleY(0);
     }
-    .account-section-heading .sh-title-with-help { position: relative; }
-    .account-section-heading .account-games-help.th-help-wrap { position: static; }
-    .account-section-heading .account-games-help.th-help-wrap .help-tooltip {
-      top: calc(100% + 8px);
-      right: auto;
-      left: 0;
+    .account-booking-help-panel.help-tooltip {
+      position: fixed;
+      inset: auto;
       width: min(340px, calc(100vw - 48px));
+      max-height: calc(100dvh - 24px);
+      margin: 0;
       transform: none;
     }
+    .account-booking-help-panel:popover-open {
+      opacity: 1;
+      pointer-events: auto;
+      overflow: auto;
+    }
+    @media (hover: hover) {
+      .account-booking-help:hover > .account-booking-help-panel:not(:popover-open) {
+        display: block;
+        opacity: 1;
+        pointer-events: auto;
+        overflow: visible;
+      }
+      .account-booking-help-panel:not(:popover-open)::before,
+      .account-booking-help-panel:not(:popover-open)::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 8px;
+      }
+      .account-booking-help-panel:not(:popover-open)::before { bottom: 100%; }
+      .account-booking-help-panel:not(:popover-open)::after { top: 100%; }
+    }
+    .booking-email-line {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+    .booking-email-copy {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border: 0;
+      border-radius: var(--control-radius);
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      cursor: var(--cursor-pointer);
+    }
+    .booking-email-copy:hover { background: var(--surface2); color: var(--accent); }
+    .account-booking-help > .help-icon:focus-visible,
+    .booking-email-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .booking-email-copy svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+    .booking-email-status { display: block; color: var(--text); }
     [data-account-result-scope-toggle] { justify-self: start; }
     .account-task-list { display: grid; gap: 1rem; }
     #result-task-list { gap: var(--section-gap); }

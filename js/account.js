@@ -3366,29 +3366,55 @@ Dein Hanako-Leben-Squad`;
     renderPlayerInviteDraft();
   }
 
+  async function writeClipboardText(value, htmlValue = '') {
+    if (htmlValue && navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/plain': new Blob([value], { type: 'text/plain' }),
+        'text/html': new Blob([htmlValue], { type: 'text/html' })
+      })]);
+      return;
+    }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+
+    const previousFocus = document.activeElement;
+    const textarea = document.createElement('textarea');
+    textarea.value = value;
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    const container = previousFocus?.closest('dialog[open]') || document.querySelector('dialog[open]') || document.body;
+    container.append(textarea);
+    try {
+      textarea.select();
+      if (!document.execCommand('copy')) throw new Error('Kopieren fehlgeschlagen.');
+    } finally {
+      textarea.remove();
+      previousFocus?.focus({ preventScroll: true });
+    }
+  }
+
   async function copyPlayerInviteText(value, successMessage, htmlValue = '') {
     if (!value) return;
     try {
-      if (htmlValue && navigator.clipboard?.write && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({
-          'text/plain': new Blob([value], { type: 'text/plain' }),
-          'text/html': new Blob([htmlValue], { type: 'text/html' })
-        })]);
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = value;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.append(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        textarea.remove();
-      }
+      await writeClipboardText(value, htmlValue);
       setPlayerInviteMessage(successMessage, 'success');
     } catch (_error) {
       setPlayerInviteMessage('Kopieren war nicht möglich. Markiere den Text bitte direkt im Feld.', 'error');
+    }
+  }
+
+  async function copyBookingEmail(button) {
+    const panel = button.closest('.account-booking-help-panel');
+    const address = panel.querySelector('[data-booking-email]').textContent.trim();
+    const status = panel.querySelector('[data-booking-email-status]');
+    status.textContent = '';
+    try {
+      await writeClipboardText(address);
+      status.textContent = 'Kopiert.';
+    } catch (_error) {
+      status.textContent = 'Kopieren fehlgeschlagen.';
     }
   }
 
@@ -4208,7 +4234,7 @@ Dein Hanako-Leben-Squad`;
     }
   }
 
-  function positionHallCodeTooltip(tooltip) {
+  function positionAccountHelpPopover(tooltip) {
     const anchor = tooltip.previousElementSibling.getBoundingClientRect();
     const width = tooltip.offsetWidth;
     const height = tooltip.offsetHeight;
@@ -4222,18 +4248,24 @@ Dein Hanako-Leben-Squad`;
 
   function bindEvents() {
     document.addEventListener('pointerover', event => {
-      const trigger = event.target.closest('.hall-code-help');
-      if (trigger && event.pointerType === 'mouse') positionHallCodeTooltip(trigger.nextElementSibling);
+      const trigger = event.target.closest('.hall-code-help, .account-booking-help > .help-icon');
+      if (trigger && event.pointerType === 'mouse') positionAccountHelpPopover(trigger.nextElementSibling);
     });
     document.addEventListener('toggle', event => {
       const tooltip = event.target;
-      if (event.newState === 'open' && tooltip.matches?.('.hall-code-tooltip')) positionHallCodeTooltip(tooltip);
+      if (!tooltip.matches?.('.hall-code-tooltip, .account-booking-help-panel')) return;
+      if (event.newState === 'open') positionAccountHelpPopover(tooltip);
     }, true);
     window.addEventListener('padel:live-account-updated', () => {
       renderAuthState();
       renderResultTasks();
     });
     document.addEventListener('click', async event => {
+      const bookingEmailCopy = event.target.closest('[data-booking-email-copy]');
+      if (bookingEmailCopy) {
+        await copyBookingEmail(bookingEmailCopy);
+        return;
+      }
       if (!event.target.closest('[data-training-picker]')) closeTrainingPickerMenus();
       openDateTimePickerOnTap(event.target);
       const courtOpen = event.target.closest('[data-court-match-open]');
@@ -4758,7 +4790,10 @@ Dein Hanako-Leben-Squad`;
       if (!event.target.matches?.('dialog') || event.target.id === 'account-task-prompt-dialog') return;
       window.setTimeout(maybeShowAccountTaskPrompt, 0);
     }, true);
-    document.getElementById('auth-dialog')?.addEventListener('close', () => {
+    document.getElementById('auth-dialog')?.addEventListener('close', event => {
+      event.currentTarget.querySelectorAll('.account-booking-help-panel:popover-open').forEach(panel => {
+        panel.hidePopover();
+      });
       document.querySelectorAll('[data-hall-code-surface="account-match"]').forEach(hideHallCode);
       void loadHallAccessCodes();
       keepAccountOpenAfterLogin = false;
