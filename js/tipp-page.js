@@ -122,6 +122,7 @@
   }
 
   function showSection(id) {
+    closePredictionTableHelp();
     // Wie auf der Ligaseite bleibt eine bereits oben angeheftete Navigation stehen.
     const navigation = document.querySelector('nav.site-nav');
     const navigationPinned = Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
@@ -137,7 +138,8 @@
     window.PadelTippspiel?.onSectionShown?.(id);
   }
 
-  function bindRankingHelp() {
+  function bindPredictionTableHelp() {
+    const helpSelector = '[data-prediction-help]';
     let active = null;
     let pinned = false;
 
@@ -168,47 +170,56 @@
       tooltip.style.top = `${top}px`;
     }
 
-    document.querySelectorAll('[data-prediction-ranking-help]').forEach(button => {
-      const tooltip = document.getElementById(button.getAttribute('aria-describedby'));
-      const wrap = button.closest('.ranking-wrap');
-      if (!tooltip || !wrap) return;
-      const show = () => {
-        if (active?.button !== button) {
-          close();
-          active = { button, tooltip, wrap };
-          tooltip.hidden = false;
-          button.setAttribute('aria-expanded', 'true');
-        }
-        position();
-      };
-      button.addEventListener('pointerenter', event => {
-        if (event.pointerType === 'mouse') show();
-      });
-      button.addEventListener('pointerleave', () => {
-        if (active?.button === button && !pinned && !button.matches(':focus-visible')) close();
-      });
-      button.addEventListener('focus', () => {
-        if (button.matches(':focus-visible')) show();
-      });
-      button.addEventListener('blur', () => {
-        if (active?.button === button) close();
-      });
-      button.addEventListener('click', () => {
-        if (active?.button === button && pinned) close();
-        else {
-          show();
-          pinned = Boolean(active);
-        }
-      });
+    function show(button) {
+      if (active?.button !== button) {
+        const tooltip = document.getElementById(button.getAttribute('aria-describedby'));
+        const wrap = button.closest('.ranking-wrap, .prediction-table-wrap');
+        if (!tooltip || !wrap) return;
+        close();
+        active = { button, tooltip, wrap };
+        tooltip.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+      }
+      position();
+    }
+
+    // Beide Tabellen bauen ihre Zeilen beim Sortieren und Ansichtswechsel neu auf.
+    document.addEventListener('pointerover', event => {
+      const button = event.target.closest(helpSelector);
+      if (button && event.pointerType === 'mouse' && !button.contains(event.relatedTarget)) show(button);
+    });
+    document.addEventListener('pointerout', event => {
+      const button = event.target.closest(helpSelector);
+      if (button && active?.button === button && !pinned && !button.contains(event.relatedTarget)
+        && !button.matches(':focus-visible')) close();
+    });
+    document.addEventListener('focusin', event => {
+      const button = event.target.closest(helpSelector);
+      if (button?.matches(':focus-visible')) show(button);
+    });
+    document.addEventListener('focusout', event => {
+      if (active?.button === event.target) close();
     });
     document.addEventListener('click', event => {
-      if (active && !active.button.contains(event.target)) close();
+      const button = event.target.closest(helpSelector);
+      if (!button || (active?.button === button && pinned)) close();
+      else {
+        show(button);
+        pinned = active?.button === button;
+      }
     });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') close();
     });
+    const rowObserver = new MutationObserver(() => {
+      if (active && !active.button.isConnected) close();
+    });
+    document.querySelectorAll('#prediction-ranking-body, #prediction-table').forEach(table => {
+      rowObserver.observe(table, { childList: true });
+    });
     window.addEventListener('scroll', position, { capture: true, passive: true });
     window.addEventListener('resize', position);
+    return close;
   }
 
   function bindNavigation(selected) {
@@ -536,7 +547,7 @@
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-10-mobile-prediction-ranking-names')
+        loadScript('../js/tippspiel.js?v=2026-12-10-shared-autotip-help')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
       selectedSeasonData = season;
@@ -551,6 +562,6 @@
   }
 
   bindLigaDetails();
-  bindRankingHelp();
+  const closePredictionTableHelp = bindPredictionTableHelp();
   init();
 })();

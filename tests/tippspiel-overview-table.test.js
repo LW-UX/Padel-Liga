@@ -6,6 +6,8 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
+const pageSource = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
+const pageHtml = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'tipp.css'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261030100000_prediction_overview.sql'), 'utf8');
 
@@ -78,6 +80,79 @@ test('the racket tooltip shows the credited team tip and points on separate line
     .match(/class="prediction-table-racket"[^>]*title="([^"]+)"/)?.[1];
   assert.equal(tooltip(4), 'Eigene Partie\u00a0 · \u00a0Ø-Tipp: 2:1\nautomatisch 4 Punkte');
   assert.equal(tooltip(0), 'Eigene Partie\u00a0 · \u00a0Ø-Tipp: 1:2\nautomatisch 0 Punkte');
+});
+
+test('both prediction tables share the auto-tip help and keep it usable after rows are replaced', () => {
+  const entry = { user_id: 'benchmark', is_benchmark: true, display_name: 'Auto-Tipp' };
+  const context = createContext();
+  Object.assign(context.state, { leaderboard: [], benchmarkLeaderboard: [entry] });
+  const rankingBody = {};
+  const rankingElements = { 'prediction-ranking-body': rankingBody, 'prediction-ranking-empty': {} };
+  context.document = { getElementById: id => rankingElements[id] };
+  context.window.PadelTable = { getRankingRowPositions() {}, updateSortHeaders() {}, animateRankingRows() {} };
+  context.renderEmptySeasonActions = () => {};
+  vm.runInContext([
+    'getPredictionAccountShortLabel', 'renderPredictionTableAccountCell', 'renderPredictionAccountBadges',
+    'getScoredPredictionCount', 'getPredictionLeaderboardSortValue', 'getSortedPredictionLeaderboard',
+    'getLeaderboardActiveTipPoints', 'getLeaderboardPassivePoints', 'renderPredictionRankingValue',
+    'insertBenchmarkRows', 'renderLeaderboard'
+  ].map(fn).join('\n'), context);
+  context.renderLeaderboard();
+  const autoTipButton = /<button class="help-icon"[^>]*aria-describedby="(prediction-table-autotip-help)"[^>]*data-prediction-help>\?<\/button>/;
+  const overviewCell = context.renderPredictionTableAccountCell(entry);
+  const [, tooltipId] = overviewCell.match(autoTipButton);
+  assert.equal(rankingBody.innerHTML.match(autoTipButton)?.[0], overviewCell.match(autoTipButton)[0]);
+  assert.doesNotMatch(rankingBody.innerHTML + overviewCell, /<svg/);
+  assert.match(pageHtml, new RegExp(`id="${tooltipId}" role="tooltip" hidden>\\s*<p class="help-block"><strong>Auto-Tipp</strong>`));
+
+  const tooltip = { hidden: true, offsetWidth: 260, offsetHeight: 75, style: {} };
+  const wrap = { getBoundingClientRect: () => ({ left: 16, right: 374 }) };
+  const overviewTable = {};
+  const observed = [];
+  const events = new Map();
+  let onTableChange;
+  const makeButton = () => ({
+    isConnected: true,
+    closest(selector) { return selector === '[data-prediction-help]' ? this : wrap; },
+    contains: () => false,
+    matches: () => false,
+    getAttribute: () => tooltipId,
+    setAttribute(name, value) { this[name] = value; },
+    getBoundingClientRect: () => ({ left: 50, right: 64, top: 100, bottom: 114, width: 14 })
+  });
+  vm.runInNewContext(`${pageSource.match(/  function bindPredictionTableHelp\([^]*?\n  }/)[0]}\nbindPredictionTableHelp();`, {
+    window: { innerHeight: 800, addEventListener() {} },
+    document: {
+      addEventListener: (type, handler) => events.set(type, handler),
+      getElementById: id => id === tooltipId ? tooltip : null,
+      querySelectorAll: selector => selector === '#prediction-ranking-body, #prediction-table' ? [rankingBody, overviewTable] : [],
+      documentElement: { clientWidth: 390 }
+    },
+    MutationObserver: class {
+      constructor(callback) { onTableChange = callback; }
+      observe(target) { observed.push(target); }
+    }
+  });
+  assert.deepEqual(observed, [rankingBody, overviewTable]);
+  const firstButton = makeButton();
+  events.get('pointerover')({ target: firstButton, pointerType: 'mouse' });
+  assert.equal(tooltip.hidden, false);
+  assert.equal(tooltip.style.left, '12px');
+  events.get('pointerout')({ target: firstButton });
+  assert.equal(tooltip.hidden, true);
+  events.get('click')({ target: firstButton });
+  assert.equal(firstButton['aria-expanded'], 'true');
+  firstButton.isConnected = false;
+  onTableChange();
+  assert.equal(tooltip.hidden, true);
+
+  const replacementButton = makeButton();
+  replacementButton.matches = selector => selector === ':focus-visible';
+  events.get('focusin')({ target: replacementButton });
+  assert.equal(tooltip.hidden, false);
+  events.get('keydown')({ key: 'Escape' });
+  assert.equal(tooltip.hidden, true);
+  assert.equal(replacementButton['aria-expanded'], 'false');
 });
 
 test('overview focus follows the latest played confirmed result, not the match number', () => {

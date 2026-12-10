@@ -111,9 +111,10 @@
       gap: 7px;
     }
     .prediction-passive-points-help { transform: translateY(-0.08em); }
-    .prediction-ranking-table .help-icon { padding: 0; flex: none; }
-    .prediction-ranking-table .help-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .prediction-ranking-table .help-tooltip {
+    :is(.prediction-ranking-table, .prediction-table) .help-icon { padding: 0; flex: none; }
+    :is(.prediction-ranking-table, .prediction-table) .help-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .prediction-ranking-table .help-tooltip,
+    .help-tooltip.prediction-table-help {
       position: fixed;
       inset: auto;
       width: min(260px, calc(100vw - 24px));
@@ -439,7 +440,12 @@
       font-weight: 500;
     }
     .prediction-table-result:empty::before { content: '\00a0'; }
-    .prediction-table-result.has-result { font-size: var(--text-base); font-family: var(--font-heading); margin-top: 8px; }
+    .prediction-table-result.has-result {
+      margin-top: 8px;
+      color: var(--text);
+      font-family: var(--font-heading);
+      font-size: var(--text-base);
+    }
     table.rt.prediction-table th.prediction-table-match { vertical-align: top; }
     table.rt.prediction-table th.prediction-table-match.is-focus { box-shadow: inset 0 -2px 0 var(--accent); }
     table.rt.prediction-table .prediction-table-group-total {
@@ -521,7 +527,7 @@
       .prediction-table .prediction-table-label-full { display: none; }
       .prediction-table .pname-short,
       .prediction-table .prediction-table-label-short { display: inline; }
-      .prediction-table .prediction-account-type-icon:not(.is-podium, .is-benchmark),
+      .prediction-table .prediction-account-type-icon:not(.is-podium),
       .prediction-table .prediction-company-badge,
       .prediction-table .prediction-achievement-icon { display: none; }
     }
@@ -806,7 +812,7 @@
       .prediction-ranking-table.compact .prediction-table-label-full { display: none; }
       .prediction-ranking-table.compact .prediction-table-label-short { display: inline; }
       .prediction-ranking-table.expanded { min-width: 0; }
-      .prediction-ranking-table.expanded .prediction-account-type-icon:not(.is-benchmark),
+      .prediction-ranking-table.expanded .prediction-account-type-icon,
       .prediction-ranking-table.expanded .prediction-company-badge { display: none; }
       /* Platz für das Sortier-Chevron, das links neben dem Spaltentitel steht. */
       table.prediction-ranking-table.expanded :is(th, td):is(.col-games, .col-passive, .col-bonus, .col-points) { padding-left: 18px; }
@@ -909,4 +915,3 @@
     table.rt.prediction-table tbody tr.is-benchmark > td:is(.prediction-table-bonus-total, .prediction-table-total) {
       color: color-mix(in srgb, var(--dim) 60%, transparent);
     }
-    .prediction-account-type-icon.is-benchmark svg { stroke-width: 1.5; }

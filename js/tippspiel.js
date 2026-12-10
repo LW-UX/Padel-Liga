@@ -111,11 +111,10 @@
   }
 
   const NO_SEASON_TIPS_TEXT = 'In dieser Saison wurden keine Tipps abgegeben.';
-  const BENCHMARK_LABEL ='Auto-Tipp: tippt automatisch nach der Elo-Prognose und zählt nicht zur offiziellen Wertung.';
 
   function renderPredictionAccountBadges(entry, { company = true } = {}) {
     if (entry?.is_benchmark) {
-      return `<span class="prediction-account-type-icon is-benchmark" role="img" aria-label="${BENCHMARK_LABEL}" title="${BENCHMARK_LABEL}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg></span>`;
+      return '<button class="help-icon" type="button" aria-label="Auto-Tipp erklären" aria-describedby="prediction-table-autotip-help" aria-expanded="false" data-prediction-help>?</button>';
     }
     return renderPredictionAccountTypeIcon(entry) + (company ? renderPredictionCompanyBadge(entry) : '');
   }
@@ -1254,12 +1253,11 @@
       const rankHtml = rank
         ? `<span class="rank-main">${rank}</span>${renderPredictionRankReference(rank, canonicalRank)}`
         : '';
-      const nameTitle = entry.is_benchmark ? ` title="${BENCHMARK_LABEL}"` : '';
       const tipsRatio = `${Number(entry.exact_count) || 0}/${getScoredPredictionCount(entry)}`;
       return `
       <tr class="ranking-row ${rowClass} ${state.session?.user?.id === entry.user_id ? 'authenticated-player-highlight' : ''}" data-ranking-entry="${escapeHtml(entry.user_id)}">
         <td class="col-rank rank-position"><span class="rank-cell-inner">${rankHtml}</span></td>
-        <td class="col-name"><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span>${renderPredictionAccountBadges(entry)}</span></td>
+        <td class="col-name"><span class="prediction-rank-account"><span class="pname">${escapeHtml(entry.display_name)}</span>${renderPredictionAccountBadges(entry)}</span></td>
         <td class="col-games">${renderPredictionRankingValue(tipsRatio, getLeaderboardActiveTipPoints(entry), 'exakte Treffer / gewertete Tipps', 'Punkte aus Partietipps')}</td>
         <td class="col-passive">${renderPredictionRankingValue(Number(entry.passive_count) || 0, getLeaderboardPassivePoints(entry), 'eigene Partien mit Wertung', 'passive Punkte')}</td>
         <td class="col-bonus">${renderPredictionRankingValue(entry.bonus_prediction_count == null ? null : Number(entry.bonus_prediction_count), Number(entry.bonus_points) || 0, 'beantwortete Bonusfragen', 'Bonuspunkte')}</td>
@@ -1445,8 +1443,7 @@
   function renderPredictionTableAccountCell(entry) {
     const rank = entry.is_benchmark ? null : state.leaderboard.indexOf(entry) + 1;
     const rankClass = rank ? `r${Math.min(rank, 4)}` : 'is-benchmark';
-    const nameTitle = entry.is_benchmark ? ` title="${BENCHMARK_LABEL}"` : '';
-    return `<th scope="row" class="prediction-table-account ${rankClass}"><span class="prediction-table-account-inner"><span class="prediction-table-rank rank-position">${rank || ''}</span><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry, { company: false })}</span></span></th>`;
+    return `<th scope="row" class="prediction-table-account ${rankClass}"><span class="prediction-table-account-inner"><span class="prediction-table-rank rank-position">${rank || ''}</span><span class="prediction-rank-account"><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry, { company: false })}</span></span></th>`;
   }
 
   function getPredictionTableRowClass(entry) {

@@ -5469,7 +5469,14 @@
       .home-article-preview::after { display: block; }
       .home-article-preview.expanded { max-height: none; }
       .home-article-preview.expanded::after { display: none; }
+      .home-article-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.75rem;
+      }
       .article-readmore { display: inline-flex; }
+      .article-archive-link { margin-inline-start: auto; }
       .info-layout,
       .info-layout > *,
       .info-menu,

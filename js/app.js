@@ -6055,8 +6055,10 @@ function renderHome() {
   updateHomeArticleLayout(Boolean(article));
   homeArticle.innerHTML = article ? `
     <div class="home-article-preview" id="home-article-preview">${renderArticleCard(article)}</div>
-    <button class="text-link article-readmore" type="button" data-expand-home-article>Weiterlesen</button>
-    <button class="text-link" type="button" data-nav-target="infos">Zum PadelPost-Archiv</button>
+    <div class="home-article-actions">
+      <button class="text-link article-readmore" type="button" data-expand-home-article>Weiterlesen</button>
+      <button class="text-link article-archive-link" type="button" data-nav-target="infos">Zum PadelPost-Archiv</button>
+    </div>
   ` : '';
 
   const finalFourCta = document.getElementById('home-final-four-cta');
