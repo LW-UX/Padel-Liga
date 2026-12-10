@@ -4,6 +4,8 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Produktion
 
+- Die kürzeren Ergebnis-Erinnerungen für Partien und Trainings sind mit Nutzerfreigabe produktiv aktiv. Supabase führt `shorten_result_reminder_delays` unter Version `20261210075315` (lokal `20261210120000_shorten_result_reminder_delays.sql`). Live lesend geprüft sind beide Fristen und ihre Anbindung an den laufenden Mailversand im Fünf-Minuten-Takt.
+
 - Die persönliche Kalenderdauer ist mit Nutzerfreigabe produktiv aktiv. Supabase führt `personal_calendar_duration` unter Version `20261210001554` (lokal `20261210130000_personal_calendar_duration.sql`), der Versanddienst `send-match-notifications` läuft in Version 24. Beide Kalender-Schalter werden auf PadelLiga und PadelTipp ausgeliefert. Live lesend geprüft sind die Voreinstellungen Kalendereinladung „an“ und zusätzliche 15 Minuten „aus“, die Zugriffsrechte und der Fünf-Minuten-Versandlauf.
 
 - Der Hallencode-Abruf für terminierte Partien ist in Supabase auch vor dem Spieltag für Mitspielende und Admins mit bestätigter E-Mail freigeschaltet. Supabase führt `account_match_hall_codes` unter Version `20261209225942` (lokal `20261209235000_account_match_hall_codes.sql`). Der Zugriff am Spieltag ist live lesend geprüft, die Berechtigungen für den Vorababruf sind lokal geprüft. Die Kontoanzeige benötigt noch den GitHub-Push des Nutzers.
@@ -103,8 +105,6 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 - Abgeschlossene Saisons können den öffentlichen Trainingsfeed produktiv auf ihr lokales Abschlussdatum begrenzen. Supabase führt die Migration `scope_training_feed_to_season_end` unter Version `20261026132719`; für Sommer 2026 ist geprüft, dass kein Training nach dem 15. Oktober 2026 geliefert wird.
 
 ## Noch ausstehend
-
-- Die Konto-Einstellungen zeigen bereits die kürzeren Fristen für Ergebnis-Erinnerungen. Für den Versand nach den neuen Fristen benötigt die Migration `20261210120000_shorten_result_reminder_delays.sql` noch die Freigabe zur Supabase-Anwendung.
 
 - Trainingsplakate mit Platzkürzel und geschütztem Trainingscode sind lokal vorbereitet. Für die Aktivierung benötigt `20261203190000_training_matchday_posters.sql` die Freigabe zur Supabase-Anwendung. Die Website benötigt den GitHub-Push des Nutzers.
 
