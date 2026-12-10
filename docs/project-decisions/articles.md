@@ -118,6 +118,8 @@ Treffen mehr optionale Punkte zu, als verwendet werden dürfen, entscheiden dies
 
 ## Ablauf der Artikelerstellung
 
+Der Ablauf ist zusätzlich als Claude-Code-Skill unter `.claude/skills/padelpost-artikel/SKILL.md` hinterlegt. Der Skill verweist nur auf diese Datei; die Regeln werden ausschließlich hier gepflegt.
+
 1. **Input der Redaktion:** Der Nutzer liefert Zitate, Hintergründe und sonstige Informationen.
    - Die datenbankbasierten Recherche-Checks werden in einem Durchgang mit `tools/article-research.mjs <saison-id> <spieltag> [--seit JJJJ-MM-TT]` erhoben. Das Skript liest nur und gibt Rangliste, seit dem Stichtag gespielte Partien sowie pro Partie und Spieler die zutreffenden Checks aus. Zitate, der Abgleich mit früheren Artikeln und die Auswahl bleiben redaktionelle Arbeit.
 2. **Stichpunkt-Entwurf:** Vor dem Fließtext wird ein Entwurf in Stichpunkten vorgelegt:
