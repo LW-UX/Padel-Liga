@@ -93,8 +93,12 @@
     return `<article class="home-match-poster" aria-label="${label}">
       ${participants}
       <footer class="home-match-poster-footer">
-        <div class="home-match-poster-meta"><time datetime="${start.toISOString()}">${timeFormatter.format(start)} Uhr</time><span>${label}</span>${court ? `<span>${escapeHtml(court)}</span>` : ''}</div>
-        ${hallCode}
+        <div class="home-match-poster-meta">
+          <time datetime="${start.toISOString()}">${timeFormatter.format(start)} Uhr</time>
+          <span>${label}</span>
+          ${court ? `<span>${escapeHtml(court)}</span>` : ''}
+          ${hallCode}
+        </div>
         ${action}
       </footer>
     </article>`;

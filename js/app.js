@@ -5041,15 +5041,12 @@ function renderRanking() {
     const extras = getPlayerRankingExtras(p, drawFactorRankMap);
     const isTopFourQualifier = getCompetitionConfig().qualificationPlaces > 0
       && pointsRank <= getCompetitionConfig().qualificationPlaces;
-    const rankingPlayerLabel = isMobileViewport() && rankingViewMode === 'expanded'
-      ? p.initials || p.name
-      : p.name;
     const absenceMark = showMarcoAbsence && p.id === 'marco_m'
       ? '<span class="ranking-absence-mark"><span aria-hidden="true">*</span><span class="sr-only">Krankheitsbedingter Ausfall beim Final Four</span></span>'
       : '';
     return `<tr class="ranking-row r${Math.min(currentRank,4)} ${isTopFourQualifier ? 'top-four-highlight' : ''} ${isSelectedPlayer(p.name) ? 'viewer-highlight' : ''}" data-ranking-entry="${escapeHtml(p.id || p.name)}"${renderPlayerProfileRowAttributes(p)}>
       <td class="col-rank rank-position"><span class="rank-cell-inner"><span class="rank-main">${currentRank}</span>${rankingSortMode === 'points' ? renderRankingAvatar(p) : renderPointsRankReference(currentRank, pointsRank)}</span></td>
-      <td class="col-name"><span class="player-cell-inner"><span class="ranking-player-name">${renderPlayerProfileLink(p, 'pname', rankingPlayerLabel)}${absenceMark}</span>${rankingSortMode === 'points' ? renderLeagueRankingAchievementIcon(p) : ''}${renderRankingCompanyBadge(p)}</span></td>
+      <td class="col-name"><span class="player-cell-inner"><span class="ranking-player-name">${renderPlayerProfileLink(p, 'pname')}${absenceMark}</span>${rankingSortMode === 'points' ? renderLeagueRankingAchievementIcon(p) : ''}${renderRankingCompanyBadge(p)}</span></td>
       <td class="col-games">${renderRankingMatchCount(p)}</td>
       <td class="col-wins">${p.stats.siege}</td>
       <td class="col-points rank-score">${p.stats.punkte}</td>
@@ -5195,6 +5192,10 @@ function formatAllTimeRankingValue(value) {
     : value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 }
 
+function renderAllTimeRankingValue(value) {
+  return formatAllTimeRankingValue(value).replace(/,5$/, '<span class="ranking-count-fraction">,5</span>');
+}
+
 function getAllTimeAveragePoints(stats) {
   return stats.partien > 0 ? stats.punkte / stats.partien : null;
 }
@@ -5256,8 +5257,9 @@ function renderAllTimeRanking() {
   const table = document.getElementById('all-time-ranking-table');
   const tableWrap = document.getElementById('all-time-ranking-wrap');
   const body = document.getElementById('all-time-ranking-body');
+  const sizingBody = document.getElementById('all-time-ranking-sizing');
   const meta = document.getElementById('all-time-ranking-meta');
-  if (!table || !tableWrap || !body || !meta || !allTimeStatisticsData) return;
+  if (!table || !tableWrap || !body || !sizingBody || !meta || !allTimeStatisticsData) return;
 
   const previousPositions = getRankingRowPositions(body, '.ranking-row');
   updateAllTimeRankingViewToggle();
@@ -5288,35 +5290,50 @@ function renderAllTimeRanking() {
     note.textContent = isLeagueScope ? sortNote : `${halfMatchNote}  |  ${sortNote}`;
   }
 
-  const matches = getAllTimeLeagueMatches();
-  const players = isLeagueScope
-    ? getAllTimeRankingPlayers(matches).map(player => ({ ...player, stats: getPlayerStats(player, matches) }))
-    : getAllTimeScopedRankingPlayers(allTimeRankingScope);
-  const pointsRankMap = new Map(assignRankingPlaces([...players].sort(compareAllTimeRankingByPoints), compareAllTimeRankingByPoints)
-    .map(player => [player.id || player.name, player.rank]));
-  const compare = (left, right) => compareAllTimeRanking(left, right, allTimeRankingSortMode);
-  const rankedPlayers = assignRankingPlaces([...players].sort(compare), compare);
-
-  meta.textContent = `${rankedPlayers.length} Spieler`;
-  body.innerHTML = rankedPlayers.map(player => {
-    const currentRank = player.rank;
-    const rankingPlayerLabel = isMobileViewport() && allTimeRankingViewMode === 'expanded'
-      ? player.initials || player.name
-      : player.name;
-
-    return `<tr class="ranking-row r${Math.min(currentRank, 4)} ${isSelectedPlayer(player.name) ? 'viewer-highlight' : ''}" data-ranking-entry="${escapeHtml(player.id || player.name)}"${renderPlayerProfileRowAttributes(player)}>
-      <td class="col-rank rank-position"><span class="rank-cell-inner"><span class="rank-main">${currentRank}</span>${allTimeRankingSortMode === 'points' ? renderRankingAvatar(player) : renderAllTimePointsRankReference(currentRank, pointsRankMap.get(player.id || player.name))}</span></td>
-      <td class="col-name"><span class="player-cell-inner">${renderPlayerProfileLink(player, 'pname', rankingPlayerLabel)}${renderRankingCompanyBadge(player)}</span></td>
-      <td class="col-games">${isLeagueScope ? renderRankingMatchCount(player, matches) : formatAllTimeRankingValue(player.stats.partien)}</td>
-      <td class="col-wins">${formatAllTimeRankingValue(player.stats.siege)}</td>
-      <td class="col-points rank-score">${formatAllTimeRankingValue(player.stats.punkte)}</td>
-      <td class="col-average-points">${formatAllTimeAveragePoints(player.stats)}</td>
-      <td class="col-gv">${player.stats.partien > 0 ? player.stats.spieleGV : '—'}</td>
-      <td class="col-diff">${renderDiffValue(player.stats.spielDiff, { played: player.stats.partien > 0 })}</td>
-    </tr>`;
-  }).join('');
+  const rows = renderAllTimeRankingRows(allTimeRankingScope);
+  sizingBody.innerHTML = ALL_TIME_RANKING_SCOPES.filter(scope => scope !== allTimeRankingScope)
+    .flatMap(scope => renderAllTimeRankingRows(scope, true)).join('');
+  meta.textContent = `${rows.length} Spieler`;
+  body.innerHTML = rows.join('');
   animateRankingRows(body, '.ranking-row', previousPositions);
   updatePlayerProfileRankingHighlights();
+}
+
+function renderAllTimeRankingRows(scope, sizingOnly = false) {
+  const matches = scope === 'league' ? getAllTimeLeagueMatches() : null;
+  const players = matches
+    ? getAllTimeRankingPlayers(matches).map(player => ({ ...player, stats: getPlayerStats(player, matches) }))
+    : getAllTimeScopedRankingPlayers(scope);
+  const sortedByPoints = allTimeRankingSortMode === 'points';
+  const pointsRankMap = sortedByPoints ? null : new Map(
+    assignRankingPlaces([...players].sort(compareAllTimeRankingByPoints), compareAllTimeRankingByPoints)
+      .map(player => [player.id || player.name, player.rank])
+  );
+  const compare = (left, right) => compareAllTimeRanking(left, right, allTimeRankingSortMode);
+  const rankedPlayers = assignRankingPlaces([...players].sort(compare), compare);
+  const content = sizingOnly ? html => `<div>${html}</div>` : html => html;
+
+  return rankedPlayers.map(player => {
+    const currentRank = player.rank;
+    const rankExtra = sortedByPoints
+      ? sizingOnly ? '<span class="ranking-avatar"></span>' : renderRankingAvatar(player)
+      : renderAllTimePointsRankReference(currentRank, pointsRankMap.get(player.id || player.name));
+    const name = sizingOnly ? `<span class="pname">${escapeHtml(player.name)}</span>` : renderPlayerProfileLink(player, 'pname');
+    const rowAttributes = sizingOnly ? '' : ` data-ranking-entry="${escapeHtml(player.id || player.name)}"${renderPlayerProfileRowAttributes(player)}`;
+    const viewerClass = isSelectedPlayer(player.name) ? ' viewer-highlight' : '';
+    const profileClass = playerProfileActiveId && player.id === playerProfileActiveId ? ' profile-open-highlight' : '';
+
+    return `<tr class="${sizingOnly ? '' : 'ranking-row '}r${Math.min(currentRank, 4)}${viewerClass}${profileClass}"${rowAttributes}>
+      <td class="col-rank rank-position">${content(`<span class="rank-cell-inner"><span class="rank-main">${currentRank}</span>${rankExtra}</span>`)}</td>
+      <td class="col-name">${content(`<span class="player-cell-inner">${name}${renderRankingCompanyBadge(player)}</span>`)}</td>
+      <td class="col-games">${content(matches ? renderRankingMatchCount(player, matches) : renderAllTimeRankingValue(player.stats.partien))}</td>
+      <td class="col-wins">${content(renderAllTimeRankingValue(player.stats.siege))}</td>
+      <td class="col-points rank-score">${content(renderAllTimeRankingValue(player.stats.punkte))}</td>
+      <td class="col-average-points">${content(formatAllTimeAveragePoints(player.stats))}</td>
+      <td class="col-gv">${content(player.stats.partien > 0 ? player.stats.spieleGV : '—')}</td>
+      <td class="col-diff">${content(renderDiffValue(player.stats.spielDiff, { played: player.stats.partien > 0 }))}</td>
+    </tr>`;
+  });
 }
 
 function compareDescendingNullable(leftValue, rightValue) {

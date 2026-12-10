@@ -263,16 +263,14 @@
     table.prediction-ranking-table tbody tr.authenticated-player-highlight td:first-child {
       box-shadow: inset 3px 0 0 var(--accent2);
     }
-    table.prediction-ranking-table tbody tr.authenticated-player-highlight :is(.pname, .pname-short) {
+    table.prediction-ranking-table tbody tr.authenticated-player-highlight .pname {
       color: var(--accent2);
       font-weight: 700;
     }
-    .prediction-ranking-table .pname-short { display: none; }
     .prediction-ranking-table .prediction-table-label-short { display: none; }
     .prediction-ranking-value {
       display: inline-grid;
       grid-template-columns: max-content 3ch;
-      gap: 0.7em;
       white-space: nowrap;
     }
     .prediction-ranking-value small {
@@ -807,11 +805,9 @@
       .prediction-ranking-table.compact .col-points { width: 44px; }
       .prediction-ranking-table.compact .prediction-table-label-full { display: none; }
       .prediction-ranking-table.compact .prediction-table-label-short { display: inline; }
-      /* Erweitert zeigt alle Spalten; Kürzel ersetzen Namen, Konto- und Firmen-Icons entfallen. */
-      .prediction-ranking-table.expanded .pname,
+      .prediction-ranking-table.expanded { min-width: 0; }
       .prediction-ranking-table.expanded .prediction-account-type-icon:not(.is-benchmark),
       .prediction-ranking-table.expanded .prediction-company-badge { display: none; }
-      .prediction-ranking-table.expanded .pname-short { display: inline; }
       /* Platz für das Sortier-Chevron, das links neben dem Spaltentitel steht. */
       table.prediction-ranking-table.expanded :is(th, td):is(.col-games, .col-passive, .col-bonus, .col-points) { padding-left: 18px; }
       .prediction-overview-grid {

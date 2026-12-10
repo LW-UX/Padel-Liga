@@ -22,6 +22,10 @@ const testReminderMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261029210000_test_prediction_reminders_only_test_accounts.sql'),
   'utf8'
 );
+const resultReminderDelayMigration = fs.readFileSync(
+  path.join(root, 'supabase', 'migrations', '20261210120000_shorten_result_reminder_delays.sql'),
+  'utf8'
+);
 const trainingCalendarMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261030120000_training_calendar_invitations.sql'),
   'utf8'
@@ -48,9 +52,7 @@ const pages = [
   fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8')
 ];
 
-test('notification queue encodes the three deadlines and prevents duplicate or obsolete mail', () => {
-  assert.match(migration, /match\.match_at \+ interval '5 hours'/);
-  assert.match(migration, /proposal\.created_at \+ interval '4 hours'/);
+test('notification queue prevents duplicate or obsolete mail', () => {
   assert.match(migration, /match\.match_at - interval '24 hours'/);
   assert.match(migration, /dedupe_key text not null unique/);
   assert.match(migration, /on conflict \(dedupe_key\) do nothing/g);
@@ -60,6 +62,19 @@ test('notification queue encodes the three deadlines and prevents duplicate or o
   assert.match(migration, /own_match\.player_id = profile\.player_id/);
   assert.match(migration, /not private\.email_notification_enabled\(queue\.recipient_user_id, queue\.notification_type\)/);
   assert.match(migration, /proposal\.status = 'pending'/);
+});
+
+test('result reminders use the same deadline for eligibility and scheduling', () => {
+  for (const [source, hours] of [
+    [/match\.match_at/, 3],
+    [/proposal\.created_at/, 2],
+    [/private\.training_session_at\(session\.played_on, session\.display_time\)/, 3],
+    [/session\.created_at/, 2]
+  ]) {
+    const deadline = `${source.source} \\+ interval '${hours} hours'`;
+    assert.match(resultReminderDelayMigration, new RegExp(`${deadline},`));
+    assert.match(resultReminderDelayMigration, new RegExp(`${deadline} <= now\\(\\)`));
+  }
 });
 
 test('notification dispatcher uses the reset-mail brand, Resend idempotency, and opt-out footer', () => {
@@ -75,10 +90,15 @@ test('notification dispatcher uses the reset-mail brand, Resend idempotency, and
 test('account settings expose and persist every notification separately', () => {
   pages.forEach(source => {
     assert.match(source, /data-account-settings aria-expanded="false"/);
+    assert.match(source, /Erinnerung 3 Stunden nach Spielbeginn/);
+    assert.match(source, /Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses/);
     assert.match(source, /data-email-notification="resultEntry" checked/);
     assert.match(source, /data-email-notification="resultConfirmation" checked/);
     assert.match(source, /data-email-notification="predictionReminder" checked/);
-    assert.match(source, /data-email-notification="calendarInvitation" checked/);
+    const calendar = source.match(/<section[^>]*data-account-calendar-settings[^>]*>[\s\S]*?<\/section>/)?.[0] ?? '';
+    assert.match(calendar, /<h3 id="account-calendar-title">Kalender<\/h3>/);
+    assert.match(calendar, /data-email-notification="calendarInvitation" checked/);
+    assert.match(calendar, /role="switch" data-email-notification="calendarExtraTime">/);
     assert.match(source, /type="checkbox" role="switch" data-email-notification="hallCodeMail">/);
     assert.match(source, /data-account-settings-panel hidden[\s\S]*data-password-change[\s\S]*data-auth-logout/);
   });
@@ -87,7 +107,36 @@ test('account settings expose and persist every notification separately', () => 
   assert.match(accountScript, /p_result_confirmation: state\.notificationPreferences\.resultConfirmation/);
   assert.match(accountScript, /p_prediction_reminder: state\.notificationPreferences\.predictionReminder/);
   assert.match(accountScript, /update_my_hall_code_mail_preference/);
+  assert.match(accountScript, /update_my_calendar_extra_time_preference/);
   assert.match(accountScript, /readInitialUrlParam\(initialSearch, 'konto'\) === '1'/);
+});
+
+test('calendar attachments use the recipient duration for invitations and cancellations', () => {
+  const context = vm.createContext({ TextEncoder });
+  const source = edgeFunction.replace(/^import .*;\n/gm, '').split('Deno.serve(')[0];
+  vm.runInContext(stripTypeScriptTypes(source), context);
+  const job = {
+    notification_type: 'calendar_invitation', match_id: 'winter-12', match_label: 'Partie 12',
+    season_label: 'Winter 2026', team_one_label: 'A / B', team_two_label: 'C / D',
+    recipient_name: 'Alex', recipient_email: 'alex@example.invalid'
+  };
+  const calendar = {
+    calendar_uid: 'winter-12-alex@padelliga', calendar_sequence: 0,
+    event_start: '2026-12-10T17:00:00Z'
+  };
+  const build = (details, type = job.notification_type) => context.buildCalendar(
+    { ...job, notification_type: type }, details, 'liga@example.invalid', 'https://example.invalid/'
+  ).content;
+  assert.match(build(calendar), /DTSTART:20261210T170000Z\r\nDTEND:20261210T180000Z/);
+  const extended = build({ ...calendar, duration_minutes: 75 });
+  assert.match(extended, /DTSTART:20261210T170000Z\r\nDTEND:20261210T181500Z/);
+  assert.match(extended, /TRIGGER:-PT1H/);
+  const cancellation = build(
+    { ...calendar, calendar_sequence: 1, duration_minutes: 75 }, 'calendar_cancellation'
+  );
+  assert.match(cancellation, /METHOD:CANCEL/);
+  assert.match(cancellation, /UID:winter-12-alex@padelliga\r\nSEQUENCE:1/);
+  assert.match(cancellation, /DTEND:20261210T181500Z/);
 });
 
 test('calendar invitations follow schedule changes and keep one Outlook appointment per participant', () => {
@@ -140,8 +189,8 @@ test('trainings get result reminders without disturbing the match reminder check
     'utf8'
   );
   assert.match(trainingReminderMigration, /'result_entry',\s+'result_confirmation'\s+\)/);
-  assert.match(trainingReminderMigration, /session\.status = 'scheduled'\s+and private\.training_session_at\(session\.played_on, session\.display_time\) \+ interval '5 hours' <= now\(\)/);
-  assert.match(trainingReminderMigration, /session\.status = 'pending'\s+and profile\.id <> session\.created_by\s+and session\.created_at \+ interval '4 hours' <= now\(\)/);
+  assert.match(resultReminderDelayMigration, /session\.status = 'scheduled'\s+and private\.training_session_at\(session\.played_on, session\.display_time\) \+ interval '3 hours' <= now\(\)/);
+  assert.match(resultReminderDelayMigration, /session\.status = 'pending'\s+and profile\.id <> session\.created_by\s+and session\.created_at \+ interval '2 hours' <= now\(\)/);
   assert.match(trainingReminderMigration, /Bei der Erstaktivierung bereits überfällig\./);
   assert.match(trainingReminderMigration, /\|\| private\.queue_training_result_reminders\(\)/);
   // A training job has no match row, so the match checks must not cancel it.

@@ -2370,17 +2370,24 @@
       align-items: center;
       gap: 0.55rem 1rem;
       margin-top: clamp(1rem, 2vw, 1.5rem);
+      font-size: var(--text-sm);
+      line-height: 1.4;
+      text-align: center;
     }
     .home-match-poster-meta {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      align-items: baseline;
-      gap: 0.1rem 0.65rem;
+      align-items: center;
+      gap: 0.1rem clamp(0.35rem, (100vw - 19.5rem) / 4, 1rem);
     }
-    .home-match-poster-footer time { font-weight: 700; }
-    .home-match-poster-meta span { color: var(--dim); font-size: var(--text-sm); }
-    .home-match-poster-footer > .hall-code { margin-inline: 0; text-align: center; }
+    .home-match-poster-meta time { font-weight: 700; }
+    .home-match-poster-meta > span { color: var(--dim); }
+    .home-match-poster-footer :is(.hall-code, .hall-code-login, .secondary-button) {
+      font-size: inherit;
+      line-height: inherit;
+    }
+    .home-match-poster-meta > .hall-code { margin-inline: 0; text-align: inherit; }
     .home-season-podium {
       overflow: hidden;
       margin-bottom: var(--section-gap);
@@ -3231,6 +3238,18 @@
     .ranking-absence-note { display: block; margin-top: 0.4rem; }
     table.rt { width: 100%; border-collapse: collapse; margin-bottom: 1rem;}
     .ranking-wrap > table.rt { margin-bottom: 0; }
+    /* Die übrigen Ranglistenmodi tragen zur Spaltenbreite bei, ohne Zeilenhöhe zu beanspruchen. */
+    #all-time-ranking-sizing { visibility: hidden; }
+    #all-time-ranking-sizing tr,
+    #all-time-ranking-sizing td {
+      height: 0;
+      padding-block: 0;
+      border: 0;
+    }
+    #all-time-ranking-sizing td > div {
+      height: 0;
+      overflow: hidden;
+    }
     .ranking-table { --rank-col-left: 0px; --name-col-left: 74px; }
     table.ranking-table.expanded {
       --ranking-table-bg: var(--surface);
@@ -3525,6 +3544,7 @@
       justify-content: flex-end;
       gap: 2px;
     }
+    .ranking-count-fraction { font-size: var(--text-xs); }
     .ranking-unrated-wrap { gap: 0; }
     .ranking-unrated-count {
       appearance: none;
@@ -5558,6 +5578,7 @@
         min-width: 0;
         table-layout: fixed;
       }
+      #all-time-ranking-table.compact #all-time-ranking-sizing { display: none; }
       .ranking-table.compact .col-games,
       .prediction-ranking-table.compact .col-passive,
       .prediction-ranking-table.compact .col-wins,
@@ -5587,11 +5608,19 @@
         width: 52px;
         min-width: 52px;
       }
+      #all-time-ranking-table.compact .col-diff { width: 3.5rem; }
+      #all-time-ranking-table.compact td.col-diff { padding-left: 0; }
+      @media (max-width: 344px) {
+        /* Die breitere Rangspalte mit Punkte-Rang lässt hier weniger Platz. */
+        #all-time-ranking-table.compact:not([data-ranking-sort="points"]) .col-diff { width: auto; }
+      }
       .ranking-table.expanded {
         width: max-content;
         min-width: 100%;
         table-layout: auto;
       }
+      :is(#ranking-table, #all-time-ranking-table).expanded { min-width: 0; }
+      #ranking-table.expanded .col-name .player-cell-inner { justify-content: flex-start; }
       .ranking-table.compact .col-wins,
       .ranking-table.compact .col-elo {
         display: none;

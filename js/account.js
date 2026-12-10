@@ -51,8 +51,10 @@
       resultConfirmation: true,
       predictionReminder: true,
       calendarInvitation: true,
+      calendarExtraTime: false,
       hallCodeMail: false
     },
+    calendarExtraTimeSupported: false,
     hallCodeMailSupported: false,
     notificationPreferencesReady: false,
     notificationPreferencesAvailable: true,
@@ -1043,12 +1045,15 @@
       const settingsPanel = document.querySelector('[data-account-settings-panel]');
       if (settingsButton) settingsButton.setAttribute('aria-expanded', String(isSettingsOpen()));
       if (settingsPanel) settingsPanel.hidden = !isSettingsOpen();
-      // Tipper bekommen nur die Tipp-Erinnerung; Ergebnis- und Kalendermails betreffen eigene Partien.
+      // Tipper bekommen nur die Tipp-Erinnerung. Der Kalender gehört zu den eigenen Partien.
       const isTipperAccount = state.profile?.app_role === 'tipper';
+      const calendarSettings = document.querySelector('[data-account-calendar-settings]');
+      if (calendarSettings) calendarSettings.hidden = isTipperAccount;
       document.querySelectorAll('[data-email-notification]').forEach(input => {
         const key = input.dataset.emailNotification;
         const row = input.closest('.account-setting-row');
         if (row) row.hidden = (isTipperAccount && key !== 'predictionReminder')
+          || (key === 'calendarExtraTime' && (!state.calendarExtraTimeSupported || !state.profile?.player_id))
           || (key === 'hallCodeMail' && (!state.hallCodeMailSupported || !state.profile?.player_id));
         input.checked = Boolean(state.notificationPreferences[key]);
         input.disabled = !state.notificationPreferencesReady || !state.notificationPreferencesAvailable;
@@ -1057,7 +1062,7 @@
       renderProfileImageSettings();
       const settingsMessage = document.querySelector('[data-account-settings-message]');
       if (settingsMessage && !state.notificationPreferencesAvailable) {
-        settingsMessage.textContent = 'Die E-Mail-Einstellungen sind gerade nicht verfügbar.';
+        settingsMessage.textContent = 'Die E-Mail- und Kalendereinstellungen sind gerade nicht verfügbar.';
         settingsMessage.className = 'auth-message account-settings-message error';
       }
     }
@@ -2567,6 +2572,7 @@
   async function loadNotificationPreferences() {
     state.notificationPreferencesReady = false;
     state.notificationPreferencesAvailable = true;
+    state.calendarExtraTimeSupported = false;
     state.hallCodeMailSupported = false;
     const userId = state.session?.user?.id;
     if (!userId) return;
@@ -2582,12 +2588,14 @@
   }
 
   function applyNotificationPreferences(data) {
+    state.calendarExtraTimeSupported = typeof data?.calendarExtraTime === 'boolean';
     state.hallCodeMailSupported = typeof data?.hallCodeMail === 'boolean';
     state.notificationPreferences = {
       resultEntry: data?.resultEntry !== false,
       resultConfirmation: data?.resultConfirmation !== false,
       predictionReminder: data?.predictionReminder !== false,
       calendarInvitation: data?.calendarInvitation !== false,
+      calendarExtraTime: data?.calendarExtraTime === true,
       hallCodeMail: data?.hallCodeMail === true
     };
   }
@@ -3215,8 +3223,12 @@
     setAccountSettingsMessage('Einstellung wird gespeichert …');
     renderAuthState();
 
-    const request = key === 'hallCodeMail'
-      ? state.client.rpc('update_my_hall_code_mail_preference', { p_enabled: state.notificationPreferences.hallCodeMail })
+    const preferenceRpc = {
+      calendarExtraTime: 'update_my_calendar_extra_time_preference',
+      hallCodeMail: 'update_my_hall_code_mail_preference'
+    }[key];
+    const request = preferenceRpc
+      ? state.client.rpc(preferenceRpc, { p_enabled: state.notificationPreferences[key] })
       : state.client.rpc('update_my_email_notification_preferences', {
         p_result_entry: state.notificationPreferences.resultEntry,
         p_result_confirmation: state.notificationPreferences.resultConfirmation,
@@ -3235,7 +3247,7 @@
     applyNotificationPreferences(data);
     state.notificationPreferencesReady = true;
     renderAuthState();
-    setAccountSettingsMessage('E-Mail-Einstellung gespeichert.', 'success');
+    setAccountSettingsMessage('Einstellung gespeichert.', 'success');
   }
 
   function finishPasswordFlow() {

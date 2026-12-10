@@ -360,7 +360,7 @@
     }
     .account-branding-check:checked { border-color: var(--accent); background: var(--accent); }
     .account-branding-check:checked::after { opacity: 1; }
-    .account-settings-mail { display: grid; }
+    .account-settings-group { display: grid; }
     .account-setting-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

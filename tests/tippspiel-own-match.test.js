@@ -84,7 +84,7 @@ test('ranking exposes passive own-match points as a separate blue value', () => 
   assert.match(style, /\.prediction-ranking-table\.compact \.prediction-table-label-short \{ display: inline; \}/);
   assert.match(page, /data-prediction-ranking-sort="points" aria-label="Gesamt"[^]*?aria-hidden="true">Ω/);
   assert.match(page, /data-prediction-ranking-view="compact"[\s\S]*?data-prediction-ranking-view="expanded"/);
-  assert.match(style, /\.prediction-ranking-table\.expanded \.pname-short \{ display: inline; \}/);
+  assert.match(style, /\.prediction-ranking-table\.expanded \.prediction-company-badge \{ display: none; \}/);
   assert.match(style, /table\.prediction-ranking-table tbody td:is\(\.col-games, \.col-passive, \.col-bonus\)\s*\{\s*color: var\(--accent2\);/);
   assert.match(source, /getLeaderboardPassivePoints\(entry\)/);
   const context = vm.createContext({});
@@ -94,7 +94,7 @@ test('ranking exposes passive own-match points as a separate blue value', () => 
 
 test('prediction ranking displays and sorts by active tip points with the exact-to-scored ratio', () => {
   const entry = {
-    user_id: 'active', display_name: 'Active', predictions_count: 22, scored_count: 6, passive_count: 2,
+    user_id: 'active', display_name: 'Alex Beispiel', predictions_count: 22, scored_count: 6, passive_count: 2,
     exact_count: 1, tendency_count: 2, near_count: 1, bonus_points: 4, points: 15
   };
   const moreTips = { user_id: 'more', display_name: 'More', scored_count: 7, tendency_count: 3, bonus_points: 14, points: 20 };
@@ -106,7 +106,6 @@ test('prediction ranking displays and sorts by active tip points with the exact-
     document: { getElementById: id => elements[id] },
     window: { PadelTable: { getRankingRowPositions() {}, updateSortHeaders() {}, animateRankingRows() {} } },
     escapeHtml: String,
-    getPredictionAccountShortLabel: () => '',
     renderPredictionAccountBadges: () => '',
     renderPredictionRankReference: () => '',
     renderEmptySeasonActions: () => {}
@@ -118,6 +117,8 @@ test('prediction ranking displays and sorts by active tip points with the exact-
   ].map(fn).join('\n'), context);
 
   context.renderLeaderboard();
+  assert.match(body.innerHTML, /<span class="pname">Alex Beispiel<\/span>/);
+  assert.doesNotMatch(body.innerHTML, /pname-short/);
   assert.deepEqual([...body.innerHTML.matchAll(/data-ranking-entry="([^"]+)"/g)].map(match => match[1]), ['active', 'more', 'passive']);
   assert.deepEqual([...body.innerHTML.matchAll(/<td class="col-games">[^\n]*?<small>(\d+\/\d+)<\/small>(\d+)/g)].map(match => match.slice(1)), [
     ['1/4', '9'], ['0/7', '6'], ['0/0', '0']

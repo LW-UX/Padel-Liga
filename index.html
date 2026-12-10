@@ -43,10 +43,10 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-03-training-posters">
+  <link rel="stylesheet" href="style.css?v=2026-12-10-all-time-column-widths">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-03-code-login">
-  <link rel="stylesheet" href="court-availability.css?v=2026-12-09-training-booking">
+  <link rel="stylesheet" href="account.css?v=2026-12-10-calendar-settings">
+  <link rel="stylesheet" href="court-availability.css?v=2026-12-10-sticky-labels">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
     (function () {
@@ -83,8 +83,8 @@
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-12-09-court-names"></script>
-  <script defer src="js/home-matchday.js?v=2026-12-03-hall-code-75-minutes"></script>
-  <script defer src="js/account.js?v=2026-12-09-account-hall-code"></script>
+  <script defer src="js/home-matchday.js?v=2026-12-10-poster-footer"></script>
+  <script defer src="js/account.js?v=2026-12-10-calendar-duration"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -99,7 +99,7 @@
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
   <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
-  <script defer src="js/app.js?v=2026-12-03-prediction-participants"></script>
+  <script defer src="js/app.js?v=2026-12-10-all-time-column-widths"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -596,6 +596,7 @@
               </tr>
             </thead>
             <tbody id="all-time-ranking-body"></tbody>
+            <tbody id="all-time-ranking-sizing" aria-hidden="true" inert></tbody>
           </table>
         </div>
         <div class="sh-meta ranking-note table-note" id="all-time-ranking-note">Sortierung: Punkte · Spiel-Differenz · gewonnene Spiele</div>
@@ -1115,29 +1116,36 @@
             </div>
           </div>
         </div>
-        <div class="account-settings-mail">
+        <div class="account-settings-group">
           <h3>E-Mail-Benachrichtigungen</h3>
           <label class="account-setting-row">
-            <span><strong>Ergebnis eintragen</strong><small>Erinnerung 5 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
+            <span><strong>Ergebnis eintragen</strong><small>Erinnerung 3 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
             <input type="checkbox" role="switch" data-email-notification="resultEntry" checked>
           </label>
           <label class="account-setting-row">
-            <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 4 Stunden nach einem offenen Ergebnisvorschlag, den du bestätigen kannst.</small></span>
+            <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses, das du bestätigen kannst.</small></span>
             <input type="checkbox" role="switch" data-email-notification="resultConfirmation" checked>
           </label>
           <label class="account-setting-row">
             <span><strong>Tipp abgeben</strong><small>Erinnerung 24 Stunden vor einer tippbaren Partie, wenn dein Tipp noch fehlt.</small></span>
             <input type="checkbox" role="switch" data-email-notification="predictionReminder" checked>
           </label>
-          <label class="account-setting-row">
-            <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
-          </label>
           <label class="account-setting-row" hidden>
             <span><strong>Hallencode per E-Mail</strong><small>Hallencode rund eine Stunde vor deiner Partie oder deinem Training mit verknüpfter Hallenbuchung. Ändert sich der Code, bekommst du eine Aktualisierung.</small></span>
             <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
           </label>
         </div>
+        <section class="account-settings-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
+          <h3 id="account-calendar-title">Kalender</h3>
+          <label class="account-setting-row">
+            <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
+            <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
+          </label>
+          <label class="account-setting-row" hidden>
+            <span><strong>15 Minuten zusätzlich blocken</strong><small>Blockiert bei künftigen Kalendereinladungen für dich 1 Stunde und 15 Minuten.</small></span>
+            <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
+          </label>
+        </section>
         <div class="account-settings-design" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
           <div class="account-branding-heading">
             <h3 id="account-branding-title">Design</h3>

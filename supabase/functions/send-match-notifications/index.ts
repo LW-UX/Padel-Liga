@@ -35,6 +35,7 @@ type CalendarDetails = {
   calendar_sequence: number;
   event_start: string;
   is_update: boolean;
+  duration_minutes?: number;
 };
 
 type MailContent = {
@@ -157,7 +158,8 @@ function extractMailAddress(sender: string) {
 function buildCalendar(job: NotificationJob, calendar: CalendarDetails, organizer: string, destination: string) {
   const cancelled = job.notification_type === "calendar_cancellation";
   const start = new Date(calendar.event_start);
-  const end = new Date(start.getTime() + CALENDAR_DURATION_MINUTES * 60 * 1000);
+  const durationMinutes = calendar.duration_minutes ?? CALENDAR_DURATION_MINUTES;
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
   const description = [
     getEventHeading(job),
     getEventLineup(job),

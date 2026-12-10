@@ -1259,7 +1259,7 @@
       return `
       <tr class="ranking-row ${rowClass} ${state.session?.user?.id === entry.user_id ? 'authenticated-player-highlight' : ''}" data-ranking-entry="${escapeHtml(entry.user_id)}">
         <td class="col-rank rank-position"><span class="rank-cell-inner">${rankHtml}</span></td>
-        <td class="col-name"><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry)}</span></td>
+        <td class="col-name"><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span>${renderPredictionAccountBadges(entry)}</span></td>
         <td class="col-games">${renderPredictionRankingValue(tipsRatio, getLeaderboardActiveTipPoints(entry), 'exakte Treffer / gewertete Tipps', 'Punkte aus Partietipps')}</td>
         <td class="col-passive">${renderPredictionRankingValue(Number(entry.passive_count) || 0, getLeaderboardPassivePoints(entry), 'eigene Partien mit Wertung', 'passive Punkte')}</td>
         <td class="col-bonus">${renderPredictionRankingValue(entry.bonus_prediction_count == null ? null : Number(entry.bonus_prediction_count), Number(entry.bonus_points) || 0, 'beantwortete Bonusfragen', 'Bonuspunkte')}</td>
