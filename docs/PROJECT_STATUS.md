@@ -4,13 +4,15 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Produktion
 
+- Die persönliche Kalenderdauer ist mit Nutzerfreigabe produktiv aktiv. Supabase führt `personal_calendar_duration` unter Version `20261210001554` (lokal `20261210130000_personal_calendar_duration.sql`), der Versanddienst `send-match-notifications` läuft in Version 24. Beide Kalender-Schalter werden auf PadelLiga und PadelTipp ausgeliefert. Live lesend geprüft sind die Voreinstellungen Kalendereinladung „an“ und zusätzliche 15 Minuten „aus“, die Zugriffsrechte und der Fünf-Minuten-Versandlauf.
+
 - Der Hallencode-Abruf für terminierte Partien ist in Supabase auch vor dem Spieltag für Mitspielende und Admins mit bestätigter E-Mail freigeschaltet. Supabase führt `account_match_hall_codes` unter Version `20261209225942` (lokal `20261209235000_account_match_hall_codes.sql`). Der Zugriff am Spieltag ist live lesend geprüft, die Berechtigungen für den Vorababruf sind lokal geprüft. Die Kontoanzeige benötigt noch den GitHub-Push des Nutzers.
 
 - Die Korrektur der Lucky-Star-Hallenplatznamen ist in Supabase produktiv. Supabase führt `lucky_star_court_names` unter Version `20261209224731` (lokal `20261209110000_lucky_star_court_names.sql`). Beide Namensformen wurden live lesend geprüft. Der öffentliche Platzkalender benötigt für die Anzeige ohne den Zusatz noch den GitHub-Push des Nutzers.
 
 - Der eigene Seitenaufrufzähler läuft auf PadelLiga und PadelTipp. Supabase führt `page_view_counter` unter Version `20261203070758` (lokal `20261202190000_page_view_counter.sql`), die öffentliche Edge Function `nutzung` läuft in Version 1 ohne JWT-Prüfung. Auf der veröffentlichten Website sind die Zählung der Liga-Startseite und der Wechsel zur Tippübersicht im Browser mit den gespeicherten Summen abgeglichen. Der Browser hat auf beiden Seiten auch eine Anfrage an Cloudflare Web Analytics gesendet. Die separate Prüfung in Safari steht aus.
 
-- Hallencode-Mails mit Opt-in und Korrektur bei geändertem Code sind mit Nutzerfreigabe produktiv aktiv. Supabase führt `hall_code_email` als `20261203214011` (lokal `20261203200000_hall_code_email.sql`), `send-match-notifications` läuft mit dem Startseiten-Button „Zur PadelLiga“ in Version 23. Der Schalter wird auf der veröffentlichten Website ausgeliefert. Live lesend geprüft sind die Voreinstellung „aus“, die geschützten Zugriffsrechte und der reguläre Fünf-Minuten-Versand.
+- Hallencode-Mails mit Opt-in und Korrektur bei geändertem Code sind mit Nutzerfreigabe produktiv aktiv. Supabase führt `hall_code_email` als `20261203214011` (lokal `20261203200000_hall_code_email.sql`). Der Startseiten-Button „Zur PadelLiga“ ist seit Version 23 von `send-match-notifications` enthalten. Der Schalter wird auf der veröffentlichten Website ausgeliefert. Live lesend geprüft sind die Voreinstellung „aus“, die geschützten Zugriffsrechte und der reguläre Fünf-Minuten-Versand.
 
 - Der Hallencode auf Spieltagsplakaten ist mit Nutzerfreigabe produktiv bis 75 Minuten nach Terminbeginn abrufbar, auch nach einem früheren Buchungsende. Supabase führt `matchday_hall_code_75_minutes` als `20261203213344` (lokal `20261203210000_matchday_hall_code_75_minutes.sql`). Live lesend geprüft sind die Frist für Partien und Trainings, die Aufbewahrung im geschützten Zwischenspeicher bis zur Frist und die Beschränkung der internen Abfrage auf `service_role`.
 
@@ -102,9 +104,7 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Noch ausstehend
 
-- Die persönliche Verlängerung von Kalendereinladungen ist lokal vorbereitet. Zur Aktivierung müssen nach Freigabe die Migration `20261210130000_personal_calendar_duration.sql` und die aktualisierte Function `send-match-notifications` auf Supabase bereitgestellt werden. Der Schalter im Konto benötigt den GitHub-Push des Nutzers.
-
-- Die kürzeren Ergebnis-Erinnerungen für Partien und Trainings sind lokal vorbereitet. Die Migration `20261210120000_shorten_result_reminder_delays.sql` benötigt die Freigabe zur Supabase-Anwendung. Die aktualisierten Hinweise in den Konto-Einstellungen benötigen den GitHub-Push des Nutzers.
+- Die Konto-Einstellungen zeigen bereits die kürzeren Fristen für Ergebnis-Erinnerungen. Für den Versand nach den neuen Fristen benötigt die Migration `20261210120000_shorten_result_reminder_delays.sql` noch die Freigabe zur Supabase-Anwendung.
 
 - Trainingsplakate mit Platzkürzel und geschütztem Trainingscode sind lokal vorbereitet. Für die Aktivierung benötigt `20261203190000_training_matchday_posters.sql` die Freigabe zur Supabase-Anwendung. Die Website benötigt den GitHub-Push des Nutzers.
 
