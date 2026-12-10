@@ -516,6 +516,9 @@
       .account-booking-help-panel:not(:popover-open)::after { top: 100%; }
     }
     .booking-email {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
       color: var(--text);
       overflow-wrap: anywhere;
       user-select: text;
@@ -523,7 +526,7 @@
     .booking-email-copy {
       display: inline-grid;
       place-items: center;
-      vertical-align: -0.15em;
+      flex: none;
       width: 24px;
       height: 1em;
       border: 0;
