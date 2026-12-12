@@ -242,8 +242,8 @@
       white-space: nowrap;
     }
     .prediction-status.is-open {
-      border-color: var(--gold);
-      color: color-mix(in srgb, var(--gold) 60%, var(--text));
+      border-color: var(--accent);
+      color: var(--accent);
     }
     .prediction-status.is-saved {
       border-color: var(--positiv);
