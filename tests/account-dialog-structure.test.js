@@ -103,7 +103,7 @@ test('both account dialogs expose one four-group game overview', () => {
     assert.match(source, /data-email-notification="resultConfirmation"/);
     assert.match(source, /data-email-notification="predictionReminder"/);
     assert.match(source, /data-training-toggle[\s\S]*?class="training-toggle-icon-vertical"[\s\S]*?<span>Training hinzufügen<\/span>[\s\S]*?<\/button>/);
-    assert.match(source, /<div class="match-group" id="training-form-group" data-training-form-group hidden>[\s\S]*?<h3>[\s\S]*?Training[\s\S]*?<form class="training-form" id="training-form" hidden>/);
+    assert.match(source, /<div id="training-form-group" data-training-form-group inert>\s*<div class="match-group">\s*<h3>[\s\S]*?Training[\s\S]*?<form class="training-form" id="training-form">/);
     assert.doesNotMatch(source, /picker-toggle-chevron/);
     assert.doesNotMatch(source, /auth-logout-button|compact-button|account-task-count|result-task-count/);
     assert.doesNotMatch(source, /Ligaübergreifend|Saisonunabhängig/);
@@ -140,10 +140,8 @@ test('both account dialogs expose one four-group game overview', () => {
   assert.match(accountScript, /update_my_email_notification_preferences/);
   assert.match(accountScript, /resultScopeToggle\.hidden = state\.profile\?\.app_role !== 'admin'/);
   assert.match(accountScript, /state\.resultTaskScope = resultScopeButton\.dataset\.accountResultScope === 'all' \? 'all' : 'relevant'/);
-  assert.match(accountScript, /form\.closest\('\[data-training-form-group\]'\)[\s\S]*formGroup\.hidden = !opening/);
-  assert.match(accountScript, /function setTrainingToggleState\(open\)[\s\S]*aria-expanded[\s\S]*Training schließen/);
-  assert.match(accountScript, /const opening = form\.hidden;\s*setTrainingToggleState\(opening\)/);
-  assert.match(accountScript, /if \(form\.id === 'training-form'\) setTrainingToggleState\(false\)/);
+  assert.match(accountScript, /function setTrainingToggleState\(open\)[\s\S]*?aria-expanded[\s\S]*?Training schließen[\s\S]*?group\.inert = !open/);
+  assert.match(accountScript, /if \(trainingToggle\.getAttribute\('aria-expanded'\) === 'true'\) closeTrainingForm\(form\);\s*else openNewTrainingForm\(form\);/);
   assert.match(accountScript, /closeAuthDialog\(\);[\s\S]*window\.PadelLigaOpenPlayerProfile\(playerId, document\.querySelector\('\[data-auth-open\]'\)\)/);
   assert.match(accountScript, /searchParams\.set\('spielerprofil', playerId\)/);
   assert.match(appScript, /window\.PadelLigaOpenPlayerProfile = openPlayerProfile/);

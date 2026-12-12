@@ -1,6 +1,4 @@
 (function () {
-  let selectedSeasonData = null;
-
   function getAllSeasonOptions() {
     return Array.isArray(window.PADEL_SEASONS) ? window.PADEL_SEASONS : [];
   }
@@ -284,6 +282,8 @@
   // Spielerprofile und Partiedetails erscheinen über der Tippseite; dafür wird die Liga im Detailmodus eingebettet.
   // Die Tippliste nutzt dieselbe Aufteilung wie die Partienliste der Liga.
   const panelLayout = window.PadelLigaPanelLayout;
+  const matchPresentationStore = panelLayout.createPresentationPreference('padel-liga-match-statistics-presentation');
+  const profilePresentationStore = panelLayout.createPresentationPreference('padel-liga-player-profile-presentation');
   const ligaDetailFrame = {
     element: null,
     ready: false,
@@ -326,9 +326,6 @@
     const frame = ligaDetailFrame.element;
     if (!frame) return;
     const presentation = nextPresentation === 'panel' && canUseDetailPanel() ? 'panel' : 'modal';
-    const host = document.getElementById('prediction-statistics-panel-host');
-    const target = presentation === 'panel' ? host : document.body;
-    if (target && frame.parentElement !== target) target.append(frame);
     frame.dataset.presentation = presentation;
     document.body.classList.toggle('match-statistics-panel-open', presentation === 'panel');
     if (presentation === 'panel') {
@@ -388,13 +385,11 @@
 
   function postLigaDetail(detail) {
     const frame = ligaDetailFrame.element;
-    frame.hidden = false;
-    if (!ligaDetailFrame.ready) frame.classList.add('is-loading');
     frame.contentWindow.postMessage({
       type: 'padel:open-detail',
       ...detail,
       sequence: detail.matchId ? getPredictionMatchSequence() : undefined,
-      panelAvailable: canUseDetailPanel()
+      panelAvailable: ligaDetailFrame.panelEligible ? canUseDetailPanel() : null
     }, detailMessageTargetOrigin());
   }
 
@@ -408,34 +403,26 @@
       && document.getElementById('tippen')?.classList.contains('active')
     );
     if (detail.matchId) ligaDetailFrame.activeMatchId = detail.matchId;
-    detail = {
-      ...detail,
-      sequence: detail.matchId ? getPredictionMatchSequence() : undefined,
-      panelAvailable: canUseDetailPanel()
-    };
     if (ligaDetailFrame.element) {
-      const currentPresentation = ligaDetailFrame.element.dataset.presentation;
-      applyLigaDetailFramePresentation(currentPresentation === 'panel' && detail.panelAvailable ? 'panel' : 'modal');
+      applyLigaDetailFramePresentation(ligaDetailFrame.element.dataset.presentation);
       if (ligaDetailFrame.ready) postLigaDetail(detail);
       else ligaDetailFrame.pendingDetail = detail;
       return;
     }
     const seasonId = getSelectedSeason()?.id || '';
-    const match = detail.matchId ? selectedSeasonData?.matches?.find(item => item.id === detail.matchId) : null;
-    const url = match
-      ? window.PadelSeasonRouting.getMatchUrl(seasonId, match)
-      : window.PadelSeasonRouting.getSeasonUrl(seasonId, 'league');
+    const url = window.PadelSeasonRouting.getSeasonUrl(seasonId, 'league');
     url.searchParams.set('einbettung', 'detail');
-    if (detail.playerId) url.searchParams.set('spielerprofil', detail.playerId);
-    else if (!match) url.searchParams.set('partie', detail.matchId);
     const element = document.createElement('iframe');
     element.className = 'liga-detail-frame is-loading';
     element.title = detail.playerId ? 'Spielerprofil' : 'Partiedetails';
     element.src = url.href;
     ligaDetailFrame.element = element;
     ligaDetailFrame.pendingDetail = detail;
-    applyLigaDetailFramePresentation(detail.panelAvailable ? 'panel' : 'modal');
-    updatePredictionDetailHighlights();
+    const preference = detail.matchId ? matchPresentationStore.get() : profilePresentationStore.get();
+    applyLigaDetailFramePresentation(preference || 'panel');
+    // Ein Umhängen des iframes würde die eingebettete Seite neu laden.
+    const host = ligaDetailFrame.panelEligible ? document.getElementById('prediction-statistics-panel-host') : document.body;
+    host.append(element);
     window.PadelMobileDialogPages?.sync();
   }
 
@@ -472,17 +459,15 @@
         return;
       }
       if (type === 'padel:detail-presentation') {
-        if (ligaDetailFrame.pendingDetail) return;
         if (event.data.view) ligaDetailFrame.activeView = event.data.view;
         applyLigaDetailFramePresentation(event.data.presentation);
         return;
       }
-      if (type !== 'padel:detail-opened' && type !== 'padel:detail-closed') return;
-      ligaDetailFrame.ready = true;
-      const pendingDetail = ligaDetailFrame.pendingDetail;
-      ligaDetailFrame.pendingDetail = null;
-      if (pendingDetail) {
-        postLigaDetail(pendingDetail);
+      if (type === 'padel:detail-ready') {
+        ligaDetailFrame.ready = true;
+        const pendingDetail = ligaDetailFrame.pendingDetail;
+        ligaDetailFrame.pendingDetail = null;
+        if (pendingDetail) postLigaDetail(pendingDetail);
         return;
       }
       if (type === 'padel:detail-opened') {
@@ -490,7 +475,7 @@
         if (frame.dataset.presentation === 'modal') frame.focus();
         return;
       }
-      disposeLigaDetailFrame();
+      if (type === 'padel:detail-closed') disposeLigaDetailFrame();
     });
     const predictionMatches = document.getElementById('prediction-matches');
     let sequenceUpdateFrame = 0;
@@ -547,10 +532,9 @@
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-10-shared-autotip-help')
+        loadScript('../js/tippspiel.js?v=2026-12-12-tip-status-colors')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
-      selectedSeasonData = season;
       document.querySelectorAll('[data-season-label]').forEach(node => { node.textContent = season.label; });
       renderBonusSeasonInfo(season);
       if (!window.PadelTippspiel?.init) throw new Error('Das Tippspiel-Modul ist nicht verfügbar.');

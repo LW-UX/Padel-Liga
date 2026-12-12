@@ -39,6 +39,7 @@
     }
     .liga-detail-frame.is-loading { background: var(--backdrop); }
     html:has(.liga-detail-frame[data-presentation="modal"]:not([hidden])) { overflow: hidden; }
+    .prediction-statistics-panel-host:has(> .liga-detail-frame[data-presentation="modal"]) { display: contents; }
     .liga-detail-frame[data-presentation="panel"] {
       position: relative;
       inset: auto;
@@ -240,7 +241,14 @@
       text-transform: uppercase;
       white-space: nowrap;
     }
-    .prediction-status.is-open { border-color: var(--positiv); color: var(--positiv); }
+    .prediction-status.is-open {
+      border-color: var(--gold);
+      color: color-mix(in srgb, var(--gold) 60%, var(--text));
+    }
+    .prediction-status.is-saved {
+      border-color: var(--positiv);
+      color: color-mix(in srgb, var(--positiv) 60%, var(--text));
+    }
     .prediction-status.is-locked { color: var(--dim); }
     .prediction-status.points-4 { border-color: var(--gold); color: var(--gold); }
     .prediction-status.points-2 { border-color: var(--silver); color: var(--silver); }

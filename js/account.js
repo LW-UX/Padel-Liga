@@ -1702,15 +1702,12 @@
       : document.querySelector(`[data-training-scheduled="${CSS.escape(sessionId)}"]`);
     if (!form) return;
     if (sessionId === 'new') {
-      if (form.hidden) renderTrainingForm();
-      setTrainingToggleState(true);
-      const group = form.closest('[data-training-form-group]');
-      if (group) group.hidden = false;
+      openNewTrainingForm(form);
     } else {
+      form.hidden = false;
       const toggle = form.closest('.training-task-card')?.querySelector('[data-training-schedule-toggle]');
       if (toggle) toggle.textContent = 'Termin schließen';
     }
-    form.hidden = false;
     form.querySelector('[name="playedOn"]').value = slot.date;
     form.querySelector('[name="courtBookingId"]').value = slot.bookingId || '';
     const target = form.querySelector('[data-racket-check]');
@@ -1733,7 +1730,16 @@
     courtAccountRequested = false;
     renderCourtMatchSelection();
     renderCourtBookingInbox();
-    form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const group = form.closest('[data-training-form-group]');
+    const opening = group?.getAnimations().find(animation => animation.transitionProperty === 'grid-template-rows');
+    const scrollToForm = () => {
+      form.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      });
+    };
+    if (opening) opening.finished.then(scrollToForm, () => {});
+    else scrollToForm();
     setAuthMessage(slot.reserved
       ? 'Gebuchte Zeit übernommen. Bitte die Teilnehmer prüfen und die Platzzuordnung mit dem Training speichern.'
       : 'Zeit übernommen. Bitte die Teilnehmer prüfen und das Training speichern. Der Platz ist noch nicht reserviert.');
@@ -2653,7 +2659,6 @@
     state.resultTasks = completeResultTasks;
     state.trainingTasks = trainingTaskResponse.data || [];
     state.courtBookings = courtBookingsResponse.error ? [] : courtBookingsResponse.data || [];
-    if (document.getElementById('training-form')?.hidden) renderTrainingForm();
   }
 
   function refreshPlayerMatchData({ force = false } = {}) {
@@ -4034,18 +4039,36 @@ Dein Hanako-Leben-Squad`;
   }
 
   function setTrainingToggleState(open) {
+    const group = document.getElementById('training-form-group');
+    if (!group) return;
     const trainingToggle = document.querySelector('[data-training-toggle]');
     trainingToggle?.setAttribute('aria-expanded', String(open));
     trainingToggle?.setAttribute('aria-label', open ? 'Training schließen' : 'Training hinzufügen');
+    if (!open) {
+      group.querySelector(':popover-open')?.hidePopover();
+      if (group.contains(document.activeElement)) trainingToggle?.focus({ preventScroll: true });
+    }
+    group.inert = !open;
+  }
+
+  function openNewTrainingForm(form) {
+    if (!form.closest('[data-training-form-group]').inert) return;
+    form.reset();
+    syncDateTimeHints(form);
+    resetScheduleTimeFields(form);
+    setTrainingMessage('', '', form);
+    setTrainingToggleState(true);
+    renderTrainingForm();
   }
 
   function closeTrainingForm(form = document.getElementById('training-form')) {
     if (!form) return;
-    form.hidden = true;
-    const formGroup = form.closest('[data-training-form-group]');
-    if (formGroup) formGroup.hidden = true;
-    if (form.id === 'training-form') setTrainingToggleState(false);
     closeTrainingPickerMenus();
+    if (form.id === 'training-form') {
+      setTrainingToggleState(false);
+      return;
+    }
+    form.hidden = true;
     setTrainingMessage('', '', form);
     if (form.dataset.trainingAlternative) {
       const task = state.trainingTasks.find(item => Number(item.session_id) === Number(form.dataset.trainingAlternative));
@@ -4171,14 +4194,15 @@ Dein Hanako-Leben-Squad`;
       ? await syncRacketBooking('training', savedTrainingId)
       : null;
     button.disabled = false;
-    setTrainingMessage('', '', form);
-    form.reset();
-    syncDateTimeHints(form);
-    resetScheduleTimeFields(form);
-    form.hidden = true;
-    const formGroup = form.closest('[data-training-form-group]');
-    if (formGroup) formGroup.hidden = true;
-    if (form.id === 'training-form') setTrainingToggleState(false);
+    if (form.id === 'training-form') {
+      closeTrainingForm(form);
+    } else {
+      setTrainingMessage('', '', form);
+      form.reset();
+      syncDateTimeHints(form);
+      resetScheduleTimeFields(form);
+      form.hidden = true;
+    }
     setAuthMessage(schedulesFuture
       ? withCalendarNote(
         withRacketNote(scheduledTrainingId ? 'Trainingstermin wurde geändert.' : 'Training wurde terminiert.', racket, form.querySelector('[data-racket-check]')),
@@ -4542,18 +4566,8 @@ Dein Hanako-Leben-Squad`;
       const trainingToggle = event.target.closest('[data-training-toggle]');
       if (trainingToggle) {
         const form = document.getElementById('training-form');
-        const opening = form.hidden;
-        setTrainingToggleState(opening);
-        form.hidden = !opening;
-        const formGroup = form.closest('[data-training-form-group]');
-        if (formGroup) formGroup.hidden = !opening;
-        if (opening) {
-          setTrainingMessage('', '', form);
-          renderTrainingForm();
-          syncTrainingFormMode(form);
-        } else {
-          closeTrainingForm(form);
-        }
+        if (trainingToggle.getAttribute('aria-expanded') === 'true') closeTrainingForm(form);
+        else openNewTrainingForm(form);
         return;
       }
       const trainingScheduleToggle = event.target.closest('[data-training-schedule-toggle]');

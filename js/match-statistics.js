@@ -1077,10 +1077,11 @@
       : null;
     if (openingFresh) {
       presentationPreference = standaloneProfileContext?.presentationPreference
-        || presentationStore.get();
+        || presentationStore.get()
+        || (isDetailEmbed ? 'panel' : null);
       const contextTrigger = trigger || returnContext?.trigger;
       panelContextActive = isDetailEmbed
-        ? Boolean(standaloneProfileContext?.panelAvailable ?? panelAvailable)
+        ? (standaloneProfileContext?.panelAvailable ?? panelAvailable) !== null
         : Boolean(
             standaloneProfileContext?.origin === 'match-list'
             || (!direct && contextTrigger?.closest('#partien') && document.getElementById('partien')?.classList.contains('active'))

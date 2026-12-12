@@ -99,7 +99,13 @@ test('client locking is exact and a Final Four answer stays incomplete below fou
   vm.runInContext("Date.now = () => Date.parse('2026-11-15T22:59:59.999Z')", context);
   assert.equal(context.isBonusQuestionOpen(question), true);
   assert.equal(context.isBonusQuestionComplete(question), false);
-  assert.equal(context.getBonusStatusChip(question).label, 'Gespeichert');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Gespeichert', classes: 'is-saved' });
+
+  state.bonusSaving.add('final-four');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Speichert …', classes: 'is-open is-saving' });
+  state.bonusSaving.delete('final-four');
+  state.bonusAnswers.delete('final-four');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Offen', classes: 'is-open' });
 
   state.bonusAnswers.set('final-four', ['a', 'b', 'c', 'd']);
   assert.equal(context.isBonusQuestionComplete(question), true);

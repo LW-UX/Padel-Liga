@@ -527,7 +527,7 @@
     }
     if (isBonusQuestionOpen(question)) {
       return answers.length
-        ? { label: 'Gespeichert', classes: 'is-open' }
+        ? { label: 'Gespeichert', classes: 'is-saved' }
         : { label: 'Offen', classes: 'is-open' };
     }
     return { label: 'Gesperrt', classes: 'is-locked' };
@@ -654,10 +654,12 @@
       classes: 'is-locked is-own-match'
     };
     if (isUpcoming) return { label: 'Noch nicht offen', classes: 'is-upcoming' };
-    if (isOpen) return {
-      label: isSaving ? 'Speichert …' : selected ? 'Gespeichert' : 'Offen',
-      classes: `is-open${isSaving ? ' is-saving' : ''}`
-    };
+    if (isOpen) {
+      if (isSaving) return { label: 'Speichert …', classes: 'is-open is-saving' };
+      return selected
+        ? { label: 'Gespeichert', classes: 'is-saved' }
+        : { label: 'Offen', classes: 'is-open' };
+    }
     if (actualValue && selected) {
       if (points === 4) return { label: 'Exakt · +4', classes: 'is-locked points-4' };
       if (points === 3) return { label: 'Sieger · +3', classes: 'is-locked points-2' };

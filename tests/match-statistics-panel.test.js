@@ -99,10 +99,10 @@ test('panel presentation preferences are stored for 30 days and then expire', ()
   assert.match(statistics, /presentationPreference = standaloneProfileContext\?\.presentationPreference\s*\|\| presentationStore\.get\(\)/);
 });
 
-test('PadelTipp moves the existing detail frame into its split host', () => {
+test('PadelTipp mounts the detail frame in its split host for prediction list entries', () => {
   assert.match(tippIndex, /id="prediction-statistics-panel-host"/);
   assert.match(tippPage, /function applyLigaDetailFramePresentation\(nextPresentation\)/);
-  assert.match(tippPage, /presentation === 'panel' \? host : document\.body/);
+  assert.match(tippPage, /ligaDetailFrame\.panelEligible \? document\.getElementById\('prediction-statistics-panel-host'\) : document\.body/);
   assert.match(tippPage, /type: 'padel:detail-panel-availability'/);
   assert.match(tippPage, /sequence: detail\.matchId \? getPredictionMatchSequence\(\) : undefined/);
   assert.match(app, /event\.data\?\.type === 'padel:detail-panel-availability'/);
@@ -126,7 +126,7 @@ test('profiles opened directly from match lists use the shared panel without rep
   assert.match(app, /const cachedProfile = getCachedPlayerProfile\(playerId\);[\s\S]*?if \(!cachedProfile\) setPlayerProfileState/);
   assert.match(statistics, /const retainedActiveData = fromProfileAbove && active === matchId \? activeData : null;/);
   assert.match(tippPage, /\(detail\.matchId \|\| detail\.playerId\)[\s\S]*?trigger\?\.closest\('#prediction-matches'\)/);
-  assert.match(tippPage, /panelAvailable: canUseDetailPanel\(\)/);
+  assert.match(tippPage, /panelAvailable: ligaDetailFrame\.panelEligible \? canUseDetailPanel\(\) : null/);
   assert.match(app, /dialog\.classList\.toggle\([\s\S]*?'is-detail-panel-swap'[\s\S]*?detail-panel-switching/);
   assert.match(statistics, /targetDialog\.classList\.toggle\([\s\S]*?'is-detail-panel-swap'[\s\S]*?detail-panel-switching/);
   assert.match(style, /\.detail-view-dialog\[data-presentation="panel"\]\.is-detail-panel-swap,[\s\S]*?\.player-profile-dialog\[data-presentation="panel"\]\.is-detail-panel-swap[\s\S]*?animation: detail-panel-swap-in 90ms ease-out;/);

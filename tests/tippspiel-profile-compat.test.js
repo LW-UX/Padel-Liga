@@ -641,12 +641,11 @@ test('training validation is shown inside the training form before any RPC call'
   assert.match(tippspielSource, /setTrainingMessage\(getFriendlyAuthError\(error\), 'error', form\)/);
 });
 
-test('training messages reset across every form lifecycle transition', () => {
+test('training messages reset for newly opened forms and submitted alternatives', () => {
   assert.match(tippspielSource, /function closeTrainingForm\(form =[\s\S]*setTrainingMessage\('', '', form\);/);
   assert.match(tippspielSource, /function editTraining\(sessionId\)[\s\S]*setTrainingMessage\('', '', form\);/);
-  assert.match(tippspielSource, /if \(opening\) \{\n          setTrainingMessage\('', '', form\);[\s\S]*renderTrainingForm\(\);/);
-  assert.match(tippspielSource, /function closeTrainingForm\(form =[\s\S]*formGroup\.hidden = true/);
-  assert.match(tippspielSource, /button\.disabled = false;\n    setTrainingMessage\('', '', form\);\n    form\.reset\(\);[\s\S]*setAuthMessage\(schedulesFuture[\s\S]*'Training wurde zur Bestätigung gesendet\.', 'success'\);/);
+  assert.match(tippspielSource, /function openNewTrainingForm\(form\)[\s\S]*?setTrainingMessage\('', '', form\);\s*setTrainingToggleState\(true\);\s*renderTrainingForm\(\);/);
+  assert.match(tippspielSource, /button\.disabled = false;\s*if \(form\.id === 'training-form'\) \{\s*closeTrainingForm\(form\);\s*\} else \{\s*setTrainingMessage\('', '', form\);\s*form\.reset\(\);[\s\S]*?setAuthMessage\(schedulesFuture[\s\S]*?'Training wurde zur Bestätigung gesendet\.', 'success'\);/);
 });
 
 test('training alternatives expand a populated editor inside the current card', () => {
@@ -664,7 +663,7 @@ test('training alternatives expand a populated editor inside the current card', 
   assert.match(tippspielSource, /editingTrainingId \? 'replace_pending_training_session' : 'create_training_session'/);
   ['index.html', 'tipp/index.html'].forEach(relativePath => {
     const source = fs.readFileSync(path.join(__dirname, '..', relativePath), 'utf8');
-    assert.match(source, /<form class="training-form" id="training-form" hidden>/);
+    assert.match(source, /id="training-form-group" data-training-form-group inert>[\s\S]*?<form class="training-form" id="training-form">/);
     assert.doesNotMatch(source, /id="training-form"[^>]*data-training-alternative/);
   });
 });

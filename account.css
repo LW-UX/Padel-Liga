@@ -548,7 +548,25 @@
       display: grid;
       margin: 2rem 0 0;
     }
-    .match-group[data-training-form-group] { margin-bottom: 0; }
+    [data-training-form-group] { display: grid; grid-template-rows: 1fr; }
+    [data-training-form-group][inert] { grid-template-rows: 0fr; visibility: hidden; }
+    [data-training-form-group] > .match-group { min-block-size: 0; margin-bottom: 0; }
+    [data-training-form-group][inert] > .match-group { overflow: clip; }
+    #training-form { margin-block-end: 1rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-training-form-group] {
+        --training-form-motion-duration: 260ms;
+        transition: grid-template-rows var(--training-form-motion-duration) ease,
+          visibility var(--training-form-motion-duration);
+      }
+      [data-training-form-group] > .match-group {
+        transition: overflow var(--training-form-motion-duration) step-end allow-discrete;
+      }
+      [data-training-form-group][inert] > .match-group { transition: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .training-toggle-icon-vertical { transition: none; }
+    }
     .result-task-wrap { display: grid; gap: 6px; }
     .account-task-card {
       display: grid;

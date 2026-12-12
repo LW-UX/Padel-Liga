@@ -9529,6 +9529,7 @@ async function initApp() {
     document.querySelector('main').innerHTML = `<div class="hint">Die Saison-Daten konnten nicht geladen werden.</div>`;
     document.querySelector('main')?.setAttribute('aria-busy', 'false');
     console.error(error);
+    if (isDetailEmbed) postToDetailEmbedParent({ type: 'padel:detail-closed' });
     return;
   }
 
@@ -9595,7 +9596,7 @@ async function initApp() {
   } catch (error) {
     console.error('Die verlinkte Detailansicht konnte nicht initialisiert werden:', error);
   }
-  if (isDetailEmbed) reportDetailEmbedState();
+  if (isDetailEmbed) postToDetailEmbedParent({ type: 'padel:detail-ready' });
 
   try {
     if (!liveTickerInitialized) {
