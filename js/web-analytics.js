@@ -11,12 +11,6 @@
     || ['invite', 'recovery'].includes(fragment.get('type'));
   if (opensAccount || opensAuthLink) return;
 
-  const beacon = document.createElement('script');
-  beacon.type = 'module';
-  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
-  beacon.dataset.cfBeacon = JSON.stringify({ token: 'aae503d57e7f4f72bb34e0589c5fdd65' });
-  document.body.append(beacon);
-
   // Eigener Zähler: sendet nur den Seitenpfad, speichert und liest nichts im Browser.
   const endpoint = 'https://ufpaeluwcqynzudhmrro.supabase.co/functions/v1/nutzung';
   let counted = null;

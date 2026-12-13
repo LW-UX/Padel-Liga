@@ -191,11 +191,14 @@ html:root .widget:has(.ranking-wrap):not(#start *, #verlauf *) {
    Textlinks unter den Schnellzugriffen wie „Zurück zur Liga“ bleiben ohne Fläche. */
 :root :is(.datetime-input-shell input, .auth-form input, .player-invite-output input, .secondary-button, .global-action:not(.text-link, .primary-button)),
 :root .global-actions .auth-button.is-authenticated.secondary-button,
-:root .toggle:not(.toggle--sort),
 :root .viewer-split-button,
 :root .viewer-combobox,
 :root .viewer-profile-button {
   border: 0;
+  background: var(--surface2);
+}
+:root .toggle:not(.toggle--sort) {
+  --toggle-border-width: 0px;
   background: var(--surface2);
 }
 
