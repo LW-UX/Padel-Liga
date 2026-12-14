@@ -12,7 +12,7 @@ const style = fs.readFileSync(path.join(root, 'tipp.css'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261030100000_prediction_overview.sql'), 'utf8');
 
 function fn(name) {
-  const match = source.match(new RegExp(`  function ${name}\\([^]*?\\n  }`));
+  const match = source.match(new RegExp(`  (?:async )?function ${name}\\([^]*?\\n  }`));
   assert.ok(match, name);
   return match[0];
 }
@@ -67,6 +67,93 @@ test('overview cells distinguish scored, hidden, passive, cancelled and missing 
   assert.match(context.renderPredictionTableMatchCell(null, ownMatch, false, 'p-9'), /is-empty/);
   assert.match(context.renderPredictionTableMatchCell(null, { ...ownMatch, notOpen: true }, true, 'p-1'), /is-empty/);
   assert.match(context.renderPredictionTableMatchCell({ is_passive: true, points: 2 }, ownMatch, true, 'p-1'), /is-passive/);
+});
+
+for (const itemType of ['match', 'bonus']) {
+  test(`saving a first ${itemType} tip updates an already loaded overview with a checkmark`, async () => {
+    const userId = 'tipper';
+    const match = { id: 'm-1' };
+    const question = { question_id: 'q-1', max_selections: 1 };
+    const itemId = itemType === 'match' ? match.id : question.question_id;
+    const context = createContext();
+    let rows = [];
+    let saveError = { message: 'Save failed' };
+    const save = () => {
+      if (!saveError) rows = [{ user_id: userId, item_type: itemType, item_id: itemId, prediction: null, answers: null, is_tipped: true }];
+      return { error: saveError };
+    };
+    Object.assign(context.state, {
+      client: {
+        from: () => ({ upsert: save }),
+        rpc: async name => {
+          if (name === 'save_prediction_bonus_answers') return save();
+          if (name === 'get_prediction_overview') return { data: rows };
+          assert.equal(name, 'get_prediction_leaderboard');
+          return { data: rows.map(row => ({ user_id: row.user_id, predictions_count: 1 })) };
+        }
+      },
+      season: { id: 'test', matches: [match] }, session: { user: { id: userId } },
+      predictions: new Map(), saving: new Set(), bonusQuestions: [question], bonusAnswers: new Map(), bonusSaving: new Set(),
+      tableRequested: true
+    });
+    Object.assign(context, {
+      LEGACY_DATABASE_SEASON_IDS: {},
+      isOwnMatch: () => false, isPredictionOpen: () => true, isBonusQuestionOpen: () => true,
+      getPredictionOptions: () => ['2:1'],
+      loadPublicData: () => context.loadLeaderboard('test'), loadBonusPredictions: () => {},
+      renderMatches() {}, renderLeaderboard() {},
+      render() {
+        const entry = context.getPredictionTableEntry(userId, itemType, itemId);
+        context.cell = itemType === 'match'
+          ? context.renderPredictionTableMatchCell(entry, match, true)
+          : context.renderPredictionTableBonusCell(entry, question, true);
+      }
+    });
+    vm.runInContext([
+      'loadPredictionTable', 'loadLeaderboard', 'savePrediction', 'saveBonusPrediction', 'getBonusAnswers',
+      'getPredictionTableEntry', 'renderPredictionTableBonusCell'
+    ].map(fn).join('\n'), context);
+
+    await context.loadPredictionTable();
+    const submit = itemType === 'match'
+      ? () => context.savePrediction(match.id, '2:1')
+      : () => context.saveBonusPrediction(question.question_id, 0, 'player');
+    await submit();
+    assert.match(context.cell, /is-empty/);
+
+    saveError = null;
+    await submit();
+    assert.equal(context.state.leaderboard[0].user_id, userId);
+    assert.match(context.cell, /aria-label="Getippt">✓<\/td>/);
+  });
+}
+
+test('older responses cannot overwrite the refreshed tip overview or leaderboard', async () => {
+  const context = createContext();
+  const tip = { user_id: 'tipper', item_type: 'match', item_id: 'm-1' };
+  const updatedResponses = new Map([
+    ['get_prediction_overview', { data: [tip] }],
+    ['get_prediction_leaderboard', { data: [{ user_id: tip.user_id, predictions_count: 1 }] }]
+  ]);
+  const resolveOlder = new Map();
+  Object.assign(context.state, {
+    season: { id: 'test' },
+    client: {
+      rpc(name) {
+        if (resolveOlder.has(name)) return updatedResponses.get(name);
+        return new Promise(resolve => resolveOlder.set(name, resolve));
+      }
+    }
+  });
+  Object.assign(context, { LEGACY_DATABASE_SEASON_IDS: {}, renderLeaderboard() {} });
+  vm.runInContext(['loadPredictionTable', 'loadLeaderboard', 'getPredictionTableEntry'].map(fn).join('\n'), context);
+  const older = Promise.all([context.loadPredictionTable(), context.loadLeaderboard('test')]);
+  await Promise.all([context.loadPredictionTable(), context.loadLeaderboard('test')]);
+  resolveOlder.forEach(resolve => resolve({ data: [] }));
+  await older;
+
+  assert.equal(context.getPredictionTableEntry(tip.user_id, tip.item_type, tip.item_id), tip);
+  assert.equal(context.state.leaderboard[0].user_id, tip.user_id);
 });
 
 test('the racket tooltip shows the credited team tip and points on separate lines', () => {

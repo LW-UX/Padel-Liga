@@ -532,7 +532,7 @@
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-12-tip-status-colors')
+        loadScript('../js/tippspiel.js?v=2026-12-14-tip-overview-refresh')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
       document.querySelectorAll('[data-season-label]').forEach(node => { node.textContent = season.label; });

@@ -33,6 +33,7 @@
     benchmarkLeaderboard: [],
     leaderboardReady: false,
     leaderboardError: null,
+    leaderboardRequest: null,
     seasonCompleted: null,
     saving: new Set(),
     bonusSaving: new Set(),
@@ -49,7 +50,8 @@
     tableEntries: new Map(),
     tableRequested: false,
     tableReady: false,
-    tableError: null
+    tableError: null,
+    tableRequest: null
   };
 
   const BONUS_QUESTION_PRESENTATION = Object.freeze({
@@ -1724,6 +1726,8 @@
   }
 
   async function loadPredictionTable() {
+    const request = Symbol();
+    state.tableRequest = request;
     const seasonId = state.season?.databaseId || state.season?.id;
     const legacySeasonId = LEGACY_DATABASE_SEASON_IDS[seasonId];
     try {
@@ -1734,6 +1738,7 @@
         rows = data || [];
         if (rows.length) break;
       }
+      if (request !== state.tableRequest) return;
       const entries = new Map();
       rows.forEach(row => {
         if (!entries.has(row.user_id)) entries.set(row.user_id, new Map());
@@ -1743,6 +1748,7 @@
       state.tableReady = true;
       state.tableError = null;
     } catch (error) {
+      if (request !== state.tableRequest) return;
       state.tableError = error.message || 'Unbekannter Fehler';
       console.warn('Tippübersicht nicht verfügbar:', state.tableError);
     }
@@ -1751,7 +1757,7 @@
   function onSectionShown(sectionId) {
     updateEmptySeasonHeights();
     if (sectionId !== 'tipptabelle') return;
-    if (state.tableRequested) {
+    if (state.tableRequested && !state.tableError) {
       renderPredictionTable();
       return;
     }
@@ -1811,6 +1817,8 @@
   }
 
   async function loadLeaderboard(seasonId, legacySeasonId) {
+    const request = Symbol();
+    state.leaderboardRequest = request;
     try {
       const { data, error } = await state.client.rpc('get_prediction_leaderboard', { p_season_id: seasonId });
       if (error) throw error;
@@ -1820,6 +1828,7 @@
         if (fallback.error) throw fallback.error;
         leaderboard = fallback.data || [];
       }
+      if (request !== state.leaderboardRequest) return;
       const accounts = leaderboard.filter(entry => !entry.is_benchmark);
       state.leaderboard = accounts.filter(entry => Number(entry.predictions_count) > 0);
       state.unrankedEntries = accounts.filter(entry => !Number(entry.predictions_count));
@@ -1827,11 +1836,12 @@
       state.leaderboardReady = true;
       state.leaderboardError = null;
     } catch (error) {
+      if (request !== state.leaderboardRequest) return;
       state.leaderboardError = error.message || 'Unbekannter Fehler';
       throw error;
     } finally {
       // Die zuerst sichtbare Rangliste wartet weder auf Partien noch auf Kontodaten.
-      renderLeaderboard();
+      if (request === state.leaderboardRequest) renderLeaderboard();
     }
   }
 
@@ -1917,7 +1927,10 @@
       window.PadelKonto?.setMessage?.(error.message, 'error');
       window.PadelKonto?.openDialog?.();
     } else {
-      await loadPublicData();
+      await Promise.all([
+        loadPublicData(),
+        state.tableRequested ? loadPredictionTable() : null
+      ]);
     }
     render();
   }
@@ -1953,7 +1966,8 @@
       const legacySeasonId = LEGACY_DATABASE_SEASON_IDS[seasonId];
       await Promise.all([
         loadBonusPredictions(),
-        loadLeaderboard(seasonId, legacySeasonId)
+        loadLeaderboard(seasonId, legacySeasonId),
+        state.tableRequested ? loadPredictionTable() : null
       ]);
     }
     render();
