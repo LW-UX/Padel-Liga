@@ -1098,7 +1098,14 @@
       place-items: center;
       text-align: center;
     }
-    .player-profile-identity .player-profile-company { margin: 6px 0 0; }
+    .player-profile-identity .player-profile-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 6px 0 0; }
+    .player-profile-identity .player-profile-meta[hidden],
+    .player-profile-identity .player-profile-meta > [hidden] { display: none; }
+    .player-profile-handedness,
+    .player-profile-racket { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm); }
+    .player-profile-racket > span { text-wrap: balance; }
+    .player-profile-handedness-icon { width: 1em; height: 1.6em; margin-block: -0.3em; flex: none; fill: currentColor; }
+    .player-profile-racket-icon { width: 0.8em; height: 1.6em; margin-block: -0.3em; flex: none; fill: currentColor; }
     .player-profile-identity h2 {
       font-size: clamp(var(--text-heading) * 1.2, 4vw, var(--text-heading) * 2);
       margin-bottom: 0;
@@ -1536,6 +1543,7 @@
         gap: 8px;
         min-width: 0;
         width: 100%;
+        margin-top: 12px;
       }
       .player-profile-achievement-laurel { width: 24px; height: 44px; }
       .player-profile-achievement-title { font-size: 1.8rem; }
@@ -1608,6 +1616,7 @@
       gap: 8px;
       min-width: 0;
       width: 100%;
+      margin-top: 12px;
     }
     .player-profile-dialog[data-presentation="panel"] .player-profile-achievement-laurel {
       width: 24px;
@@ -1764,6 +1773,7 @@
         gap: 12px;
         min-width: auto;
         width: auto;
+        margin-top: 0;
       }
       .player-profile-dialog[data-presentation="panel"] .player-profile-achievement-laurel {
         width: 28px;
@@ -1822,7 +1832,7 @@
     }
     .player-profile-dialog .player-profile-hero.is-condensed .player-profile-avatar-placeholder { font-size: 2rem; }
     .player-profile-dialog .player-profile-hero.is-condensed .player-profile-identity h2 { font-size: 1.7rem; }
-    .player-profile-dialog .player-profile-hero.is-condensed .player-profile-identity .player-profile-company { display: none; }
+    .player-profile-dialog .player-profile-hero.is-condensed .player-profile-identity .player-profile-meta { display: none; }
     .player-profile-dialog .player-profile-hero.is-condensed .player-profile-achievements { display: none; }
     @media (prefers-reduced-motion: reduce) {
       .player-profile-dialog[data-presentation="panel"],

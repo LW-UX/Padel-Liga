@@ -495,14 +495,41 @@ test('highest wins with the same role appear as linked context facts and new rec
  d.impacts.push({kind:'scoreRecordWin',playerId:'greta_p',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLoss',playerId:'marco_m',team:2,result:'6:0, 6:1'},{kind:'firstWin',playerId:'agnes_k',team:1,previous:4},{kind:'scoreRecordWinEqualed',playerId:'christoph_l',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLossEqualed',playerId:'marco_m',team:2,result:'6:2, 6:1'});
  const html=render(d);
  const context=html.match(/<section class="widget match-statistics-context"[\s\S]*?<\/section>/)?.[0]||'';
- assert.match(context,/Gegen <button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Christoph L\.<\/button> seinen höchsten Sieg: <button[^>]*data-match-statistics="season-2026-partie-26">6:0, 6:0<\/button> \(Sommer 2026\)\./);
- assert.match(context,/<button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierten zusammen ihren höchsten Sieg: <button[^>]*>6:1, 6:0<\/button>/);
+ assert.match(context,/Gegen <button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Christoph L\.<\/button> seinen höchsten Pflichtspielsieg: <button[^>]*data-match-statistics="season-2026-partie-26">6:0, 6:0<\/button> \(Sommer 2026\)\./);
+ assert.match(context,/<button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierten zusammen ihren höchsten Pflichtspielsieg: <button[^>]*>6:1, 6:0<\/button>/);
  assert.equal((context.match(/feierten zusammen/g)||[]).length,1);
- assert.match(context,/Gegen <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Marco M\.<\/button> einen seiner höchsten Siege: <button[^>]*data-live-open-match="ff-2026-1"[^>]*>6:0, 6:0<\/button> \(Sommer 2026, Final Four\)\./);
+ assert.match(context,/Gegen <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Marco M\.<\/button> einen seiner höchsten Pflichtspielsiege: <button[^>]*data-live-open-match="ff-2026-1"[^>]*>6:0, 6:0<\/button> \(Sommer 2026, Final Four\)\./);
  const panel=html.match(/<section class="widget match-statistics-section match-statistics-impact-panel">[\s\S]*?<\/section>/)?.[0]||'';
- assert.match(panel,/Feiert den bisher höchsten Sieg: 6:0, 6:1\./);
- assert.match(panel,/Kassiert die bisher höchste Niederlage: 0:6, 1:6\./);
- assert.match(panel,/Feiert den ersten Sieg überhaupt\./);
- assert.match(panel,/Stellt den Rekord für den höchsten Sieg ein: 6:0, 6:1\./);
- assert.match(panel,/Kassiert erneut die bisher höchste Niederlage: 2:6, 1:6\./);
+ assert.match(panel,/Feiert den bisher höchsten Pflichtspielsieg: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert die bisher höchste Pflichtspielniederlage: 0:6, 1:6\./);
+ assert.match(panel,/Feiert den ersten Pflichtspielsieg\./);
+ assert.match(panel,/Stellt den Rekord für den höchsten Pflichtspielsieg ein: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert erneut die bisher höchste Pflichtspielniederlage: 2:6, 1:6\./);
+});
+test('win jubilees, Elo milestones and the season record use their own wording',()=>{
+ const preview=fixture('preview');
+ preview.impacts=[{kind:'winJubileePossible',playerId:'greta_p',number:10,team:1},
+  {kind:'eloMilestonePossible',playerId:'agnes_k',threshold:1000,certain:true},
+  {kind:'eloMilestonePossible',playerId:'marco_m',threshold:1200,certain:false},
+  {kind:'eloPeakPossible',playerId:'agnes_k'},{kind:'eloPeakPossible',playerId:'greta_p'},
+  {kind:'curseBreakPossible',playerId:'christoph_l',otherId:'greta_p',otherName:'Greta P.',losses:4,trainings:2}];
+ preview.seasonRecord={margin:12,ties:1,season:'Winter 2026'};
+ const previewHtml=render(preview);
+ assert.match(previewHtml,/Kann den 10\. Pflichtspielsieg feiern\./);
+ assert.match(previewHtml,/Überschreitet mit einem Sieg erstmals 1000 Elo\./);
+ assert.match(previewHtml,/Kann mit einem deutlichen Sieg erstmals 1200 Elo überschreiten\./);
+ assert.doesNotMatch(previewHtml,/Saisonrekord/);
+ assert.match(previewHtml,/Kann den Fluch gegen Greta P\. brechen: zuletzt 4 Niederlagen in Folge, 2 davon im Training\./);
+ assert.equal((previewHtml.match(/Kann einen neuen Elo-Höchstwert erreichen\./g)||[]).length,1);
+ const analysis=fixture('analysis');
+ analysis.impacts=[{kind:'curseBroken',playerId:'greta_p',otherId:'marco_m',otherName:'Marco M.',losses:3,trainings:0},{kind:'winJubilee',playerId:'greta_p',number:20,team:1},{kind:'eloMilestone',playerId:'agnes_k',threshold:1400},{kind:'eloPeak',playerId:'agnes_k'}];
+ analysis.seasonRecord={margin:12,ties:4,season:'Sommer 2026'};
+ const html=render(analysis);
+ assert.match(html,/Feiert den 20\. Pflichtspielsieg\./);
+ assert.match(html,/Bricht den Fluch gegen Marco M\.: erster Sieg nach 3 Niederlagen in Folge\./);
+ assert.match(html,/Überschreitet erstmals 1400 Elo\./);
+ assert.doesNotMatch(html,/Erreicht einen neuen Elo-Höchstwert/);
+ assert.match(html,/Saisonrekord · Höchster Sieg der Saison Sommer 2026, gleichauf mit 3 weiteren Partien \(12 Spiele Differenz\)/);
+ analysis.seasonRecord={margin:9,ties:1,season:'Winter 2026'};
+ assert.match(render(analysis),/Saisonrekord · Höchster Sieg der Saison Winter 2026 \(9 Spiele Differenz\)/);
 });

@@ -206,6 +206,12 @@
         : `Team ${resultTeam} bestätigt Favoritenrolle bei zuvor ${Math.round(resultProbability * 100)} % Gewinnchance.`;
       facts.push(`<p class="match-statistics-context-fact">${resultText}</p>`);
     }
+    const record = data.availability === 'analysis' ? data.seasonRecord : null;
+    if (record && Number(record.margin) > 0) {
+      const others = Number(record.ties) - 1;
+      const shared = others > 0 ? `, gleichauf mit ${others === 1 ? 'einer weiteren Partie' : `${others} weiteren Partien`}` : '';
+      facts.push(`<p class="match-statistics-context-fact">${esc(`Saisonrekord · Höchster Sieg der Saison ${record.season}${shared} (${record.margin} Spiele Differenz)`)}</p>`);
+    }
     const loneTipper = data.availability === 'analysis' ? String(forecast?.loneWinnerTipper || '').trim() : '';
     if (loneTipper) facts.push(`<p class="match-statistics-context-fact">Nur ${esc(loneTipper)} hat auf das Siegerteam getippt.</p>`);
     return facts;
@@ -261,13 +267,13 @@
       if (mutual) {
         done.add(partnerKey);
         const bothSingle = Number(record.ties) === 1 && Number(groups.get(partnerKey).ties) === 1;
-        const object = bothSingle ? 'ihren höchsten Sieg' : 'einen ihrer höchsten Siege';
+        const object = bothSingle ? 'ihren höchsten Pflichtspielsieg' : 'einen ihrer höchsten Pflichtspielsiege';
         return [`<p class="match-statistics-context-fact match-statistics-record">${link(record.playerId)} und ${link(record.others[0].otherId)} feierten zusammen ${object}: ${result} ${origin}.</p>`];
       }
       const female = playerEmoji(player) === '👩';
       const object = Number(record.ties) > 1
-        ? `einen ${female ? 'ihrer' : 'seiner'} höchsten Siege`
-        : `${female ? 'ihren' : 'seinen'} höchsten Sieg`;
+        ? `einen ${female ? 'ihrer' : 'seiner'} höchsten Pflichtspielsiege`
+        : `${female ? 'ihren' : 'seinen'} höchsten Pflichtspielsieg`;
       const others = record.others.map(other => link(other.otherId)).join(' und ');
       const preposition = record.role === 'partner' ? 'Mit' : 'Gegen';
       return [`<p class="match-statistics-context-fact match-statistics-record">${preposition} ${others} feierte ${link(record.playerId)} ${object}: ${result} ${origin}.</p>`];
@@ -652,8 +658,15 @@
         && other.otherId === impact.otherId && other.relationship === impact.relationship && Boolean(other.onWin) !== Boolean(impact.onWin));
       return bothOutcomes ? '' : relationshipChangeText(impact, data, condition);
     }
+    // Ein Elo-Meilenstein ist immer auch ein neuer Höchstwert und ersetzt dessen Fakt.
+    if (impact.kind === 'eloPeak' || impact.kind === 'eloPeakPossible') {
+      const milestone = impact.kind === 'eloPeak' ? 'eloMilestone' : 'eloMilestonePossible';
+      if ((data.impacts || []).some(other => other.kind === milestone && other.playerId === impact.playerId)) return '';
+    }
     if ((impact.kind === 'leaderPossible' || impact.kind === 'qualificationPossible') && !impact.onWin) return '';
     if ((impact.kind === 'leaderLossPossible' || impact.kind === 'qualificationLossPossible') && impact.onWin) return '';
+    const otherName = (data.players || []).find(player => player.playerId === impact.otherId)?.displayName || impact.otherName;
+    const curseTrainings = Number(impact.trainings) > 0 ? `, ${impact.trainings} davon im Training` : '';
     const texts = {
       leaderPossible: `Kann ${condition} die Tabellenführung übernehmen.`,
       leaderLossPossible: `Kann ${condition} die Tabellenführung verlieren.`,
@@ -669,11 +682,17 @@
         : impact.outcome === 'win' ? 'Kann eine Siegesserie von drei Partien erreichen.' : 'Kann eine Niederlagenserie von drei Partien verhindern.',
       eloPeakPossible: 'Kann einen neuen Elo-Höchstwert erreichen.',
       eloPeak: 'Erreicht einen neuen Elo-Höchstwert.',
-      scoreRecordWin: `Feiert den bisher höchsten Sieg: ${resultForTeam(impact.result, impact.team)}.`,
-      scoreRecordLoss: `Kassiert die bisher höchste Niederlage: ${resultForTeam(impact.result, impact.team)}.`,
-      scoreRecordWinEqualed: `Stellt den Rekord für den höchsten Sieg ein: ${resultForTeam(impact.result, impact.team)}.`,
-      scoreRecordLossEqualed: `Kassiert erneut die bisher höchste Niederlage: ${resultForTeam(impact.result, impact.team)}.`,
-      firstWin: Number(impact.previous) > 0 ? 'Feiert den ersten Sieg überhaupt.' : 'Gewinnt gleich die erste Partie.'
+      scoreRecordWin: `Feiert den bisher höchsten Pflichtspielsieg: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLoss: `Kassiert die bisher höchste Pflichtspielniederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordWinEqualed: `Stellt den Rekord für den höchsten Pflichtspielsieg ein: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLossEqualed: `Kassiert erneut die bisher höchste Pflichtspielniederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      curseBroken: `Bricht den Fluch gegen ${otherName}: erster Sieg nach ${impact.losses} Niederlagen in Folge${curseTrainings}.`,
+      curseBreakPossible: `Kann den Fluch gegen ${otherName} brechen: zuletzt ${impact.losses} Niederlagen in Folge${curseTrainings}.`,
+      winJubileePossible: `Kann den ${impact.number}. Pflichtspielsieg feiern.`,
+      winJubilee: `Feiert den ${impact.number}. Pflichtspielsieg.`,
+      eloMilestonePossible: impact.certain ? `Überschreitet mit einem Sieg erstmals ${impact.threshold} Elo.` : `Kann mit einem deutlichen Sieg erstmals ${impact.threshold} Elo überschreiten.`,
+      eloMilestone: `Überschreitet erstmals ${impact.threshold} Elo.`,
+      firstWin: Number(impact.previous) > 0 ? 'Feiert den ersten Pflichtspielsieg.' : 'Gewinnt gleich das erste Pflichtspiel.'
     };
     return texts[impact.kind] || '';
   }

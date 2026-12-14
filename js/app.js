@@ -741,7 +741,7 @@ function hydrateSeasonData(rawSeason) {
     if (!player?.id || playersById.has(player.id)) {
       throw new Error(`Doppelte oder ungültige Spieler-ID ${player?.id || ''}.`);
     }
-    if (!player.name || !player.initials || !player.firma || !['👨', '👩'].includes(player.profileEmoji)) {
+    if (!player.name || !player.initials || !player.firma || !['👨', '👩'].includes(player.profileEmoji) || !['left', 'right'].includes(player.handedness) || !player.racket) {
       throw new Error(`Unvollständige Stammdaten für ${player.id}.`);
     }
     playersById.set(player.id, player);
@@ -3240,6 +3240,15 @@ function cancelPlayerProfileCloseTransition() {
   }
 }
 
+function renderHandednessIcon(handedness) {
+  const mirror = handedness === 'right' ? ' transform="matrix(-1 0 0 1 23 0)"' : '';
+  return `<svg class="player-profile-handedness-icon" viewBox="4 0 15 24" aria-hidden="true" focusable="false"><g${mirror}><rect x="7.4" y="5.8" width="2.5" height="8" rx="1.25"/><rect x="10.4" y="4.4" width="2.5" height="9" rx="1.25"/><rect x="13.4" y="5.2" width="2.5" height="8" rx="1.25"/><rect x="16.4" y="7.5" width="2.2" height="6" rx="1.1"/><path d="M7.4 12H18.6V14.2A6.2 6.2 0 0 1 12.4 20.4H11.6C9.8 20.4 8.6 19.8 7.5 18.7L4.3 15.5A1.42 1.42 0 0 1 6.3 13.5L7.4 14.6Z"/></g></svg>`;
+}
+
+function renderRacketIcon() {
+  return '<svg class="player-profile-racket-icon" viewBox="6 0 12 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 1.5c3.4 0 5.6 2.7 5.6 6.2 0 3.6-2.4 6.6-5.6 6.6s-5.6-3-5.6-6.6c0-3.5 2.2-6.2 5.6-6.2ZM9.15 5.4a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM13.15 5.4a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM11.15 7.6a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM9.15 9.8a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM13.15 9.8a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0Z"/><path d="M9.9 13.3 11 16.8h2l1.1-3.5Z"/><rect x="10.7" y="16.4" width="2.6" height="6" rx="1.2"/></svg>';
+}
+
 function renderPlayerProfile(profile) {
   const identity = profile.identity || {};
   const knownPlayer = (window.PADEL_PLAYERS || []).find(player => player.id === identity.id);
@@ -3262,6 +3271,19 @@ function renderPlayerProfile(profile) {
     profileCompanyElement.classList.add(`firma-${profileCompany}`);
     profileCompanyElement.setAttribute('aria-label', profileCompany);
   }
+  const profileHandedness = knownPlayer?.handedness;
+  const profileHandednessLabel = { left: 'Links', right: 'Rechts' }[profileHandedness] || '';
+  const profileHandednessElement = document.getElementById('player-profile-handedness');
+  const profileHandednessText = `<span>${profileHandednessLabel}</span>`;
+  profileHandednessElement.innerHTML = profileHandednessLabel ? `${renderHandednessIcon(profileHandedness)}${profileHandednessText}` : '';
+  profileHandednessElement.title = profileHandednessLabel ? `${profileHandednessLabel}händer` : '';
+  profileHandednessElement.hidden = !profileHandednessLabel;
+  const profileRacket = String(knownPlayer?.racket || '').trim();
+  const profileRacketElement = document.getElementById('player-profile-racket');
+  profileRacketElement.innerHTML = profileRacket ? `${renderRacketIcon()}<span>${escapeHtml(profileRacket)}</span>` : '';
+  profileRacketElement.title = profileRacket ? `Schläger: ${profileRacket}` : '';
+  profileRacketElement.hidden = !profileRacket;
+  document.getElementById('player-profile-meta').hidden = !profileCompanyHasLogo && !profileHandednessLabel && !profileRacket;
   configurePlayerProfileImage(
     document.getElementById('player-profile-avatar-image'),
     document.getElementById('player-profile-avatar-placeholder'),
