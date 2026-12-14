@@ -1887,25 +1887,66 @@ function formatProfileGameDiffPerMatch(gameDiff, matches) {
   return average > 0 ? `+${formatted}` : formatted;
 }
 
+// Pflichtspiele zählen je einen Sieg, jeder Trainingssatz einen halben; jede Niederlage beendet die Serie.
 function getLongestPlayerProfileWinStreak(matches = []) {
   let longest = 0;
   let current = 0;
-  matches.forEach(match => {
-    if (match.kind === 'training' || match.isCancelled || match.isComplete === false) return;
-    if (match.outcome === 'win') {
-      current += 1;
+  const count = (outcome, weight) => {
+    if (outcome === 'win') {
+      current += weight;
       longest = Math.max(longest, current);
-    } else if (match.outcome === 'loss') {
+    } else if (outcome === 'loss') {
       current = 0;
+    }
+  };
+  getPlayerProfileChronologicalMatches(matches).forEach(match => {
+    if (match.isCancelled || match.isComplete === false) return;
+    if (match.kind === 'training') {
+      getPlayerProfileTrainingSetOutcomes(match).forEach(outcome => count(outcome, 0.5));
+    } else {
+      count(match.outcome, 1);
     }
   });
   return longest;
 }
 
+// Profilpartien kommen neueste zuerst, die Runden einer Trainingseinheit aber aufsteigend.
+function getPlayerProfileChronologicalMatches(matches = []) {
+  const reversed = [...matches].reverse();
+  const ordered = [];
+  for (let index = 0; index < reversed.length;) {
+    const session = reversed[index].kind === 'training' ? reversed[index].trainingSessionId : null;
+    let end = index + 1;
+    if (session !== null && session !== undefined) {
+      while (end < reversed.length && reversed[end].kind === 'training' && reversed[end].trainingSessionId === session) end += 1;
+    }
+    ordered.push(...reversed.slice(index, end)
+      .sort((left, right) => Number(left.trainingRoundNumber || 0) - Number(right.trainingRoundNumber || 0)));
+    index = end;
+  }
+  return ordered;
+}
+
+// Abgeschlossene reguläre Trainingssätze aus Sicht des Spielers; der Match-Tiebreak zählt wie im Profil nicht.
+function getPlayerProfileTrainingSetOutcomes(match) {
+  const regular = String(match.resultDetails || '').replace(/\([^)]*\)/g, '').split(/\s*[–-]\s*/)[0];
+  return [...regular.matchAll(/(\d+)\s*:\s*(\d+)/g)]
+    .map(score => [Number(score[1]), Number(score[2])])
+    .filter(([left, right]) => (Math.max(left, right) === 6 && Math.min(left, right) <= 4)
+      || (Math.max(left, right) === 7 && Math.min(left, right) >= 5))
+    .map(([left, right]) => {
+      const own = Number(match.team) === 2 ? right : left;
+      const other = Number(match.team) === 2 ? left : right;
+      return own > other ? 'win' : 'loss';
+    });
+}
+
 function renderPlayerProfileWinStreak(matches = []) {
   const longest = getLongestPlayerProfileWinStreak(matches);
-  if (longest < 1) return '—';
-  return `${longest}<span class="player-profile-stat-fraction"> ${longest === 1 ? 'Sieg' : 'Siege'}</span>`;
+  if (longest <= 0) return '—';
+  const whole = Math.floor(longest);
+  const half = longest > whole ? ',5' : '';
+  return `${whole}<span class="player-profile-stat-fraction">${half} ${longest === 1 ? 'Sieg' : 'Siege'}</span>`;
 }
 
 function getPlayerProfileAchievementHighlights(achievements = []) {

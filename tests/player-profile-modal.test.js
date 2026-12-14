@@ -407,6 +407,18 @@ test('profile summary shows the longest cross-league winning streak without trai
   assert.deepEqual(evaluateLongestProfileWinStreak([
     { id: 'only-loss', kind: 'league', outcome: 'loss', isComplete: true }
   ]), { length: 0, label: '—' });
+  // Neueste zuerst; Trainingsrunden einer Einheit kommen aufsteigend, Sätze zählen je halb.
+  assert.deepEqual(evaluateLongestProfileWinStreak([
+    { id: 'newest', kind: 'league', outcome: 'win', isComplete: true },
+    { id: 't2-r1', kind: 'training', trainingSessionId: 2, trainingRoundNumber: 1, team: 2, resultDetails: '6:4', outcome: 'loss', isComplete: true },
+    { id: 't2-r2', kind: 'training', trainingSessionId: 2, trainingRoundNumber: 2, team: 1, resultDetails: '6:3 6:2', outcome: 'win', isComplete: true },
+    { id: 't1-r1', kind: 'training', trainingSessionId: 1, trainingRoundNumber: 1, team: 1, resultDetails: '6:4 3:6 - 10:8', outcome: 'draw', isComplete: true },
+    { id: 'oldest', kind: 'league', outcome: 'win', isComplete: true }
+  ]), { length: 2, label: '2<span class="player-profile-stat-fraction"> Siege</span>' });
+  assert.deepEqual(evaluateLongestProfileWinStreak([
+    { id: 'league', kind: 'league', outcome: 'win', isComplete: true },
+    { id: 'training', kind: 'training', trainingSessionId: 1, trainingRoundNumber: 1, team: 2, resultDetails: '4:6', outcome: 'win', isComplete: true }
+  ]), { length: 1.5, label: '1<span class="player-profile-stat-fraction">,5 Siege</span>' });
 });
 
 test('profile participations show the newest season first', () => {
