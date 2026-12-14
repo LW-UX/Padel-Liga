@@ -228,6 +228,51 @@
   function relationshipRecord(relationship) {
     return `<span class="match-statistics-relationship-record">(${number(relationship.wins)} von ${number(relationship.matches)})</span>`;
   }
+  const resultForTeam = (result, team) => Number(team) === 2 ? String(result || '').replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1') : String(result || '');
+  // Höchster bisheriger Sieg, bei dem ein anderer Beteiligter in derselben Rolle wie heute dabei war.
+  function scoreRecordFacts(data, selectedPlayerId) {
+    const players = data.players || [];
+    const groups = new Map();
+    (data.scoreRecords || []).forEach(record => {
+      const key = `${record.playerId}:${record.matchId}:${record.role}`;
+      const group = groups.get(key) || { ...record, others: [] };
+      if (!group.others.some(other => other.otherId === record.otherId)) group.others.push(record);
+      groups.set(key, group);
+    });
+    const done = new Set();
+    return [...groups.values()].flatMap(record => {
+      const key = `${record.playerId}:${record.matchId}:${record.role}`;
+      if (done.has(key)) return [];
+      done.add(key);
+      const player = players.find(candidate => candidate.playerId === record.playerId) || { playerId: record.playerId };
+      const link = id => {
+        const other = players.find(candidate => candidate.playerId === id);
+        return relationshipPlayerLink(id, other?.displayName || record.others.find(entry => entry.otherId === id)?.otherName || id, selectedPlayerId);
+      };
+      const finalFour = record.stage === 'final-four';
+      const detail = finalFour
+        ? `data-live-open-match="${esc(record.matchId)}" data-live-season-id="${esc(record.seasonId || '')}"`
+        : `data-match-statistics="${esc(record.matchId)}"`;
+      const result = `<button type="button" class="text-link inline-link match-statistics-record-link" ${detail}>${esc(resultForTeam(record.result, record.team))}</button>`;
+      const origin = `(${esc(record.season || '')}${finalFour ? ', Final Four' : ''})`;
+      // Feierten beide Partner ihren höchsten Sieg gemeinsam, steht das in einem Satz.
+      const partnerKey = record.role === 'partner' ? `${record.others[0].otherId}:${record.matchId}:partner` : '';
+      const mutual = partnerKey && groups.get(partnerKey)?.others.some(other => other.otherId === record.playerId);
+      if (mutual) {
+        done.add(partnerKey);
+        const bothSingle = Number(record.ties) === 1 && Number(groups.get(partnerKey).ties) === 1;
+        const object = bothSingle ? 'ihren höchsten Sieg' : 'einen ihrer höchsten Siege';
+        return [`<p class="match-statistics-context-fact match-statistics-record">${link(record.playerId)} und ${link(record.others[0].otherId)} feierten zusammen ${object}: ${result} ${origin}.</p>`];
+      }
+      const female = playerEmoji(player) === '👩';
+      const object = Number(record.ties) > 1
+        ? `einen ${female ? 'ihrer' : 'seiner'} höchsten Siege`
+        : `${female ? 'ihren' : 'seinen'} höchsten Sieg`;
+      const others = record.others.map(other => link(other.otherId)).join(' und ');
+      const preposition = record.role === 'partner' ? 'Mit' : 'Gegen';
+      return [`<p class="match-statistics-context-fact match-statistics-record">${preposition} ${others} feierte ${link(record.playerId)} ${object}: ${result} ${origin}.</p>`];
+    });
+  }
   function renderContext(data, selectedPlayerId, forecast = null) {
     const seen = new Set();
     const facts = historyFacts(data, forecast);
@@ -272,6 +317,7 @@
       });
       facts.push(`<p class="match-statistics-context-fact match-statistics-relationship">${subject} ${joinRelationshipClauses(texts)}.</p>`);
     });
+    facts.push(...scoreRecordFacts(data, selectedPlayerId));
     return facts.length
       ? `<section class="widget match-statistics-context" aria-label="Einordnung der Partie">${facts.join('')}</section>`
       : '';
@@ -622,7 +668,12 @@
         ? impact.outcome === 'win' ? `Kann die Siegesserie von ${impact.length} Partien ausbauen.` : `Kann die Niederlagenserie von ${impact.length} Partien beenden.`
         : impact.outcome === 'win' ? 'Kann eine Siegesserie von drei Partien erreichen.' : 'Kann eine Niederlagenserie von drei Partien verhindern.',
       eloPeakPossible: 'Kann einen neuen Elo-Höchstwert erreichen.',
-      eloPeak: 'Erreicht einen neuen Elo-Höchstwert.'
+      eloPeak: 'Erreicht einen neuen Elo-Höchstwert.',
+      scoreRecordWin: `Feiert den bisher höchsten Sieg: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLoss: `Kassiert die bisher höchste Niederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordWinEqualed: `Stellt den Rekord für den höchsten Sieg ein: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLossEqualed: `Kassiert erneut die bisher höchste Niederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      firstWin: Number(impact.previous) > 0 ? 'Feiert den ersten Sieg überhaupt.' : 'Gewinnt gleich die erste Partie.'
     };
     return texts[impact.kind] || '';
   }

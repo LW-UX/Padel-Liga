@@ -482,3 +482,27 @@ test('Elo graph keeps four mobile player choices and groups only the panel by te
  assert.match(statisticsStyleSource,/\.match-statistics-graph \{[^}]*container-type: inline-size;/);
  assert.match(statisticsStyleSource,/#detail-view-dialog\[data-presentation="panel"\] \.match-statistics-player-graph\.match-statistics-team-player-2 \{\s*transform: translateX\(calc\(var\(--statistics-panel-offset\) \+ min\(0px, calc\(50cqw - 500px\)\)\)\);/);
 });
+test('highest wins with the same role appear as linked context facts and new records as impacts',()=>{
+ const d=fixture('analysis');
+ const record=(playerId,otherId,role,extra={})=>({playerId,otherId,otherName:otherId,role,matchId:'season-2026-partie-26',date:'2026-08-06T05:30:00Z',seasonId:'2026',season:'Sommer 2026',stage:'official',result:'0:6, 0:6',team:2,margin:12,ties:1,...extra});
+ d.scoreRecords=[
+  record('christoph_l','greta_p','opponent'),
+  record('christoph_l','agnes_k','opponent'),
+  record('greta_p','agnes_k','partner',{result:'6:1, 6:0',team:1,matchId:'season-2026-partie-7'}),
+  record('agnes_k','greta_p','partner',{result:'6:1, 6:0',team:1,matchId:'season-2026-partie-7'}),
+  record('marco_m','agnes_k','opponent',{stage:'final-four',matchId:'ff-2026-1',ties:2})
+ ];
+ d.impacts.push({kind:'scoreRecordWin',playerId:'greta_p',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLoss',playerId:'marco_m',team:2,result:'6:0, 6:1'},{kind:'firstWin',playerId:'agnes_k',team:1,previous:4},{kind:'scoreRecordWinEqualed',playerId:'christoph_l',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLossEqualed',playerId:'marco_m',team:2,result:'6:2, 6:1'});
+ const html=render(d);
+ const context=html.match(/<section class="widget match-statistics-context"[\s\S]*?<\/section>/)?.[0]||'';
+ assert.match(context,/Gegen <button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Christoph L\.<\/button> seinen höchsten Sieg: <button[^>]*data-match-statistics="season-2026-partie-26">6:0, 6:0<\/button> \(Sommer 2026\)\./);
+ assert.match(context,/<button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierten zusammen ihren höchsten Sieg: <button[^>]*>6:1, 6:0<\/button>/);
+ assert.equal((context.match(/feierten zusammen/g)||[]).length,1);
+ assert.match(context,/Gegen <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Marco M\.<\/button> einen seiner höchsten Siege: <button[^>]*data-live-open-match="ff-2026-1"[^>]*>6:0, 6:0<\/button> \(Sommer 2026, Final Four\)\./);
+ const panel=html.match(/<section class="widget match-statistics-section match-statistics-impact-panel">[\s\S]*?<\/section>/)?.[0]||'';
+ assert.match(panel,/Feiert den bisher höchsten Sieg: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert die bisher höchste Niederlage: 0:6, 1:6\./);
+ assert.match(panel,/Feiert den ersten Sieg überhaupt\./);
+ assert.match(panel,/Stellt den Rekord für den höchsten Sieg ein: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert erneut die bisher höchste Niederlage: 2:6, 1:6\./);
+});

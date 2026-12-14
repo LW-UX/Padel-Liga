@@ -5693,6 +5693,17 @@ function linkArticlePlayerNames(html) {
   }).join('');
 }
 
+// Redaktionelle Partie-Links im Fließtext: [Linktext](partie:<match-id>).
+function linkArticleMatches(html) {
+  return String(html).replace(/\[([^\]]+)\]\(partie:([A-Za-z0-9_-]+)\)/g, (match, label, matchId) => {
+    const id = escapeHtml(matchId);
+    const attributes = window.PadelLiveTicker?.hasHistory(matchId)
+      ? `data-live-open-match="${id}" aria-label="Spielverlauf öffnen: ${escapeHtml(label)}"`
+      : `data-match-statistics="${id}" aria-label="Partie öffnen: ${escapeHtml(label)}"`;
+    return `<button type="button" class="text-link inline-link article-inline-match-link" ${attributes}>${label}</button>`;
+  });
+}
+
 function renderArticleBlock(block) {
   if (block.type === 'h') return `<h4>${linkArticlePlayerNames(block.text)}</h4>`;
   if (block.type === 'match') {
@@ -5723,7 +5734,7 @@ function renderArticleBlock(block) {
       <cite>${block.author}</cite>
     </blockquote>`;
   }
-  return `<p>${block.text}</p>`;
+  return `<p>${linkArticleMatches(block.text)}</p>`;
 }
 
 let homeAnnouncementExpiryTimer = null;

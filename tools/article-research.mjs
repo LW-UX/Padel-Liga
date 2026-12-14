@@ -317,6 +317,36 @@ function relationship(id, partnerId, opponentIds) {
   });
 }
 
+// Höchster Sieg und höchste Niederlage nach Spieldifferenz (offizielle Partien,
+// keine Trainings). Gemeldet nur,
+// wenn ein anderer Spieler dieser Partie damals in derselben Rolle dabei war:
+// Gegner und heute Gegner oder Partner und heute Partner.
+function recordEncounters(id, partnerId, opponentIds, match) {
+  const history = officialHistory(id).filter(entry => entry.id !== match.id);
+  const notes = [];
+  [['win', 'Höchster Sieg', 1], ['loss', 'Höchste Niederlage', -1]].forEach(([outcome, label, sign]) => {
+    const candidates = history.filter(entry => entry.outcome === outcome);
+    if (!candidates.length) return;
+    const scored = candidates.map(entry => {
+      const [own, other] = regularGames(orientedResult(entry));
+      return { entry, margin: (own - other) * sign };
+    });
+    const best = Math.max(...scored.map(item => item.margin));
+    if (!(best > 0)) return;
+    const records = scored.filter(item => item.margin === best);
+    records.forEach(({ entry }) => {
+      [[partnerId, 'damals und heute Partner', entry.partnerNames], ...opponentIds.map(other => [other, 'damals und heute Gegner', entry.opponentNames])]
+        .filter(([other, , names]) => names?.includes(name(other)))
+        .forEach(([other, role]) => {
+          const context = `${seasonLabels.get(entry.seasonId) || entry.seasonId}${entry.kind === 'final-four' ? ', Final Four' : ''}`;
+          const tie = records.length > 1 ? ` (eines von ${records.length} gleich hohen Rekordspielen)` : '';
+          notes.push(`${label} von ${name(id)}: ${orientedResult(entry)} (${best} Spiele Differenz) mit ${entry.partnerNames.join(', ')} gegen ${entry.opponentNames.join(' & ')}, ${context}, ${formatDate(entry.date)}${tie} · ${name(other)} ${role} · Link: [${orientedResult(entry)}](partie:${entry.id})`);
+        });
+    });
+  });
+  return notes;
+}
+
 function peakOutlook(id, opponentIds, format) {
   const summary = profiles[id]?.summary || {};
   const elo = Number(summary.currentElo);
@@ -477,6 +507,7 @@ for (const match of matchdayMatches) {
     const facts = [
       firstWin && `PFLICHT ${firstWin}`,
       ...relationship(id, partner, opponents),
+      ...recordEncounters(id, partner, opponents, match),
       played ? reachedPeak : peakOutlook(id, opponents, match.format),
       last && !lastIsThisMatch && dominance(orientedResult(last), 'Letztes Spiel'),
       streak(id) && `${streak(id)}${lastIsThisMatch ? ' (inklusive dieser Partie)' : ''}`,

@@ -203,7 +203,9 @@
     if (query.kind === 'artikel') return query.number > 0 && Number(article.spieltag) === query.number;
     if (query.kind !== 'text') return false;
     if (normalize(article.title).includes(query.query)) return true;
-    return includeText && article.body.some(block => normalize(block.text).includes(query.query));
+    // Partie-Links im Fließtext zählen nur mit ihrem Linktext.
+    const searchableText = text => String(text ?? '').replace(/\[([^\]]+)\]\(partie:[^)]+\)/g, '$1');
+    return includeText && article.body.some(block => normalize(searchableText(block.text)).includes(query.query));
   }
 
   function playerSummaryStats(summary = {}) {

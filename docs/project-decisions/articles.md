@@ -57,7 +57,8 @@ Die Nummerierung dient nur der Übersicht und ist keine Rangfolge.
 9. **Serien:** Hat ein Spieler seine letzten drei gewerteten Partien alle gewonnen, kann das als Gewinnsträhne erwähnt werden. Hat er seine letzten drei gewerteten Partien alle verloren, kann das als Negativlauf erwähnt werden. Gezählt werden bestätigte offizielle Partien über Saisongrenzen hinweg, aber keine Trainings.
 10. **Ranglistenlage:** Erwähnt werden kann, wenn ein Spieler allein durch das Ergebnis dieser Partie den ersten Platz übernehmen oder in die Top 8 hinein- beziehungsweise aus ihnen herausrutschen kann. Alle anderen Ergebnisse, auch noch offene Partien, bleiben dabei unberücksichtigt. Angegeben wird, ob dafür jeder Sieg beziehungsweise jede Niederlage reicht oder nur ein deutliches Ergebnis. Das geschieht höchstens zweimal pro Spieler und Saison. Der Abschluss „Blick auf die Rangliste“ zählt dabei nicht mit. Wie in der Partiestatistik gilt das erst, sobald vor der Partie mindestens zehn Spieler der Liga, in kleineren Ligen alle Teilnehmer, mindestens zwei gewertete Partien bestritten haben; vorher werden Tabellenführung und Top 8 bei einzelnen Partien nicht erwähnt.
 11. **Früher Vogel und Langschläfer:** Ist ein Spieler der Partie der All-Time-Früher-Vogel oder All-Time-Langschläfer, wie in der All-Time-Statistik nach durchschnittlicher Anstoßzeit bestimmt, kann das erwähnt werden. Das geschieht höchstens zweimal pro Saison. Wechselt der Titel seit dem letzten Artikel auf einen anderen Spieler, kann der Wechsel zusätzlich erwähnt werden.
-12. **Ergebnis des vergangenen Spiels:** als letzte Möglichkeit, wenn zu einem Spieler sonst nichts zu erzählen ist.
+12. **Höchster Sieg und höchste Niederlage:** Für jeden der vier Spieler werden sein höchster Sieg und seine höchste Niederlage bestimmt, gemessen an der Spieldifferenz der regulären Sätze ohne Match-Tie-Break. Gezählt werden bestätigte offizielle Partien über Saisongrenzen hinweg, keine Trainings. Haben mehrere Partien dieselbe höchste Differenz, zählen alle. Der Punkt greift nur, wenn einer der drei anderen Spieler dieser Partie bei dem Rekordspiel in derselben Rolle dabei war wie heute: damals Gegner und heute Gegner, etwa „Gegen Muster F. hat Max M. seinen höchsten Sieg gefeiert“, oder damals Partner und heute Partner. Hat die Rolle gewechselt, wird der Punkt nicht verwendet. Die höchste Niederlage wird als Wiedersehen oder Chance zur Revanche erzählt, nicht als Bloßstellung. Die damalige Partie wird im Fließtext verlinkt (siehe Datenformat). Bei vorgespielten Partien zählt die Partie selbst nicht als Rekordspiel.
+13. **Ergebnis des vergangenen Spiels:** als letzte Möglichkeit, wenn zu einem Spieler sonst nichts zu erzählen ist.
 
 ### Zum Einstreuen
 
@@ -140,6 +141,7 @@ Der Ablauf ist zusätzlich als Claude-Code-Skill unter `.claude/skills/padelpost
   - Vorschau: `"result": "61 : 39 %"`, `"resultLabel": "Gewinnwahrscheinlichkeit"`
   - Gespielt: `"result": "6:3, 6:3"`, `"resultLabel": "Ergebnis"`. Ein Match-Tie-Break wird als `Match-Tie-Break 10:6` angegeben.
 - Im Spielblock werden Ergebnisse aus Sicht von Team 1 angegeben, im Fließtext aus Sicht der Sieger.
+- Im Fließtext eines Absatzes kann eine frühere Partie mit `[Linktext](partie:<match-id>)` verlinkt werden, zum Beispiel `[6:0, 6:0](partie:winter-2026-partie-3)`. Der Link öffnet wie ein Spielblock die Partiestatistik beziehungsweise bei Final-Four-Partien den Liveticker-Verlauf. Als Linktext dient in der Regel das Ergebnis. Die Suche wertet nur den Linktext aus.
 
 ## Sprache und Stil
 

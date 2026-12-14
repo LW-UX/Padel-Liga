@@ -4,6 +4,8 @@ Diese Datei enthält nur betriebsrelevanten Gegenwartsstand. Dauerhafte Regeln s
 
 ## Produktion
 
+- Höchster Sieg, höchste Niederlage, eingestellte Rekorde und erster Sieg überhaupt sind mit Nutzerfreigabe in der Partiestatistik von Supabase produktiv. Supabase führt `match_statistics_score_records` unter Version `20261214124357` (lokal `20261214120000_match_statistics_score_records.sql`). Live als `anon` lesend geprüft: Winter-Partie 25 (Vorschau) liefert den Rekordsieg mit Link, Winter-Partie 11 (Analyse) die neue höchste Niederlage, Winter-Partie 8 zwei erste Siege. Anzeige, Partie-Links in PadelPost-Artikeln und Suche benötigen noch den GitHub-Push des Nutzers.
+
 - Die kürzeren Ergebnis-Erinnerungen für Partien und Trainings sind mit Nutzerfreigabe produktiv aktiv. Supabase führt `shorten_result_reminder_delays` unter Version `20261210075315` (lokal `20261210120000_shorten_result_reminder_delays.sql`). Live lesend geprüft sind beide Fristen und ihre Anbindung an den laufenden Mailversand im Fünf-Minuten-Takt.
 
 - Die persönliche Kalenderdauer ist mit Nutzerfreigabe produktiv aktiv. Supabase führt `personal_calendar_duration` unter Version `20261210001554` (lokal `20261210130000_personal_calendar_duration.sql`), der Versanddienst `send-match-notifications` läuft in Version 24. Beide Kalender-Schalter werden auf PadelLiga und PadelTipp ausgeliefert. Live lesend geprüft sind die Voreinstellungen Kalendereinladung „an“ und zusätzliche 15 Minuten „aus“, die Zugriffsrechte und der Fünf-Minuten-Versandlauf.
