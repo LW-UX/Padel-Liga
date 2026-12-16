@@ -3294,8 +3294,8 @@
 
   let playerAbsences = null;
   const absenceWeekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  // Ohne eigene Wahl deckt ein einmaliger Zeitraum den ersten und letzten Tag vollständig ab.
-  const absenceDefaultTimes = { startsTime: '00:00', endsTime: '23:30' };
+  // Ohne eigene Wahl deckt eine Abwesenheit ihre Tage vollständig ab.
+  const absenceDefaultTimes = { startsTime: '00:00', endsTime: '23:30', weeklyStartsTime: '00:00', weeklyEndsTime: '23:30' };
 
   function showAbsenceMessage(section, message = '', error = false) {
     const status = section.querySelector('[data-absence-message]');
@@ -3324,15 +3324,19 @@
       menuId: 'account-absence-repeat-menu'
     });
     const onceAbsence = weekdays.length ? null : absence;
-    for (const [prefix, timeName] of [['starts', 'startsTime'], ['ends', 'endsTime']]) {
-      const [date = '', time = ''] = String(onceAbsence?.[`${prefix}_at`] || '').split('T');
-      form.elements[`${prefix}_on`].value = date;
-      const field = form.querySelector(`[data-schedule-time-field="${timeName}"]`);
-      field.dataset.scheduleTimeDefault = time.slice(0, 5) || absenceDefaultTimes[timeName];
-      field.innerHTML = renderScheduleTimeControls(timeName, field.dataset.scheduleTimeDefault);
-    }
-    for (const name of ['starts_at_time', 'ends_at_time']) {
-      form.elements[name].value = absence?.[name]?.slice(0, 5) || '';
+    const [startsOn = '', startsTime = ''] = String(onceAbsence?.starts_at || '').split('T');
+    const [endsOn = '', endsTime = ''] = String(onceAbsence?.ends_at || '').split('T');
+    form.elements.starts_on.value = startsOn;
+    form.elements.ends_on.value = endsOn;
+    const times = {
+      startsTime, endsTime,
+      weeklyStartsTime: weekdays.length ? absence.starts_at_time : '',
+      weeklyEndsTime: weekdays.length ? absence.ends_at_time : ''
+    };
+    for (const [name, time] of Object.entries(times)) {
+      const field = form.querySelector(`[data-schedule-time-field="${name}"]`);
+      field.dataset.scheduleTimeDefault = String(time || '').slice(0, 5) || absenceDefaultTimes[name];
+      field.innerHTML = renderScheduleTimeControls(name, field.dataset.scheduleTimeDefault);
     }
     syncDateTimeHints(form);
     for (const input of form.querySelectorAll('[name="weekday"]')) {
@@ -3350,7 +3354,7 @@
     list.innerHTML = entries.map(absence => {
       const label = absence.weekdays?.length
         ? `Jede Woche · ${absence.weekdays.map(day => absenceWeekdays[day - 1]).join(', ')} · ${absence.starts_at_time.slice(0, 5)}–${absence.ends_at_time.slice(0, 5)} Uhr`
-        : `${formatTaskDate(...absence.starts_at.split('T'))} bis ${formatTaskDate(...absence.ends_at.split('T'))}`;
+        : `Einmalig · ${formatTaskDate(...absence.starts_at.split('T'))} bis ${formatTaskDate(...absence.ends_at.split('T'))}`;
       return `<li><span>${escapeHtml(label)}</span><button type="button" class="text-link"
         data-absence-edit="${escapeHtml(absence.id)}" aria-label="${escapeHtml(`Bearbeiten: ${label}`)}">Bearbeiten</button></li>`;
     }).join('');
@@ -3415,12 +3419,14 @@
     const weekdays = weekly ? values.getAll('weekday').map(Number) : null;
     const id = form.dataset.absenceId || null;
     if (deleting && !id) return;
-    if (!deleting && !weekly && (!values.get('startsTime') || !values.get('endsTime'))) {
+    const startTime = values.get(weekly ? 'weeklyStartsTime' : 'startsTime');
+    const endTime = values.get(weekly ? 'weeklyEndsTime' : 'endsTime');
+    if (!deleting && (!startTime || !endTime)) {
       showAbsenceMessage(section, 'Bitte Stunde und Minute auswählen.', true);
       return;
     }
-    const from = weekly ? values.get('starts_at_time') : `${values.get('starts_on')}T${values.get('startsTime')}`;
-    const until = weekly ? values.get('ends_at_time') : `${values.get('ends_on')}T${values.get('endsTime')}`;
+    const from = weekly ? startTime : `${values.get('starts_on')}T${startTime}`;
+    const until = weekly ? endTime : `${values.get('ends_on')}T${endTime}`;
     if (!deleting && weekly && !weekdays.length) {
       showAbsenceMessage(section, 'Wähle mindestens einen Wochentag aus.', true);
       form.querySelector('[name="weekday"]').focus();

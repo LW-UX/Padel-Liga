@@ -415,18 +415,19 @@
         outcome: own > other ? 'win' : 'loss', decidedByMatchTiebreak: index === sets.length - 1 && Boolean(match.decidedByMatchTiebreak) };
     });
   }
-  // Spieltipps je Team als eigene Zeile am Ende der Vorschau; die Schlaghand stammt aus den Stammdaten, die Zähler aus der Vorschau.
+  // Spieltipps als gemeinsamer Bereich am Ende der Vorschau, darin je Team eine Spalte; die Schlaghand stammt aus den Stammdaten, die Zähler aus der Vorschau.
   function renderHints(data, selectedPlayerId) {
     const handedness = matchHints.handednessFromPlayers(typeof window !== 'undefined' ? window.PADEL_PLAYERS : []);
     const groups = matchHints.teamHints(data, handedness);
     if (!groups.length) return '';
-    return `<div class="match-statistics-hints-layout" aria-label="Spieltipps">${groups.map(({ team, players, hints }) => `<section class="widget match-statistics-section match-statistics-hints match-statistics-hints-team-${team}">
-        <h3>Spieltipps gegen ${players.map(player => `<button type="button" class="match-statistics-hint-player player-profile-link${viewerClass(player, selectedPlayerId)}" data-player-profile-id="${esc(player.playerId)}">${esc(player.displayName)}</button>`).join(' &amp; ')}</h3>
+    return `<section class="widget match-statistics-section match-statistics-hints"><h3>Spieltipps</h3>
+      <div class="match-statistics-hints-layout">${groups.map(({ team, players, hints }) => `<div class="match-statistics-hint-group match-statistics-hints-team-${team}">
+        <h4>Gegen ${players.map(player => `<button type="button" class="match-statistics-hint-player player-profile-link${viewerClass(player, selectedPlayerId)}" data-player-profile-id="${esc(player.playerId)}">${esc(player.displayName)}</button>`).join(' &amp; ')}</h4>
         <ul class="match-statistics-hint-list">${hints.map(hint => `<li class="match-statistics-hint">
           <strong class="match-statistics-hint-advice">${esc(hint.advice)}</strong>
           <span class="match-statistics-hint-evidence">${esc(hint.evidence)}</span>${renderHintMeter(hint.meter)}
         </li>`).join('')}</ul>
-      </section>`).join('')}</div>`;
+      </div>`).join('')}</div></section>`;
   }
   // Kleine Verhältnisse als Kreisreihe wie die Ergebniskreise, große als schmaler Balken.
   function renderHintMeter(meter) {
@@ -715,8 +716,8 @@
       curseBreakPossible: `Kann den Fluch gegen ${otherName} brechen: zuletzt ${impact.losses} Niederlagen in Folge${curseTrainings}.`,
       winJubileePossible: `Kann den ${impact.number}. Pflichtspielsieg feiern.`,
       winJubilee: `Feiert den ${impact.number}. Pflichtspielsieg.`,
-      eloMilestonePossible: impact.certain ? `Überschreitet mit einem Sieg erstmals ${impact.threshold} Elo.` : `Kann mit einem deutlichen Sieg erstmals ${impact.threshold} Elo überschreiten.`,
-      eloMilestone: `Überschreitet erstmals ${impact.threshold} Elo.`,
+      eloMilestonePossible: impact.certain ? `Überschreitet mit einem Sieg erstmals ${impact.threshold}\u00A0Elo-Punkte.` : `Kann mit einem deutlichen Sieg erstmals ${impact.threshold}\u00A0Elo-Punkte überschreiten.`,
+      eloMilestone: `Überschreitet erstmals ${impact.threshold}\u00A0Elo-Punkte.`,
       firstWin: Number(impact.previous) > 0 ? 'Feiert den ersten Pflichtspielsieg.' : 'Gewinnt gleich das erste Pflichtspiel.'
     };
     return texts[impact.kind] || '';

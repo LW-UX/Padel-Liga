@@ -222,6 +222,12 @@ html:root .widget:has(.ranking-wrap):not(#start *, #verlauf *) {
   margin-left: 0;
 }
 
+/* Profilbild der Spielerauswahl: roter Rand nach innen, der über dem Bild liegt und es nicht vergrößert. */
+:root .viewer-profile-image {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* Zähler: kein Rand; der Rahmen der aktiven Eingabe bleibt erhalten. */
 :root .score-counter-field {
   box-shadow: none;

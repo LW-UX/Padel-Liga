@@ -235,6 +235,8 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
   align-items: start;
 }
 .match-statistics-hints { min-width: 0; margin-top: 0; }
+.match-statistics-hint-group { min-width: 0; }
+.match-statistics-hint-group h4 { margin: 0 0 .75rem; font-size: var(--text-base); color: var(--statistics-team-color); }
 .match-statistics-hints-team-1 { grid-column: 1; }
 .match-statistics-hints-team-2 { grid-column: 2; }
 .match-statistics-hints-team-1 { --statistics-team-color: var(--team-one); }
@@ -400,7 +402,7 @@ button.cup-match-status { width: 100%; color: inherit; font: inherit; border: 0;
   gap: var(--section-gap);
 }
 #detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout { grid-template-columns: 1fr; }
-#detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout > .match-statistics-hints { grid-column: 1; }
+#detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout > .match-statistics-hint-group { grid-column: 1; }
 #detail-view-dialog[data-presentation="panel"] .match-statistics-ranking th,
 #detail-view-dialog[data-presentation="panel"] .match-statistics-ranking td {
   padding-left: 4px;
@@ -506,7 +508,7 @@ button.cup-match-status { width: 100%; color: inherit; font: inherit; border: 0;
   .match-statistics-form-group.is-multi-match .form-chip + .form-chip { margin-left: -6px; }
   .match-statistics-ranking-layout, #match-history-tab-content { grid-template-columns: 1fr; gap: var(--section-gap); }
   .match-statistics-hints-layout { grid-template-columns: 1fr; }
-  .match-statistics-hints-layout > .match-statistics-hints { grid-column: 1; }
+  .match-statistics-hints-layout > .match-statistics-hint-group { grid-column: 1; }
   table.rt.match-statistics-ranking th,
   table.rt.match-statistics-ranking td {
     padding-left: 4px;

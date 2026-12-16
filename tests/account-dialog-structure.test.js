@@ -190,8 +190,12 @@ test('date and time hints are dimmed while Safari and iOS receive controlled tex
     const absenceOnce = source.match(/<fieldset[^>]*data-absence-once>[\s\S]*?<\/fieldset>/)?.[0] || '';
     assert.doesNotMatch(absenceOnce, /datetime-local/);
     assert.match(absenceOnce, /<input type="date" name="starts_on" required>[\s\S]*data-schedule-time-field="startsTime"[\s\S]*<input type="date" name="ends_on" required>[\s\S]*data-schedule-time-field="endsTime"/);
+    const absenceWeekly = source.match(/<fieldset[^>]*data-absence-weekly[^>]*>[\s\S]*?(?=<div class="auth-form-actions">)/)?.[0] || '';
+    assert.doesNotMatch(absenceWeekly, /type="time"/);
+    assert.match(absenceWeekly, /data-schedule-time-field="weeklyStartsTime"[\s\S]*data-schedule-time-field="weeklyEndsTime"/);
   });
-  assert.match(accountScript, /absenceDefaultTimes = \{ startsTime: '00:00', endsTime: '23:30' \}/);
+  assert.match(accountScript, /absenceDefaultTimes = \{ startsTime: '00:00', endsTime: '23:30', weeklyStartsTime: '00:00', weeklyEndsTime: '23:30' \}/);
+  assert.match(accountScript, /`Einmalig · \$\{formatTaskDate/);
   assert.match(accountScript, /const hours = name === 'displayTime' \? SCHEDULE_HOUR_OPTIONS : Array\.from\(\{ length: 24 \}/);
   assert.match(accountScript, /SCHEDULE_HOUR_OPTIONS = Array\.from\(\{ length: 20 - 7 \+ 1 \}/);
   assert.match(accountScript, /SCHEDULE_MINUTE_OPTIONS = \['00', '30'\]/);

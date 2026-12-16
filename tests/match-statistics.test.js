@@ -516,8 +516,8 @@ test('win jubilees, Elo milestones and the season record use their own wording',
  preview.seasonRecord={margin:12,ties:1,season:'Winter 2026'};
  const previewHtml=render(preview);
  assert.match(previewHtml,/Kann den 10\. Pflichtspielsieg feiern\./);
- assert.match(previewHtml,/Überschreitet mit einem Sieg erstmals 1000 Elo\./);
- assert.match(previewHtml,/Kann mit einem deutlichen Sieg erstmals 1200 Elo überschreiten\./);
+ assert.match(previewHtml,/Überschreitet mit einem Sieg erstmals 1000\u00A0Elo-Punkte\./);
+ assert.match(previewHtml,/Kann mit einem deutlichen Sieg erstmals 1200\u00A0Elo-Punkte überschreiten\./);
  assert.doesNotMatch(previewHtml,/Saisonrekord/);
  assert.match(previewHtml,/Kann den Fluch gegen Greta P\. brechen: zuletzt 4 Niederlagen in Folge, 2 davon im Training\./);
  assert.equal((previewHtml.match(/Kann einen neuen Elo-Höchstwert erreichen\./g)||[]).length,1);
@@ -527,7 +527,7 @@ test('win jubilees, Elo milestones and the season record use their own wording',
  const html=render(analysis);
  assert.match(html,/Feiert den 20\. Pflichtspielsieg\./);
  assert.match(html,/Bricht den Fluch gegen Marco M\.: erster Sieg nach 3 Niederlagen in Folge\./);
- assert.match(html,/Überschreitet erstmals 1400 Elo\./);
+ assert.match(html,/Überschreitet erstmals 1400\u00A0Elo-Punkte\./);
  assert.doesNotMatch(html,/Erreicht einen neuen Elo-Höchstwert/);
  assert.match(html,/Saisonrekord · Höchster Sieg der Saison Sommer 2026, gleichauf mit 3 weiteren Partien \(12 Spiele Differenz\)/);
  analysis.seasonRecord={margin:9,ties:1,season:'Winter 2026'};
