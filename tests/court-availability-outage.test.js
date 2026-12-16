@@ -15,17 +15,17 @@ function setup() {
     return elements.get(key);
   };
   const grid = { innerHTML: '', style: {}, scrollTop: 0, scrollLeft: 0, contains: () => false,
-    querySelectorAll: () => [], setAttribute() {}, replaceChildren() { this.innerHTML = ''; },
+    querySelectorAll: () => [], setAttribute(name, value) { this[name] = value; }, replaceChildren() { this.innerHTML = ''; },
     getBoundingClientRect: () => ({ height: 200 }) };
   const context = vm.createContext({ window: { PADEL_SUPABASE_CONFIG: { url: 'https://example.invalid', publishableKey: 'public' },
     PadelKonto: { getCourtBookings: async () => [booking], getCourtAppointments: async () => [appointment] } },
     dialog: { open: true, querySelector: element }, grid, document: { hidden: false, activeElement: null },
     dateInput: { value: date, validity: { valid: true } }, status: {}, racketStatus: {},
-    generation: 0, controller: null, planningController: null, planning: null, racketController: null, racketAvailability: null,
+    generation: 0, controller: null, planningController: null, planning: null, racketController: null,
     data: null, selected: null, preview: null, ownBookings: [], availableBookings: [], revealBookingId: null,
     filter: 'indoor', hoursFilter: 'office', options: {},
     AbortController, setTimeout, clearTimeout,
-    hideRacketTooltip() {}, updateDateControls() {}, loadRacketAvailability() {},
+    hideRacketTooltip() {}, updateDateControls() {}, loadRacketAvailability: async () => [],
     fetch: async () => Response.json({ error: 'upstream blocked' }, { status: 502 }) });
   const helpers = source.slice(0, source.indexOf('  const dialog ='));
   const rendering = source.slice(source.indexOf('  function setSelection('), source.indexOf('  function hideRacketTooltip()'));
@@ -179,6 +179,7 @@ test('Outlook overlays span adjacent columns without blocking choices and vanish
   assert.equal((grid.innerHTML.match(/court-outlook-start/g) || []).length, 2);
   assert.equal((grid.innerHTML.match(/court-outlook-end/g) || []).length, 2);
   assert.match(grid.innerHTML, /data-court-slot="13:30"/);
+  assert.match(grid.innerHTML, /data-court-notice="Für mindestens eine Person ist in diesem Zeitraum ein Outlook-Termin eingetragen\./);
   assert.match(grid.innerHTML, /court-game-mark/);
   assert.equal(api.findSelectableSlot('14:30'), undefined);
   assert.equal(api.findSelectableSlot('16:00')?.id, '16:00');
@@ -190,12 +191,12 @@ test('Outlook overlays span adjacent columns without blocking choices and vanish
   assert.doesNotMatch(grid.innerHTML, /court-outlook/);
   assert.match(grid.innerHTML, /court-game-mark/);
   const absenceCell = grid.innerHTML.match(/data-court-time="14:30"[^]*?<\/td>/)?.[0];
-  assert.match(absenceCell, /class="is-free" data-court-absence/);
-  assert.match(absenceCell, /court-absence-mark/);
+  assert.match(absenceCell, /class="is-free" data-court-notice=/);
+  assert.match(absenceCell, /court-calendar-mark/);
   assert.match(absenceCell, /data-court-slot="13:30"/);
   assert.doesNotMatch(absenceCell, /court-game-mark/);
   const occupiedCell = grid.innerHTML.match(/data-court-cell="other" data-court-time="14:30"[^]*?<\/td>/)?.[0];
-  assert.match(occupiedCell, /class="is-unavailable" data-court-absence/);
+  assert.match(occupiedCell, /class="is-unavailable" data-court-notice=/);
   assert.doesNotMatch(occupiedCell, /data-court-slot/);
   api.setSelection(api.findSelectableSlot('13:30'));
   assert.equal(context.selected?.id, '13:30');
@@ -204,6 +205,36 @@ test('Outlook overlays span adjacent columns without blocking choices and vanish
   assert.equal(api.findSelectableSlot('14:00')?.id, '14:00');
   assert.equal(element('[data-court-absence-legend]').hidden, false);
   assert.equal(element('[data-court-outlook-legend]').hidden, true);
+});
+
+test('calendar keeps the skeleton until court, racket, and planning data can appear together', async () => {
+  const { context, api, grid } = setup();
+  const slot = { id: 'open', courtId: 'hall', time: '10:00', start: `${date}T09:00:00Z`, end: `${date}T10:00:00Z` };
+  const rackets = Promise.withResolvers();
+  const plan = Promise.withResolvers();
+  context.options = { matchId: 'target' };
+  context.window.PadelKonto.getSession = () => ({ access_token: 'test' });
+  context.loadRacketAvailability = () => rackets.promise;
+  context.fetch = async url => url.endsWith('/court-planning') ? plan.promise
+    : Response.json({ date, courts: [{ id: 'hall', name: 'Indoor H1', location: 'indoor' }],
+      slots: [slot], opening: { from: '07:00', until: '20:00' } });
+
+  const pending = api.load();
+  await new Promise(setImmediate);
+  assert.equal(grid['aria-busy'], 'true');
+  assert.match(grid.innerHTML, /court-grid-skeleton/);
+  rackets.resolve(['10:00']);
+  await new Promise(setImmediate);
+  assert.doesNotMatch(grid.innerHTML, /data-court-slot|court-racket-icon/);
+  plan.resolve(Response.json({ games: [], outlook: ['10:30'],
+    absences: [{ start: Date.parse(slot.start), end: Date.parse(slot.end) }] }));
+  await pending;
+  assert.equal(grid['aria-busy'], 'false');
+  assert.doesNotMatch(grid.innerHTML, /court-grid-skeleton/);
+  assert.match(grid.innerHTML, /data-court-slot="open"/);
+  assert.match(grid.innerHTML, /court-racket-icon/);
+  assert.match(grid.innerHTML, /court-calendar-mark/);
+  assert.match(grid.innerHTML, /court-outlook-start/);
 });
 
 test('a stale suggestion is skipped if an absence now overlaps, while manual selection remains possible', async () => {

@@ -10,7 +10,8 @@
   const timeLabel = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
   const currentSlot = slot => Date.parse(slot.start) > Date.now();
   const absenceHint = 'Für mindestens eine Person ist in diesem Zeitraum eine Abwesenheit eingetragen.';
-  const absenceIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.25" y="5.25" width="17.5" height="16" rx="2.25"/><path d="M7.5 3.5v3.75m9-3.75v3.75M3.5 9.5h17M12 12.5v3.1"/><circle cx="12" cy="18.2" r=".85" fill="currentColor" stroke="none"/></svg>`;
+  const outlookHint = 'Für mindestens eine Person ist in diesem Zeitraum ein Outlook-Termin eingetragen.';
+  const calendarNoticeIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.25" y="5.25" width="17.5" height="16" rx="2.25"/><path d="M7.5 3.5v3.75m9-3.75v3.75M3.5 9.5h17M12 12.5v3.1"/><circle cx="12" cy="18.2" r=".85" fill="currentColor" stroke="none"/></svg>`;
   const racketHint = 'Schläger bereits belegt. Platzzeit trotzdem auswählbar.';
   const racketIcon = `<span class="court-racket-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><g transform="rotate(40 12 12)"><path d="M12 1.5c3.4 0 5.6 2.7 5.6 6.2 0 3.6-2.4 6.6-5.6 6.6s-5.6-3-5.6-6.6c0-3.5 2.2-6.2 5.6-6.2Z"/><path d="M9.6 13.6 11 16.6h2l1.4-3"/><rect x="10.8" y="16.6" width="2.4" height="5.6" rx="1.1"/><path d="M10 6h.01M14 6h.01M12 8h.01M10 10h.01M14 10h.01"/></g><path d="m3 3 18 18"/></svg></span>`;
 
@@ -201,8 +202,8 @@
         <span class="court-legend-item"><span class="court-legend-swatch is-booked" aria-hidden="true"></span>Gebucht</span>
         <span class="court-legend-item"><span class="court-legend-swatch is-booked is-assigned" aria-hidden="true"></span>Gebucht + andere Partie</span>
         <span class="court-legend-item" data-court-game-legend hidden><span class="court-legend-swatch court-game-block" aria-hidden="true">×</span>Anderes Padelspiel · Gesperrt</span>
-        <span class="court-legend-item" data-court-absence-legend hidden><span class="court-legend-swatch court-absence-swatch" aria-hidden="true">${absenceIcon}</span>Abwesenheit · Freie Plätze bleiben auswählbar.</span>
-        <span class="court-legend-item" data-court-outlook-legend hidden><span class="court-legend-swatch court-outlook-swatch" aria-hidden="true"></span>Outlook-Belegung · Freie Plätze bleiben auswählbar.</span>
+        <span class="court-legend-item" data-court-absence-legend hidden><span class="court-legend-swatch court-absence-swatch" aria-hidden="true">${calendarNoticeIcon}</span>Abwesenheit · Freie Plätze bleiben auswählbar.</span>
+        <span class="court-legend-item" data-court-outlook-legend hidden><span class="court-legend-swatch court-outlook-swatch" aria-hidden="true">${calendarNoticeIcon}</span>Outlook-Belegung · Freie Plätze bleiben auswählbar.</span>
       </div>
       <p class="hint">Einen gebuchten Platz kannst du hier auswählen und einer Partie zuordnen. Neue Platzbuchungen sind in dieser Ansicht nicht möglich; sie erfolgen weiterhin über das Hanako Leben Squad oder Ludwig. Partien kannst du hier dennoch terminieren, ohne dadurch einen Platz zu buchen.</p>
     </footer>
@@ -214,7 +215,7 @@
   const status = dialog.querySelector('[data-court-status]');
   const racketStatus = dialog.querySelector('[data-court-racket-status]');
   const racketTooltip = dialog.querySelector('#court-racket-tooltip');
-  let racketAvailability = null, racketController = null;
+  let racketController = null;
   let options = {}, data = null, selected = null, filter = 'outdoor', ownBookings = [];
   let availableBookings = [], hoursFilter = 'office', preview = null;
   let calendarUserId = null;
@@ -238,8 +239,9 @@
     selected = slot;
     const court = data?.courts.find(item => item.id === slot?.courtId);
     const selection = dialog.querySelector('[data-court-selection]');
-    const warning = slot && slotOverlaps(slot, currentPlanning()?.absences)
-      ? `<span class="court-selection-warning">${absenceHint}</span>` : '';
+    const plan = currentPlanning();
+    const hint = slot ? calendarHint(slotOverlaps(slot, plan?.absences), slotOverlapsOutlook(slot, plan?.outlook)) : '';
+    const warning = hint ? `<span class="court-selection-warning">${hint}</span>` : '';
     selection.innerHTML = slot
       ? `${renderCourtLabel(court || { name: slot.courtName })} · ${escape(dateLabel(data.date))} · ${escape(slot.time)}–${escape(clock(slot.end))}${slot.reserved ? ' · Platz bereits gebucht' : ''}${warning}` : '';
     selection.setAttribute('aria-invalid', 'false');
@@ -310,6 +312,16 @@
 
   function slotOverlaps(slot, blocks) {
     return overlapsPlanningBlock(Date.parse(slot.start), Date.parse(slot.end), blocks);
+  }
+
+  function slotOverlapsOutlook(slot, outlook) {
+    const from = minute(slot.time);
+    const until = from + (slot.duration || 60);
+    return outlook?.some(time => from < minute(time) + 30 && until > minute(time));
+  }
+
+  function calendarHint(absence, outlook) {
+    return [absence ? absenceHint : '', outlook ? outlookHint : ''].filter(Boolean).join(' ');
   }
 
   function manuallySelectable(slot) {
@@ -414,6 +426,7 @@
 
   async function loadPlanning(date, proposedStart) {
     planningController?.abort();
+    planningController = null;
     const matchId = options.matchId;
     const location = filter;
     const token = window.PadelKonto?.getSession?.()?.access_token;
@@ -465,15 +478,15 @@
     } catch { /* Outlook diagnostics must not affect the place search. */ }
   }
 
-  function refreshPlanning(date, version, proposedStart) {
-    const request = loadPlanning(date, proposedStart);
+  function refreshSuggestion(date, version) {
+    const requestedFilter = filter;
+    const request = loadPlanning(date);
     const active = planningController;
     return request.then(result => {
       if (version !== generation || !dialog.open || active !== planningController) return null;
-      planning = result;
+      planning = { ...planning, date, filter: requestedFilter, suggestion: result?.suggestion };
       renderPlanningControls();
       void loadOutlookHealth(version, active);
-      if (data?.date === date) renderGrid();
       return result;
     });
   }
@@ -542,14 +555,15 @@
         const blockLabel = 'Anderes Padelspiel · Gesperrt';
         const label = choice && !choice.reserved ? `${court.name}, ${time} bis ${clock(choice.end)}, frei`
           : blocked ? blockLabel : bookingLabel || (unavailable ? 'Platzverfügbarkeit nicht prüfbar' : 'Nicht als Stundenbeginn verfügbar');
-        const accessibleLabel = absence ? `${label}. ${absenceHint}` : `${label}.`;
+        const notice = calendarHint(absence, outlook);
+        const accessibleLabel = notice ? `${label}. ${notice}` : `${label}.`;
         const showRacket = !blocked && !(bookedCover?.matchId || bookedCover?.trainingId);
         const racketBusy = showRacket && isRacketBusy(time, data.racketBusyStarts);
         const racketText = showRacket ? racketHourHint(time, data.racketBusyStarts) : '';
-        return `<td data-court-cell="${escape(court.id)}" data-court-time="${time}" class="${className}${outlookEdges}${blocked ? ' court-game-block' : ''}"${absence ? ' data-court-absence' : ''}>${choice
+        return `<td data-court-cell="${escape(court.id)}" data-court-time="${time}" class="${className}${outlookEdges}${blocked ? ' court-game-block' : ''}"${notice ? ` data-court-notice="${escape(notice)}"` : ''}>${choice
           ? `<button type="button" class="court-slot" data-court-slot="${escape(choice.id)}" data-court-label="${escape(accessibleLabel)}" aria-pressed="false" aria-label="${escape(accessibleLabel + (racketText ? ` ${racketText}` : ''))}"></button>`
           : `<span class="sr-only">${escape(accessibleLabel)}</span>`}${blocked ? `<span class="court-game-mark" aria-hidden="true" title="${escape(blockLabel)}">×</span>`
-          : (racketBusy ? renderRacketMarker(Boolean(choice), racketText) : '') + bookingMarker}${absence ? `<span class="court-absence-mark" aria-hidden="true">${absenceIcon}</span>` : ''}</td>`;
+          : (racketBusy ? renderRacketMarker(Boolean(choice), racketText) : '') + bookingMarker}${notice ? `<span class="court-calendar-mark" aria-hidden="true">${calendarNoticeIcon}</span>` : ''}</td>`;
       }).join('')}</tr>`;
       }).join('')}${renderAppointmentRow(times, data.appointments || [])}</tbody></table>` : '<p class="hint">Für diese Auswahl sind keine Plätze verfügbar.</p>';
     grid.style.minHeight = '';
@@ -582,9 +596,8 @@
     }
     const cell = event.target.closest('[data-court-cell]');
     if (!cell) return;
-    const absence = cell.dataset.courtAbsence !== undefined ? absenceHint : '';
     const racket = showsRacketAvailability(cell) ? racketHourHint(cell.dataset.courtTime, data?.racketBusyStarts) : '';
-    const hint = [absence, racket].filter(Boolean).join(' ');
+    const hint = [cell.dataset.courtNotice, racket].filter(Boolean).join(' ');
     if (!hint) return;
     const target = event.type === 'focusin' ? event.target : cell.querySelector('[data-court-slot]') || cell.querySelector('.court-racket-icon') || cell;
     showCalendarTooltip(cell, hint, target);
@@ -605,28 +618,7 @@
     target.setAttribute('aria-describedby', 'court-racket-tooltip');
   }
 
-  // Ein nachgeladener Schlägerstatus verändert weder die Platzwahl noch den Fokus.
-  function applyRacketAvailability() {
-    hideRacketTooltip();
-    if (!data) return;
-    data.racketBusyStarts = racketAvailability?.date === data.date ? racketAvailability.busyStarts : [];
-    grid.querySelectorAll('[data-court-cell]').forEach(cell => {
-      const button = cell.querySelector('[data-court-slot]');
-      const showRacket = showsRacketAvailability(cell);
-      const busy = showRacket && isRacketBusy(cell.dataset.courtTime, data.racketBusyStarts);
-      const hint = showRacket ? racketHourHint(cell.dataset.courtTime, data.racketBusyStarts) : '';
-      const marker = cell.querySelector('.court-racket-icon');
-      if (busy && !marker) cell.insertAdjacentHTML('beforeend', renderRacketMarker(Boolean(button), hint));
-      if (!busy) marker?.remove();
-      if (marker?.matches('[role="img"]')) marker.setAttribute('aria-label', hint);
-      if (button) button.setAttribute('aria-label', [button.dataset.courtLabel, hint].filter(Boolean).join(' '));
-    });
-    if (grid.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) {
-      showRacketTooltip({ target: document.activeElement, type: 'focusin' });
-    }
-  }
-
-  async function loadRacketAvailability(date, version) {
+  async function loadRacketAvailability(date) {
     racketController?.abort();
     const requestController = new AbortController();
     racketController = requestController;
@@ -641,15 +633,9 @@
       const result = await response.json();
       if (result.date !== date || !Array.isArray(result.busyStarts)
         || !result.busyStarts.every(time => typeof time === 'string' && /^([01]\d|2[0-3]):(00|30)$/.test(time))) throw new Error('Ungültige Antwort');
-      if (version !== generation || !dialog.open) return;
-      racketAvailability = result;
-      racketStatus.textContent = ''; racketStatus.hidden = true;
-      applyRacketAvailability();
+      return result.busyStarts;
     } catch {
-      if (version !== generation || !dialog.open) return;
-      racketAvailability = null;
-      applyRacketAvailability();
-      racketStatus.textContent = 'Schlägerbelegung gerade nicht prüfbar.'; racketStatus.hidden = false;
+      return null;
     } finally {
       clearTimeout(timeout);
     }
@@ -663,25 +649,22 @@
     controller = requestController;
     const timeout = setTimeout(() => requestController.abort(), 15000);
     const date = dateInput.value;
+    const requestedFilter = filter;
     hideRacketTooltip();
     if (!background) {
       planning = null;
       renderPlanningControls();
+      racketStatus.textContent = ''; racketStatus.hidden = true;
     }
     updateDateControls();
     if (!date || !dateInput.validity.valid) {
-      racketController?.abort(); racketAvailability = null;
+      planningController?.abort(); racketController?.abort();
       racketStatus.textContent = ''; racketStatus.hidden = true;
+      grid.setAttribute('aria-busy', 'false');
       clearTimeout(timeout); data = null; setSelection(null); renderGrid();
       status.textContent = 'Bitte ein gültiges zukünftiges Datum wählen.';
       return;
     }
-    if (!background || racketAvailability?.date !== date) {
-      racketAvailability = null;
-      racketStatus.textContent = ''; racketStatus.hidden = true;
-    }
-    const planningRequest = refreshPlanning(date, version, proposedSlot?.start);
-    void loadRacketAvailability(date, version);
     grid.setAttribute('aria-busy', 'true');
     if (!background) {
       const skeletonSource = data;
@@ -689,6 +672,9 @@
       status.textContent = '';
     }
     try {
+      const planningRequest = loadPlanning(date, proposedSlot?.start);
+      const activePlanning = planningController;
+      const racketRequest = loadRacketAvailability(date);
       const config = window.PADEL_SUPABASE_CONFIG;
       const ownBookingsPromise = Promise.resolve(window.PadelKonto?.getCourtBookings?.(date) || [])
         .catch(() => []);
@@ -712,13 +698,16 @@
         result.courts = result.courts.map(court => ({ ...court, name: displayCourtName(court.name) }));
         return { value: result };
       })().catch(error => ({ value: null, reason: error?.availabilityReason || 'availability_unavailable' }));
-      const [publicData, bookings, appointments] = await Promise.all([
-        publicAvailability, ownBookingsPromise, appointmentsPromise,
+      const [publicData, bookings, appointments, plan, racketBusyStarts] = await Promise.all([
+        publicAvailability, ownBookingsPromise, appointmentsPromise, planningRequest, racketRequest,
       ]);
       if (version !== generation || !dialog.open) return;
       const result = publicData.value || bookingCalendar(date, Array.isArray(bookings) ? bookings : [], publicData.reason);
+      planning = plan;
       data = result;
-      data.racketBusyStarts = racketAvailability?.date === date ? racketAvailability.busyStarts : [];
+      data.racketBusyStarts = racketBusyStarts ?? [];
+      racketStatus.hidden = racketBusyStarts !== null;
+      racketStatus.textContent = racketStatus.hidden ? '' : 'Schlägerbelegung gerade nicht prüfbar.';
       ownBookings = Array.isArray(bookings) ? bookings : [];
       const assignedIds = new Set(ownBookings.map(booking => booking.training_session_id
         ? `training:${booking.training_session_id}` : `match:${booking.match_id}`));
@@ -727,6 +716,8 @@
       const bookingToReveal = requestedBooking();
       if (bookingToReveal) prepareBookedView(bookingToReveal, result);
       status.textContent = '';
+      renderPlanningControls();
+      void loadOutlookHealth(version, activePlanning);
       renderGrid();
       if (revealRequested) {
         if (!bookingToReveal || !revealBookedSlot(bookingToReveal)) {
@@ -739,18 +730,16 @@
         && !visibleBookedSlots(result, hoursFilter).some(slot => result.courts.some(court => court.id === slot.courtId && court.location === filter))) {
         status.textContent = 'Für diese Auswahl sind keine freien Stunden verfügbar.';
       }
-      if (proposedSlot) {
-        const fresh = await planningRequest;
-        if (version !== generation || !dialog.open) return;
-        const slot = fresh?.fitsOutlook && findSelectableSlot(proposedSlot.id);
-        if (slot && !slotOverlaps(slot, fresh.absences)) {
+      if (proposedSlot && requestedFilter === filter) {
+        const slot = plan?.fitsOutlook && findSelectableSlot(proposedSlot.id);
+        if (slot && !slotOverlaps(slot, plan.absences)) {
           setSelection(slot);
           const button = [...grid.querySelectorAll('[data-court-slot]')].find(item => item.dataset.courtSlot === proposedSlot.id);
           button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           button?.focus({ preventScroll: true });
         }
-        void refreshPlanning(date, version);
       }
+      if (options.matchId && (proposedSlot || requestedFilter !== filter)) void refreshSuggestion(date, version);
     } catch (_error) {
       if (version !== generation || !dialog.open) return;
       data = null; ownBookings = []; setSelection(null); renderGrid();
@@ -763,7 +752,7 @@
 
   function finishClose() {
     generation++; controller?.abort(); planningController?.abort(); planning = null; clearInterval(interval); interval = null;
-    racketController?.abort(); racketAvailability = null; hideRacketTooltip();
+    racketController?.abort(); hideRacketTooltip();
     if (dialog.open) dialog.close();
     historyId = null;
     const callback = afterClose;
@@ -843,8 +832,10 @@
         button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active));
       });
       if (selected && !data?.courts.some(court => court.id === selected.courtId && court.location === filter)) setSelection(null);
-      status.textContent = ''; renderGrid(); renderPlanningControls();
-      if (options.matchId) void refreshPlanning(dateInput.value, generation);
+      status.textContent = '';
+      if (data) renderGrid();
+      renderPlanningControls();
+      if (options.matchId && grid.getAttribute('aria-busy') !== 'true') void refreshSuggestion(dateInput.value, generation);
       return;
     }
     if (event.target.closest('[data-court-retry]')) { void load(); return; }

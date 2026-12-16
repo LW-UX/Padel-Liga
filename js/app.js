@@ -6617,9 +6617,13 @@ function getPlayerDrawLuckElo(player, matches = PADEL_DATA.matches, data = PADEL
 
   if (!teamElos.length) return null;
 
-  const teamAverage = Math.round(average(teamElos));
-  const opponentAverage = Math.round(average(opponentElos));
-  return { teamAverage, opponentAverage, diff: teamAverage - opponentAverage };
+  const teamAverage = average(teamElos);
+  const opponentAverage = average(opponentElos);
+  return {
+    teamAverage: Math.round(teamAverage),
+    opponentAverage: Math.round(opponentAverage),
+    diff: Math.round(teamAverage - opponentAverage)
+  };
 }
 
 function renderDrawLuckFact(targetId) {

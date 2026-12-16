@@ -388,3 +388,28 @@ test('draw luck uses start elo, current elo or the frozen end elo of a completed
 
   assert.deepEqual(JSON.parse(JSON.stringify(context.result)), [500, 640, 580, 640]);
 });
+
+test('draw luck rounds the difference between the unrounded team Elo averages', () => {
+  const sources = [
+    app.match(/function countsForRanking\(match\)[\s\S]*?function isCancelledMatch\(match\)[\s\S]*?\n}/)?.[0],
+    app.match(/const TEAM_ELO_WEAKER_WEIGHT = [\s\S]*?(?=\nfunction getMatchWinProbabilityFromElos)/)?.[0],
+    app.match(/function getPlayerMatches\(player,[\s\S]*?(?=\nfunction getPlayerMatchProbability)/)?.[0],
+    app.match(/function average\(values\) \{[\s\S]*?(?=\nfunction formatDecimal)/)?.[0],
+    app.match(/function getDrawLuckPlayerElo\(player[\s\S]*?(?=\nfunction renderDrawLuckFact)/)?.[0]
+  ];
+  sources.forEach(source => assert.ok(source, 'draw-luck calculation helpers should be present'));
+  const players = [
+    { name: 'A', startElo: 1320 },
+    { name: 'B', startElo: 1321 },
+    { name: 'C', startElo: 1320 },
+    { name: 'D', startElo: 1322 }
+  ];
+  const match = { team1: { spieler: ['A', 'B'] }, team2: { spieler: ['C', 'D'] } };
+  const context = { players, match, result: null };
+  vm.createContext(context);
+  vm.runInContext(`${sources.join('\n')}
+    result = getPlayerDrawLuckElo(players[0], [match], { players });`, context);
+
+  // 1320.3 − 1320.6 rounds to zero although the displayed averages differ by one.
+  assert.deepEqual(JSON.parse(JSON.stringify(context.result)), { teamAverage: 1320, opponentAverage: 1321, diff: 0 });
+});

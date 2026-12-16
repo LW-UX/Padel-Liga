@@ -127,6 +127,13 @@ test('calendar displays each occupied half hour even without a selectable court 
   assert.match(cell('18:00'), /court-booking-match-number[^>]*>P\.7<\/span>/);
   assert.doesNotMatch(cell('18:30'), /court-booking-match-number/);
 
+  context.data.racketBusyStarts = ['19:30'];
+  context.planning = { date: context.data.date, games: [{
+    start: Date.parse('2099-11-06T18:30:00Z'), end: Date.parse('2099-11-06T19:00:00Z'),
+  }] };
+  context.window.renderGrid();
+  assert.match(cell('19:30'), /court-game-mark/);
+  assert.doesNotMatch(cell('19:30'), /court-racket-icon|Schläger/);
 });
 
 test('tooltip distinguishes full occupation from either partially occupied half, including hover on an unmarked cell', () => {
@@ -149,7 +156,7 @@ test('tooltip distinguishes full occupation from either partially occupied half,
     grid: { querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, bottom: 300, left: 0, right: 500 }) },
     dialog: { getBoundingClientRect: () => ({ top: 0, bottom: 500, left: 0, right: 600 }) }
   });
-  vm.runInContext(client.slice(client.indexOf('  function hideRacketTooltip()'), client.indexOf('  // Ein nachgeladener Schlägerstatus')), hoverContext);
+  vm.runInContext(client.slice(client.indexOf('  function hideRacketTooltip()'), client.indexOf('  async function loadRacketAvailability(')), hoverContext);
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, false);
   assert.equal(tooltip.textContent, 'Schläger zum Teil bereits belegt. Platzzeit trotzdem auswählbar.');
@@ -160,73 +167,26 @@ test('tooltip distinguishes full occupation from either partially occupied half,
   classes.add('court-game-block');
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, true, 'blocked starts only explain the reason for the block');
-  cell.dataset.courtAbsence = '';
+  cell.dataset.courtNotice = hoverContext.absenceHint;
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.textContent, hoverContext.absenceHint);
-  delete cell.dataset.courtAbsence;
+  delete cell.dataset.courtNotice;
   classes.clear();
   hoverContext.data.racketBusyStarts = [];
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, true);
 });
 
-test('racket updates preserve the cross in a blocked start', () => {
-  const date = '2026-11-06';
-  const classes = new Set(['court-game-block']);
-  const appended = [];
-  let marker = null;
-  const cell = {
-    dataset: { courtTime: '18:30' },
-    classList: { contains: name => classes.has(name) },
-    querySelector: selector => selector === '.court-racket-icon' ? marker : null,
-    insertAdjacentHTML: (_position, html) => {
-      appended.push(html);
-      marker = { matches: () => false, remove: () => { marker = null; } };
-    },
-  };
-  const context = vm.createContext({ window: {}, data: { date }, racketAvailability: { date, busyStarts: ['18:30'] },
-    racketTooltip: {}, document: { activeElement: null },
-    grid: { contains: () => false, querySelectorAll: selector => selector === '[data-court-cell]' ? [cell] : [] } });
-  const helpers = client.slice(0, client.indexOf('  const dialog ='));
-  const updates = client.slice(client.indexOf('  function hideRacketTooltip()'), client.indexOf('  async function loadRacketAvailability('));
-  vm.runInContext(helpers + updates + 'window.applyRacketAvailability = applyRacketAvailability; })();', context);
-  const update = context.window.applyRacketAvailability;
-  update();
-  assert.deepEqual(appended, []);
-  assert.equal(marker, null);
-  classes.delete('court-game-block');
-  update();
-  assert.match(appended[0], /court-racket-icon/);
-  classes.add('court-game-block');
-  update();
-  assert.equal(marker, null);
-  assert.equal(appended.length, 1);
-});
-
-test('late Clearooms responses cannot replace a different day; failures clear stale markers without changing the court data', async () => {
+test('racket responses return only validated markers for the requested date', async () => {
   const definition = client.slice(client.indexOf('  async function loadRacketAvailability('), client.indexOf('  async function load('));
-  let resolveOld;
-  const pending = new Promise(resolve => { resolveOld = resolve; });
-  let applyCount = 0;
   const context = vm.createContext({
     window: { PADEL_SUPABASE_CONFIG: { url: 'https://example.invalid', publishableKey: 'public' } },
-    racketController: null, racketAvailability: null, racketStatus: { textContent: '', hidden: true },
-    generation: 1, dialog: { open: true }, AbortController, setTimeout, clearTimeout,
-    fetch: () => pending, applyRacketAvailability: () => { applyCount++; }
+    racketController: null, AbortController, setTimeout, clearTimeout,
+    fetch: async () => Response.json({ date: '2026-11-07', busyStarts: ['19:00'] }),
   });
   vm.runInContext(definition, context);
-  const old = context.loadRacketAvailability('2026-11-06', 1);
-  context.generation = 2;
-  context.fetch = async () => Response.json({ date: '2026-11-07', busyStarts: ['19:00'] });
-  await context.loadRacketAvailability('2026-11-07', 2);
-  resolveOld(Response.json({ date: '2026-11-06', busyStarts: ['18:00'] }));
-  await old;
-  assert.equal(context.racketAvailability.date, '2026-11-07');
-  assert.equal(applyCount, 1);
+  assert.deepEqual(await context.loadRacketAvailability('2026-11-07'), ['19:00']);
+  assert.equal(await context.loadRacketAvailability('2026-11-06'), null);
   context.fetch = async () => Response.json({ error: 'upstream' }, { status: 502 });
-  await context.loadRacketAvailability('2026-11-07', 2);
-  assert.equal(context.racketAvailability, null);
-  assert.equal(applyCount, 2);
-  assert.equal(context.racketStatus.hidden, false);
-  assert.equal(context.racketStatus.textContent, 'Schlägerbelegung gerade nicht prüfbar.');
+  assert.equal(await context.loadRacketAvailability('2026-11-07'), null);
 });

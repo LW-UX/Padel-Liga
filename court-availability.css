@@ -144,9 +144,9 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
 .court-grid td.court-game-block, .court-legend-swatch.court-game-block { background: var(--surface2); color: var(--dim); box-shadow: none; }
 .court-legend-swatch.court-game-block { text-align: center; }
 .court-game-mark { color: var(--dim); }
-.court-absence-mark,
+.court-calendar-mark,
 .court-legend-swatch.court-absence-swatch { display: grid; place-items: center; background: var(--surface2); color: var(--dim); }
-.court-absence-mark {
+.court-calendar-mark {
   position: absolute;
   inset: 0 0 auto auto;
   z-index: 2;
@@ -157,11 +157,12 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
   border-end-start-radius: var(--container-radius-xs);
   pointer-events: none;
 }
-.court-absence-mark svg,
-.court-absence-swatch svg { width: 12px; height: 12px; }
-.court-grid td[data-court-absence] .court-racket-icon { left: 40%; top: 62%; }
-.court-grid td[data-court-absence] .court-booking-match-number { padding-top: 6px; }
-.court-outlook-swatch { border-color: var(--negativ); background: color-mix(in srgb, var(--negativ) 5%, transparent); }
+.court-calendar-mark svg,
+.court-absence-swatch svg,
+.court-outlook-swatch svg { width: 12px; height: 12px; }
+.court-grid td[data-court-notice] .court-racket-icon { left: 40%; top: 62%; }
+.court-grid td[data-court-notice] .court-booking-match-number { padding-top: 6px; }
+.court-outlook-swatch { display: grid; place-items: center; border-color: var(--negativ); background: color-mix(in srgb, var(--negativ) 5%, transparent); }
 .court-grid td.court-outlook::after {
   content: '';
   position: absolute;
