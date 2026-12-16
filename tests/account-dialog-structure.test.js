@@ -52,13 +52,11 @@ test('pages keep their intended context links and account dialogs group private 
 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);
-    assert.doesNotMatch(source, /class="account-tabs"/);
     assert.doesNotMatch(source, /name="displayName"/);
-    assert.match(source, /class="account-header"[\s\S]*data-account-player-profile[\s\S]*data-account-settings/);
-    const settingsButton = source.match(/<button class="secondary-button secondary-button--with-icon"[^>]*data-account-settings[^>]*>[\s\S]*?<\/button>/)?.[0] || '';
-    assert.match(settingsButton, /<svg\b/);
-    assert.match(settingsButton, /<span>Einstellungen<\/span>/);
-    assert.match(source, /data-account-settings-panel hidden[\s\S]*data-password-change[\s\S]*data-auth-logout/);
+    assert.match(source, /class="account-header"[\s\S]*data-account-player-profile[\s\S]*class="site-nav account-nav" role="tablist"/);
+    assert.doesNotMatch(source, /data-account-settings\s+aria-expanded/);
+    assert.match(source, /role="tablist"[^>]*>\s*<button[^>]*role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht<\/button>\s*<button[^>]*role="tab" aria-selected="false" aria-controls="account-settings-panel"[^>]*>Einstellungen<\/button>/);
+    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2>Einstellungen<\/h2><\/div>[\s\S]*data-password-change[\s\S]*data-auth-logout/);
     assert.match(source, /<dialog class="dialog"[^>]*>\s*<button class="secondary-button modal-close-button"/);
   });
   assert.match(style, /\.modal-close-button \{[\s\S]*position: absolute;[\s\S]*top: \d+px;[\s\S]*right: \d+px;/);
@@ -88,14 +86,13 @@ test('both account dialogs expose one four-group game overview', () => {
     assert.doesNotMatch(source, /Gespielte Spiele/);
     assert.doesNotMatch(source, /id="admin-all-matches"/);
     assert.doesNotMatch(source, /id="training-history"/);
-    assert.match(source, /id="open-results-section"[\s\S]*data-training-toggle/);
-    assert.match(source, /<h2 class="sh-title-with-help">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
+    assert.match(source, /id="account-games-panel" role="tabpanel"[^>]*>\s*<div class="sh sh-with-control">\s*<h2 class="sh-title-with-help">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
     assert.match(source, /class="toggle"[^>]*data-account-result-scope-toggle hidden/);
     assert.match(source, /data-account-result-scope="relevant"[^>]*>Relevant<\/button>/);
     assert.match(source, /data-account-result-scope="all"[^>]*>Alle<\/button>/);
     assert.doesNotMatch(source, /<h2>Trainingsspiele<\/h2>/);
     assert.doesNotMatch(source, /id="training-task-list"/);
-    assert.match(source, /<button class="secondary-button secondary-button--with-icon"[^>]*data-account-settings/);
+    assert.match(source, /<\/h2>\s*<button[^>]*data-training-toggle[^>]*>[\s\S]*?<\/button>\s*<\/div>\s*<section[^>]*id="court-booking-inbox" hidden><\/section>\s*<section[^>]*id="court-match-selection" hidden><\/section>/);
     assert.match(source, /<button class="secondary-button secondary-button--with-icon"[^>]*data-account-player-profile hidden>[\s\S]*?<span>Spielerprofil<\/span>/);
     assert.match(source, /<button class="secondary-button secondary-button--with-icon"[^>]*data-training-toggle[^>]*aria-expanded="false"[^>]*aria-controls="training-form-group"/);
     assert.match(source, /data-auth-logout>Ausloggen<\/button>/);
@@ -181,7 +178,7 @@ test('involved players receive session-scoped result prompts that lead to the ma
   assert.match(accountScript, /review:\$\{task\.match_id\}:\$\{task\.proposal_id\}/);
   assert.match(accountScript, /window\.sessionStorage\.setItem\(ACCOUNT_TASK_PROMPT_SESSION_KEY/);
   assert.match(accountScript, /data-result-task-match="\$\{escapeHtml\(task\.match_id\)\}"/);
-  assert.match(accountScript, /openAccountTaskPromptTarget\(\)[\s\S]*openAuthDialog\(\)[\s\S]*focusAccountTask/);
+  assert.match(accountScript, /openAccountTaskPromptTarget\(\)[\s\S]*?openAuthDialog\(\{ tab: 'games' \}\)[\s\S]*?focusAccountTask/);
   assert.match(style, /#account-task-prompt-dialog \{ --dialog-width: 460px; \}/);
 });
 
@@ -198,7 +195,7 @@ test('date and time hints are dimmed while Safari and iOS receive controlled tex
   assert.doesNotMatch(accountScript, /<input type="time" name="playedTime"/);
   assert.match(accountScript, /renderScheduleTimeField\('displayTime', task\.display_time\)/);
   assert.match(accountScript, /function keepTrainingPickerMenuVisible\(picker\)[\s\S]*menu\.getBoundingClientRect\(\)\.bottom - visibleBottom[\s\S]*toggle\.getBoundingClientRect\(\)\.top - visibleTop/);
-  assert.match(accountScript, /picker\.closest\('\[data-schedule-time-field\]'\)\) keepTrainingPickerMenuVisible\(picker\)/);
+  assert.match(accountScript, /picker\.closest\('\[data-schedule-time-field\](?:, [^']+)?'\)\) keepTrainingPickerMenuVisible\(picker\)/);
   assert.match(accountScript, /form\.reset\(\);\s*syncDateTimeHints\(form\);\s*resetScheduleTimeFields\(form\);/);
   assert.match(accountScript, /Bitte Stunde und Minute auswählen/);
   // Ein umschließendes label würde Klicks auf den Menürand an die Stundenauswahl weiterleiten.

@@ -140,11 +140,12 @@ test('tooltip distinguishes full occupation from either partially occupied half,
   assert.equal(hint('12:00', []), '');
   assert.equal(hint('23:30', ['00:00']), '', 'the following day is not confused with this morning');
   const rect = () => ({ top: 50, bottom: 86, left: 100, right: 136, width: 36 });
-  let assigned = false;
-  const cell = { dataset: { courtTime: '12:00' }, classList: { contains: () => assigned }, querySelector: () => null, getBoundingClientRect: rect, setAttribute() {} };
+  const classes = new Set();
+  const cell = { dataset: { courtTime: '12:00' }, classList: { contains: name => classes.has(name) }, querySelector: () => null, getBoundingClientRect: rect, setAttribute() {} };
   const tooltip = { hidden: true, style: {}, offsetWidth: 230, offsetHeight: 58 };
   const hoverContext = vm.createContext({
     data: { racketBusyStarts: ['12:30'] }, racketTooltip: tooltip, racketHourHint: hint,
+    absenceHint: 'Für mindestens eine Person ist in diesem Zeitraum eine Abwesenheit eingetragen.',
     grid: { querySelectorAll: () => [], getBoundingClientRect: () => ({ top: 0, bottom: 300, left: 0, right: 500 }) },
     dialog: { getBoundingClientRect: () => ({ top: 0, bottom: 500, left: 0, right: 600 }) }
   });
@@ -152,13 +153,54 @@ test('tooltip distinguishes full occupation from either partially occupied half,
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, false);
   assert.equal(tooltip.textContent, 'Schläger zum Teil bereits belegt. Platzzeit trotzdem auswählbar.');
-  assigned = true;
+  classes.add('is-assigned');
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, true, 'assigned match fields do not warn about their own racket booking');
-  assigned = false;
+  classes.delete('is-assigned');
+  classes.add('court-game-block');
+  hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
+  assert.equal(tooltip.hidden, true, 'blocked starts only explain the reason for the block');
+  cell.dataset.courtAbsence = '';
+  hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
+  assert.equal(tooltip.textContent, hoverContext.absenceHint);
+  delete cell.dataset.courtAbsence;
+  classes.clear();
   hoverContext.data.racketBusyStarts = [];
   hoverContext.showRacketTooltip({ type: 'pointerover', target: { closest: selector => selector === '[data-court-cell]' ? cell : null } });
   assert.equal(tooltip.hidden, true);
+});
+
+test('racket updates preserve the cross in a blocked start', () => {
+  const date = '2026-11-06';
+  const classes = new Set(['court-game-block']);
+  const appended = [];
+  let marker = null;
+  const cell = {
+    dataset: { courtTime: '18:30' },
+    classList: { contains: name => classes.has(name) },
+    querySelector: selector => selector === '.court-racket-icon' ? marker : null,
+    insertAdjacentHTML: (_position, html) => {
+      appended.push(html);
+      marker = { matches: () => false, remove: () => { marker = null; } };
+    },
+  };
+  const context = vm.createContext({ window: {}, data: { date }, racketAvailability: { date, busyStarts: ['18:30'] },
+    racketTooltip: {}, document: { activeElement: null },
+    grid: { contains: () => false, querySelectorAll: selector => selector === '[data-court-cell]' ? [cell] : [] } });
+  const helpers = client.slice(0, client.indexOf('  const dialog ='));
+  const updates = client.slice(client.indexOf('  function hideRacketTooltip()'), client.indexOf('  async function loadRacketAvailability('));
+  vm.runInContext(helpers + updates + 'window.applyRacketAvailability = applyRacketAvailability; })();', context);
+  const update = context.window.applyRacketAvailability;
+  update();
+  assert.deepEqual(appended, []);
+  assert.equal(marker, null);
+  classes.delete('court-game-block');
+  update();
+  assert.match(appended[0], /court-racket-icon/);
+  classes.add('court-game-block');
+  update();
+  assert.equal(marker, null);
+  assert.equal(appended.length, 1);
 });
 
 test('late Clearooms responses cannot replace a different day; failures clear stale markers without changing the court data', async () => {

@@ -99,6 +99,7 @@ Deno.serve(async request => {
         const { error } = await admin.rpc("record_court_outlook_health", {
           p_match_id: matchId, p_started_at: startedAt, p_status: status,
         });
+        if (status === "not_configured" && error?.code === "PGRST202") return;
         if (error) throw new Error("health_write_failed");
       } catch {
         console.error("Outlook-Betriebsstatus konnte nicht gespeichert werden.");

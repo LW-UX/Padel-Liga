@@ -11,7 +11,7 @@ const appointment = { id: 'match:7', time: '12:00', duration: 60, label: 'Partie
 function setup() {
   const elements = new Map();
   const element = key => {
-    if (!elements.has(key)) elements.set(key, { hidden: false, textContent: '', classList: { toggle() {} } });
+    if (!elements.has(key)) elements.set(key, { hidden: false, textContent: '', classList: { toggle() {} }, setAttribute() {} });
     return elements.get(key);
   };
   const grid = { innerHTML: '', style: {}, scrollTop: 0, scrollLeft: 0, contains: () => false,
@@ -26,12 +26,11 @@ function setup() {
     filter: 'indoor', hoursFilter: 'office', options: {},
     AbortController, setTimeout, clearTimeout,
     hideRacketTooltip() {}, updateDateControls() {}, loadRacketAvailability() {},
-    setSelection(value) { context.selected = value; },
     fetch: async () => Response.json({ error: 'upstream blocked' }, { status: 502 }) });
   const helpers = source.slice(0, source.indexOf('  const dialog ='));
-  const rendering = source.slice(source.indexOf('  function paintRange()'), source.indexOf('  function hideRacketTooltip()'));
+  const rendering = source.slice(source.indexOf('  function setSelection('), source.indexOf('  function hideRacketTooltip()'));
   const loading = source.slice(source.indexOf('  async function load('), source.indexOf('  function finishClose()'));
-  vm.runInContext(helpers + rendering + loading + 'window.test = { load, renderGrid, findSelectableSlot, loadOutlookHealth }; })();', context);
+  vm.runInContext(helpers + rendering + loading + 'window.test = { load, renderGrid, findSelectableSlot, loadOutlookHealth, setSelection }; })();', context);
   return { context, api: context.window.test, grid, element };
 }
 
@@ -190,11 +189,39 @@ test('Outlook overlays span adjacent columns without blocking choices and vanish
   api.renderGrid();
   assert.doesNotMatch(grid.innerHTML, /court-outlook/);
   assert.match(grid.innerHTML, /court-game-mark/);
-  assert.match(grid.innerHTML, /Abwesenheit · Gesperrt/);
-  assert.equal(api.findSelectableSlot('13:30'), undefined);
+  const absenceCell = grid.innerHTML.match(/data-court-time="14:30"[^]*?<\/td>/)?.[0];
+  assert.match(absenceCell, /class="is-free" data-court-absence/);
+  assert.match(absenceCell, /court-absence-mark/);
+  assert.match(absenceCell, /data-court-slot="13:30"/);
+  assert.doesNotMatch(absenceCell, /court-game-mark/);
+  const occupiedCell = grid.innerHTML.match(/data-court-cell="other" data-court-time="14:30"[^]*?<\/td>/)?.[0];
+  assert.match(occupiedCell, /class="is-unavailable" data-court-absence/);
+  assert.doesNotMatch(occupiedCell, /data-court-slot/);
+  api.setSelection(api.findSelectableSlot('13:30'));
+  assert.equal(context.selected?.id, '13:30');
+  assert.match(element('[data-court-selection]').innerHTML, /court-selection-warning[^>]*>Für mindestens eine Person/);
+  assert.equal(api.findSelectableSlot('14:30'), undefined);
   assert.equal(api.findSelectableSlot('14:00')?.id, '14:00');
   assert.equal(element('[data-court-absence-legend]').hidden, false);
   assert.equal(element('[data-court-outlook-legend]').hidden, true);
+});
+
+test('a stale suggestion is skipped if an absence now overlaps, while manual selection remains possible', async () => {
+  const { context, api, grid, element } = setup();
+  const slot = { id: 'suggested', courtId: 'hall', time: '10:00', start: `${date}T09:00:00Z`, end: `${date}T10:00:00Z` };
+  context.window.PadelKonto.getSession = () => ({ access_token: 'test' });
+  context.options = { matchId: 'target' };
+  context.fetch = async url => url.endsWith('/court-planning')
+    ? Response.json({ games: [], fitsOutlook: true, absences: [{ start: Date.parse(slot.start), end: Date.parse(slot.end) }] })
+    : Response.json({ date, courts: [{ id: 'hall', name: 'Indoor H1', location: 'indoor' }],
+      slots: [slot], opening: { from: '07:00', until: '20:00' } });
+
+  await api.load(false, slot);
+  assert.equal(context.selected, null);
+  assert.match(grid.innerHTML, /data-court-slot="suggested"/);
+  api.setSelection(api.findSelectableSlot(slot.id));
+  assert.equal(context.selected?.id, slot.id);
+  assert.match(element('[data-court-selection]').innerHTML, /court-selection-warning/);
 });
 
 test('Outlook failures appear only to admins and clear after recovery', async () => {

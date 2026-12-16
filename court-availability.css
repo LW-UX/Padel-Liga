@@ -11,8 +11,16 @@
 .court-date-controls [data-court-day="1"], .court-date-controls [data-court-booking-show] { margin-left: 4px; }
 .court-grid-stage { position: relative; min-height: 0; }
 .court-grid-wrap { overflow: auto; min-height: 100px; max-height: 52dvh; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--container-radius-sm); }
-.court-grid { border-collapse: separate; border-spacing: 0; font: var(--text-sm) var(--font-body); width: 100%; table-layout: fixed; }
-.court-grid th, .court-grid td { width: 36px; min-width: 36px; max-width: 36px; height: 36px; padding: 0; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; }
+.court-grid {
+  --court-row-height: 36px;
+  --court-grid-line-width: 1px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--text-sm) var(--font-body);
+  width: 100%;
+  table-layout: fixed;
+}
+.court-grid th, .court-grid td { width: 36px; min-width: 36px; max-width: 36px; height: var(--court-row-height); padding: 0; border-right: var(--court-grid-line-width) solid var(--border); border-bottom: var(--court-grid-line-width) solid var(--border); text-align: center; }
 .court-grid thead th { font-size: var(--text-xs); padding: 4px 2px; }
 .court-grid thead th { position: sticky; top: 0; background: var(--surface); color: var(--dim); z-index: 2; }
 .court-grid th:first-child { position: sticky; left: 0; overflow: hidden; background: var(--surface); width: 168px; min-width: 168px; max-width: 168px; padding: 8px; text-align: left; text-overflow: ellipsis; white-space: nowrap; z-index: 1; }
@@ -45,11 +53,30 @@
 .court-racket-icon:focus-visible { opacity: 1; outline: 1px solid currentColor; outline-offset: 2px; }
 .court-racket-tooltip { position: fixed; z-index: 5; box-sizing: border-box; width: 230px; max-width: calc(100vw - 32px); padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--container-radius-xs); background: var(--surface); color: var(--text); font: var(--text-sm) var(--font-body); line-height: 1.4; pointer-events: none; }
 .court-footer { display: grid; gap: 8px; }
-.court-grid .court-unassigned-row > :is(th, td) { height: 36px; padding: 0; border: 0; background: var(--bg); }
-.court-appointment-track { height: 34px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.court-grid .court-unassigned-row > :is(th, td) { padding: 0; border: 0; background: var(--bg); }
+.court-appointment-track { height: var(--court-row-height); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .court-appointment-track::-webkit-scrollbar { display: none; }
-.court-appointment-lanes { position: relative; min-height: 34px; }
-.court-appointment { position: absolute; box-sizing: border-box; height: 34px; padding: 0 3px; overflow: hidden; border-left: 1px solid var(--border); border-right: 1px solid var(--border); background: var(--surface); color: var(--muted); font: var(--text-xs) var(--font-body); line-height: 34px; text-align: center; text-overflow: ellipsis; white-space: nowrap; cursor: var(--cursor-help); }
+.court-appointment-lanes { position: relative; height: calc(var(--court-row-height) * var(--court-lane-count)); }
+.court-appointment {
+  position: absolute;
+  top: calc(var(--court-row-height) * var(--court-appointment-lane));
+  /* Die Rasterlinie liegt am rechten Rand der vorherigen Zeitspalte. */
+  left: max(0px, calc(var(--court-appointment-start) - var(--court-grid-line-width)));
+  right: var(--court-appointment-end);
+  box-sizing: border-box;
+  height: var(--court-row-height);
+  padding: 0 3px;
+  overflow: hidden;
+  border-inline: var(--court-grid-line-width) solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font: var(--text-xs) var(--font-body);
+  line-height: var(--court-row-height);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: var(--cursor-help);
+}
 .court-appointment:focus-visible { outline: 1px solid var(--dim); outline-offset: -1px; }
 .court-footer p, #court-availability-dialog .hint { margin: 0; }
 .court-footer .hint { font-size: var(--text-xs); }
@@ -57,6 +84,7 @@
 .court-footer-message { display: grid; min-width: 0; margin-right: auto; gap: 4px; }
 .court-selection { min-width: 0; color: var(--text); font: var(--text-sm) var(--font-body); text-align: left; }
 .court-selection[aria-invalid="true"] { color: var(--negativ); }
+.court-selection-warning { display: block; margin-top: 4px; color: var(--dim); }
 .court-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; color: var(--dim); font: var(--text-xs) var(--font-body); }
 .court-legend-item { display: inline-flex; align-items: center; gap: 6px; }
 .court-legend-swatch { box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--border); background: transparent; }
@@ -116,6 +144,23 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
 .court-grid td.court-game-block, .court-legend-swatch.court-game-block { background: var(--surface2); color: var(--dim); box-shadow: none; }
 .court-legend-swatch.court-game-block { text-align: center; }
 .court-game-mark { color: var(--dim); }
+.court-absence-mark,
+.court-legend-swatch.court-absence-swatch { display: grid; place-items: center; background: var(--surface2); color: var(--dim); }
+.court-absence-mark {
+  position: absolute;
+  inset: 0 0 auto auto;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  border-inline-start: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+  border-end-start-radius: var(--container-radius-xs);
+  pointer-events: none;
+}
+.court-absence-mark svg,
+.court-absence-swatch svg { width: 12px; height: 12px; }
+.court-grid td[data-court-absence] .court-racket-icon { left: 40%; top: 62%; }
+.court-grid td[data-court-absence] .court-booking-match-number { padding-top: 6px; }
 .court-outlook-swatch { border-color: var(--negativ); background: color-mix(in srgb, var(--negativ) 5%, transparent); }
 .court-grid td.court-outlook::after {
   content: '';

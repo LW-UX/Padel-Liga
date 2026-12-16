@@ -153,7 +153,7 @@
   }
 
   document.addEventListener('click', event => {
-    if (event.target.closest('[data-home-matchday-open]')) window.PadelKonto?.openDialog();
+    if (event.target.closest('[data-home-matchday-open]')) window.PadelKonto?.openDialog({ tab: 'games' });
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) render(currentData);

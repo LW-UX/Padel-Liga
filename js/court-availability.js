@@ -9,6 +9,8 @@
   const minute = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
   const timeLabel = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
   const currentSlot = slot => Date.parse(slot.start) > Date.now();
+  const absenceHint = 'Für mindestens eine Person ist in diesem Zeitraum eine Abwesenheit eingetragen.';
+  const absenceIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.25" y="5.25" width="17.5" height="16" rx="2.25"/><path d="M7.5 3.5v3.75m9-3.75v3.75M3.5 9.5h17M12 12.5v3.1"/><circle cx="12" cy="18.2" r=".85" fill="currentColor" stroke="none"/></svg>`;
   const racketHint = 'Schläger bereits belegt. Platzzeit trotzdem auswählbar.';
   const racketIcon = `<span class="court-racket-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><g transform="rotate(40 12 12)"><path d="M12 1.5c3.4 0 5.6 2.7 5.6 6.2 0 3.6-2.4 6.6-5.6 6.6s-5.6-3-5.6-6.6c0-3.5 2.2-6.2 5.6-6.2Z"/><path d="M9.6 13.6 11 16.6h2l1.4-3"/><rect x="10.8" y="16.6" width="2.4" height="5.6" rx="1.1"/><path d="M10 6h.01M14 6h.01M12 8h.01M10 10h.01M14 10h.01"/></g><path d="m3 3 18 18"/></svg></span>`;
 
@@ -99,12 +101,12 @@
       let lane = lanes.findIndex(end => end <= entry.from);
       if (lane < 0) lane = lanes.length;
       lanes[lane] = entry.until;
-      const left = position(entry.from) / times.length * 100;
-      const width = (position(entry.until) - position(entry.from)) / times.length * 100;
+      const start = position(entry.from) / times.length * 100;
+      const end = (times.length - position(entry.until)) / times.length * 100;
       const info = `${entry.label} · ${entry.time}–${timeLabel(minute(entry.time) + entry.duration)} Uhr${entry.participants ? ` · ${entry.participants}` : ''}`;
-      return `<span class="court-appointment" tabindex="0" role="img" aria-label="${escape(info)}" data-court-appointment-info="${escape(info)}" style="left:${left}%;width:${width}%;top:${lane * 35}px">${escape(entry.shortLabel)}</span>`;
+      return `<span class="court-appointment" tabindex="0" role="img" aria-label="${escape(info)}" data-court-appointment-info="${escape(info)}" style="--court-appointment-start:${start}%;--court-appointment-end:${end}%;--court-appointment-lane:${lane}">${escape(entry.shortLabel)}</span>`;
     }).join('');
-    return `<tr class="court-unassigned-row"><th scope="row"><span class="sr-only">Termine ohne zugeordnete Platzbuchung</span></th><td colspan="${times.length}"><div class="court-appointment-track"><div class="court-appointment-lanes" style="height:${Math.max(34, lanes.length * 35 - 1)}px">${skeleton ? '' : blocks}</div></div></td></tr>`;
+    return `<tr class="court-unassigned-row"><th scope="row"><span class="sr-only">Termine ohne zugeordnete Platzbuchung</span></th><td colspan="${times.length}"><div class="court-appointment-track"><div class="court-appointment-lanes" style="--court-lane-count:${Math.max(1, lanes.length)}">${skeleton ? '' : blocks}</div></div></td></tr>`;
   }
 
   // Public court metadata only. Never infer free times from this fallback.
@@ -199,7 +201,7 @@
         <span class="court-legend-item"><span class="court-legend-swatch is-booked" aria-hidden="true"></span>Gebucht</span>
         <span class="court-legend-item"><span class="court-legend-swatch is-booked is-assigned" aria-hidden="true"></span>Gebucht + andere Partie</span>
         <span class="court-legend-item" data-court-game-legend hidden><span class="court-legend-swatch court-game-block" aria-hidden="true">×</span>Anderes Padelspiel · Gesperrt</span>
-        <span class="court-legend-item" data-court-absence-legend hidden><span class="court-legend-swatch court-game-block" aria-hidden="true">×</span>Abwesenheit · Gesperrt</span>
+        <span class="court-legend-item" data-court-absence-legend hidden><span class="court-legend-swatch court-absence-swatch" aria-hidden="true">${absenceIcon}</span>Abwesenheit · Freie Plätze bleiben auswählbar.</span>
         <span class="court-legend-item" data-court-outlook-legend hidden><span class="court-legend-swatch court-outlook-swatch" aria-hidden="true"></span>Outlook-Belegung · Freie Plätze bleiben auswählbar.</span>
       </div>
       <p class="hint">Einen gebuchten Platz kannst du hier auswählen und einer Partie zuordnen. Neue Platzbuchungen sind in dieser Ansicht nicht möglich; sie erfolgen weiterhin über das Hanako Leben Squad oder Ludwig. Partien kannst du hier dennoch terminieren, ohne dadurch einen Platz zu buchen.</p>
@@ -236,8 +238,10 @@
     selected = slot;
     const court = data?.courts.find(item => item.id === slot?.courtId);
     const selection = dialog.querySelector('[data-court-selection]');
+    const warning = slot && slotOverlaps(slot, currentPlanning()?.absences)
+      ? `<span class="court-selection-warning">${absenceHint}</span>` : '';
     selection.innerHTML = slot
-      ? `${renderCourtLabel(court || { name: slot.courtName })} · ${escape(dateLabel(data.date))} · ${escape(slot.time)}–${escape(clock(slot.end))}${slot.reserved ? ' · Platz bereits gebucht' : ''}` : '';
+      ? `${renderCourtLabel(court || { name: slot.courtName })} · ${escape(dateLabel(data.date))} · ${escape(slot.time)}–${escape(clock(slot.end))}${slot.reserved ? ' · Platz bereits gebucht' : ''}${warning}` : '';
     selection.setAttribute('aria-invalid', 'false');
     grid.querySelectorAll('[data-court-slot]').forEach(button => {
       const active = button.dataset.courtSlot === slot?.id;
@@ -300,14 +304,16 @@
     return blocks.some(block => start < block.end && end > block.start);
   }
 
-  function conflictsWithPlanning(slot) {
-    if (planning?.date !== data?.date || !planning) return false;
-    const start = Date.parse(slot.start), end = Date.parse(slot.end);
-    return overlapsPlanningBlock(start, end, planning.games) || overlapsPlanningBlock(start, end, planning.absences);
+  function currentPlanning() {
+    return data && planning?.date === data.date ? planning : null;
+  }
+
+  function slotOverlaps(slot, blocks) {
+    return overlapsPlanningBlock(Date.parse(slot.start), Date.parse(slot.end), blocks);
   }
 
   function manuallySelectable(slot) {
-    return currentSlot(slot) && !conflictsWithPlanning(slot);
+    return currentSlot(slot) && !slotOverlaps(slot, currentPlanning()?.games);
   }
 
   function bookingAvailableForContext(matchId, trainingId) {
@@ -479,11 +485,11 @@
     dialog.querySelector('[data-court-free-legend]').hidden = unavailable;
     dialog.querySelector('[data-court-unavailable-label]').textContent = unavailable ? 'Nicht prüfbar' : 'Belegt';
     dialog.querySelector('.court-legend-swatch.is-unavailable').classList.toggle('is-unknown', unavailable);
-    const currentPlanning = data && planning?.date === data.date ? planning : null;
-    const outlookTimes = new Set(currentPlanning?.outlook ?? []);
+    const plan = currentPlanning();
+    const outlookTimes = new Set(plan?.outlook ?? []);
     dialog.querySelector('[data-court-outlook-legend]').hidden = !outlookTimes.size;
-    const games = currentPlanning?.games ?? [];
-    const absences = currentPlanning?.absences ?? [];
+    const games = plan?.games ?? [];
+    const absences = plan?.absences ?? [];
     dialog.querySelector('[data-court-game-legend]').hidden = !games.length;
     const absenceLegend = dialog.querySelector('[data-court-absence-legend]');
     absenceLegend.hidden = true;
@@ -496,14 +502,13 @@
     const visible = visibleSlots(data, hoursFilter, booked);
     const baseline = new Date(`${data.date}T12:00:00Z`);
     const localMinute = minute(clock(baseline));
-    const blockedStarts = blocks => new Set(blocks.length ? times.filter(time => {
+    const overlappingStarts = blocks => new Set(blocks.length ? times.filter(time => {
       const start = baseline.getTime() + (minute(time) - localMinute) * 60_000;
       return overlapsPlanningBlock(start, start + 60 * 60_000, blocks);
     }) : []);
-    const gameStarts = blockedStarts(games);
-    const absenceStarts = blockedStarts(absences);
-    absenceLegend.hidden = !absenceStarts.size && !booked.some(slot =>
-      overlapsPlanningBlock(Date.parse(slot.start), Date.parse(slot.end), absences));
+    const gameStarts = overlappingStarts(games);
+    const absenceStarts = overlappingStarts(absences);
+    absenceLegend.hidden = !absenceStarts.size && !booked.some(slot => slotOverlaps(slot, absences));
     const slots = new Map(visible.map(slot => [`${slot.courtId}:${slot.time}`, slot]));
     preview = null;
     grid.innerHTML = courts.length && times.length ? `<table class="court-grid"><caption class="sr-only">${escape(dateLabel(data.date))}, ${unavailable ? 'Buchungen und Termine; freie Plätze nicht prüfbar' : 'freie Startzeiten für 60 Minuten'}</caption>
@@ -513,12 +518,9 @@
         const slot = slots.get(`${court.id}:${time}`);
         const bookedCover = booked.find(item => item.courtId === court.id && minute(time) >= minute(item.time) && minute(time) < minute(item.time) + item.duration);
         const freeCovered = visible.some(item => item.courtId === court.id && minute(time) >= minute(item.time) && minute(time) < minute(item.time) + 60);
-        const bookingStart = !bookedCover || time === bookedCover.time;
-        const blockStart = bookingStart && bookedCover ? Date.parse(bookedCover.start) : NaN;
-        const blockEnd = bookingStart && bookedCover ? Date.parse(bookedCover.end) : NaN;
-        const absenceBlocked = absenceStarts.has(time) || overlapsPlanningBlock(blockStart, blockEnd, absences);
-        const gameBlocked = gameStarts.has(time) || overlapsPlanningBlock(blockStart, blockEnd, games);
-        const blocked = absenceBlocked || gameBlocked;
+        const startingBooking = time === bookedCover?.time ? bookedCover : null;
+        const absence = absenceStarts.has(time) || (startingBooking && slotOverlaps(startingBooking, absences));
+        const blocked = gameStarts.has(time) || (startingBooking && slotOverlaps(startingBooking, games));
         const choice = blocked ? null : bookedCover
           ? isSelectableBooking(bookedCover) ? bookedCover : null
           : slot;
@@ -537,14 +539,17 @@
         const className = bookedCover
           ? `is-booked${(bookedCover.matchId || bookedCover.trainingId) ? ' is-assigned' : ''}${minute(time) === minute(bookedCover.time) ? ' is-booked-start' : ''}${minute(time) + 30 >= minute(bookedCover.time) + bookedCover.duration ? ' is-booked-end' : ''}`
           : freeCovered ? 'is-free' : unavailable ? 'is-unknown' : 'is-unavailable';
-        const label = choice?.reserved ? bookingLabel : choice ? `${court.name}, ${time} bis ${clock(choice.end)}, frei` : '';
-        const racketBusy = !(bookedCover?.matchId || bookedCover?.trainingId) && isRacketBusy(time, data.racketBusyStarts);
-        const racketText = (bookedCover?.matchId || bookedCover?.trainingId) ? '' : racketHourHint(time, data.racketBusyStarts);
-        const blockLabel = absenceBlocked ? 'Abwesenheit · Gesperrt' : 'Anderes Padelspiel · Gesperrt';
-        return `<td data-court-cell="${escape(court.id)}" data-court-time="${time}" class="${className}${outlookEdges}${blocked ? ' court-game-block' : ''}">${choice
-          ? `<button type="button" class="court-slot" data-court-slot="${escape(choice.id)}" data-court-label="${escape(label)}" aria-pressed="false" aria-label="${escape(label + (racketText ? `. ${racketText}` : ''))}"></button>`
-          : `<span class="sr-only">${escape(blocked ? blockLabel : bookingLabel || (unavailable ? 'Platzverfügbarkeit nicht prüfbar' : 'Nicht als Stundenbeginn verfügbar'))}</span>`}${blocked ? `<span class="court-game-mark" aria-hidden="true" title="${escape(blockLabel)}">×</span>`
-          : (racketBusy ? renderRacketMarker(Boolean(choice), racketText) : '') + bookingMarker}</td>`;
+        const blockLabel = 'Anderes Padelspiel · Gesperrt';
+        const label = choice && !choice.reserved ? `${court.name}, ${time} bis ${clock(choice.end)}, frei`
+          : blocked ? blockLabel : bookingLabel || (unavailable ? 'Platzverfügbarkeit nicht prüfbar' : 'Nicht als Stundenbeginn verfügbar');
+        const accessibleLabel = absence ? `${label}. ${absenceHint}` : `${label}.`;
+        const showRacket = !blocked && !(bookedCover?.matchId || bookedCover?.trainingId);
+        const racketBusy = showRacket && isRacketBusy(time, data.racketBusyStarts);
+        const racketText = showRacket ? racketHourHint(time, data.racketBusyStarts) : '';
+        return `<td data-court-cell="${escape(court.id)}" data-court-time="${time}" class="${className}${outlookEdges}${blocked ? ' court-game-block' : ''}"${absence ? ' data-court-absence' : ''}>${choice
+          ? `<button type="button" class="court-slot" data-court-slot="${escape(choice.id)}" data-court-label="${escape(accessibleLabel)}" aria-pressed="false" aria-label="${escape(accessibleLabel + (racketText ? ` ${racketText}` : ''))}"></button>`
+          : `<span class="sr-only">${escape(accessibleLabel)}</span>`}${blocked ? `<span class="court-game-mark" aria-hidden="true" title="${escape(blockLabel)}">×</span>`
+          : (racketBusy ? renderRacketMarker(Boolean(choice), racketText) : '') + bookingMarker}${absence ? `<span class="court-absence-mark" aria-hidden="true">${absenceIcon}</span>` : ''}</td>`;
       }).join('')}</tr>`;
       }).join('')}${renderAppointmentRow(times, data.appointments || [])}</tbody></table>` : '<p class="hint">Für diese Auswahl sind keine Plätze verfügbar.</p>';
     grid.style.minHeight = '';
@@ -563,6 +568,10 @@
     grid.querySelectorAll('[aria-describedby="court-racket-tooltip"]').forEach(button => button.removeAttribute('aria-describedby'));
   }
 
+  function showsRacketAvailability(cell) {
+    return !cell.classList.contains('is-assigned') && !cell.classList.contains('court-game-block');
+  }
+
   function showRacketTooltip(event) {
     if (event.type === 'focusin' && !event.target.matches(':focus-visible')) return;
     hideRacketTooltip();
@@ -572,8 +581,10 @@
       return;
     }
     const cell = event.target.closest('[data-court-cell]');
-    if (!cell || cell.classList.contains('is-assigned')) return;
-    const hint = racketHourHint(cell.dataset.courtTime, data?.racketBusyStarts);
+    if (!cell) return;
+    const absence = cell.dataset.courtAbsence !== undefined ? absenceHint : '';
+    const racket = showsRacketAvailability(cell) ? racketHourHint(cell.dataset.courtTime, data?.racketBusyStarts) : '';
+    const hint = [absence, racket].filter(Boolean).join(' ');
     if (!hint) return;
     const target = event.type === 'focusin' ? event.target : cell.querySelector('[data-court-slot]') || cell.querySelector('.court-racket-icon') || cell;
     showCalendarTooltip(cell, hint, target);
@@ -601,14 +612,14 @@
     data.racketBusyStarts = racketAvailability?.date === data.date ? racketAvailability.busyStarts : [];
     grid.querySelectorAll('[data-court-cell]').forEach(cell => {
       const button = cell.querySelector('[data-court-slot]');
-      const assigned = cell.classList.contains('is-assigned');
-      const busy = !assigned && isRacketBusy(cell.dataset.courtTime, data.racketBusyStarts);
-      const hint = assigned ? '' : racketHourHint(cell.dataset.courtTime, data.racketBusyStarts);
+      const showRacket = showsRacketAvailability(cell);
+      const busy = showRacket && isRacketBusy(cell.dataset.courtTime, data.racketBusyStarts);
+      const hint = showRacket ? racketHourHint(cell.dataset.courtTime, data.racketBusyStarts) : '';
       const marker = cell.querySelector('.court-racket-icon');
       if (busy && !marker) cell.insertAdjacentHTML('beforeend', renderRacketMarker(Boolean(button), hint));
       if (!busy) marker?.remove();
       if (marker?.matches('[role="img"]')) marker.setAttribute('aria-label', hint);
-      button?.setAttribute('aria-label', button.dataset.courtLabel + (hint ? `. ${hint}` : ''));
+      if (button) button.setAttribute('aria-label', [button.dataset.courtLabel, hint].filter(Boolean).join(' '));
     });
     if (grid.contains(document.activeElement) && document.activeElement.matches(':focus-visible')) {
       showRacketTooltip({ target: document.activeElement, type: 'focusin' });
@@ -732,7 +743,7 @@
         const fresh = await planningRequest;
         if (version !== generation || !dialog.open) return;
         const slot = fresh?.fitsOutlook && findSelectableSlot(proposedSlot.id);
-        if (slot) {
+        if (slot && !slotOverlaps(slot, fresh.absences)) {
           setSelection(slot);
           const button = [...grid.querySelectorAll('[data-court-slot]')].find(item => item.dataset.courtSlot === proposedSlot.id);
           button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

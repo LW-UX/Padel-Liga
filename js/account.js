@@ -42,8 +42,7 @@
     passwordFlow: requestedAuthFlow,
     confirmationUrl: requestedConfirmationUrl,
     confirmationPurpose: requestedConfirmationPurpose,
-    settingsOpen: false,
-    settingsToggled: false,
+    accountTab: null,
     profileImageBusy: false,
     profileImageDeleteArmed: false,
     notificationPreferences: {
@@ -624,10 +623,32 @@
     return capitalize(localPart) || 'Konto';
   }
 
-  function isSettingsOpen() {
-    // Tipper haben im Konto sonst nichts zu tun und sehen die Einstellungen daher zunächst aufgeklappt.
-    if (!state.settingsToggled && state.profile?.app_role === 'tipper') return true;
-    return state.settingsOpen;
+  function getAccountTab() {
+    return state.accountTab ?? (state.profile?.app_role === 'tipper' ? 'settings' : 'games');
+  }
+
+  function renderAccountTabs() {
+    const activeTab = getAccountTab();
+    for (const button of document.querySelectorAll('[data-account-tab]')) {
+      const selected = button.dataset.accountTab === activeTab;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(button.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !selected;
+    }
+  }
+
+  function selectAccountTab(tab) {
+    const previous = getAccountTab();
+    state.accountTab = tab;
+    if (tab === previous) return;
+    renderAccountTabs();
+    renderPlayerAbsences();
+    const dialog = document.getElementById('auth-dialog');
+    const scroll = dialog?.querySelector('.dialog-card');
+    if (scroll) scroll.scrollTop = 0;
+    if (tab === 'games' && dialog?.open) maybeShowAccountTaskPrompt();
   }
 
   function isPlayerAccount() {
@@ -820,7 +841,7 @@
 
     const accountDialog = document.getElementById('auth-dialog');
     if (accountDialog?.open) {
-      if (!cancellation) markAccountTaskPromptsSeen(candidates);
+      if (!cancellation && getAccountTab() === 'games') markAccountTaskPromptsSeen(candidates);
       return;
     }
     if ([...document.querySelectorAll('dialog[open]')].some(openDialog => openDialog !== dialog)) return;
@@ -844,26 +865,27 @@
   }
 
   function openAccountTaskPromptTarget() {
-    if (accountTaskPromptTarget?.type === 'court-cancellation') {
-      void confirmCancelledCourtBooking(accountTaskPromptTarget);
+    const target = accountTaskPromptTarget;
+    if (target?.type === 'court-cancellation') {
+      void confirmCancelledCourtBooking(target);
       return;
     }
     document.getElementById('account-task-prompt-dialog')?.close();
-    openAuthDialog();
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusAccountTask()));
+    openAuthDialog({ tab: 'games' });
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusAccountTask(target)));
   }
 
   // Aus den Partiedetails geöffnet: Das Konto springt nach dem Laden zur Partiekarte und öffnet ihre nächste Aktion.
   function openAccountMatch(matchId) {
     if (!matchId) return;
     pendingAccountMatchFocus = String(matchId);
-    openAuthDialog();
+    openAuthDialog({ tab: 'games' });
     window.requestAnimationFrame(() => window.requestAnimationFrame(focusPendingAccountMatch));
   }
 
   function focusPendingAccountMatch() {
     if (!pendingAccountMatchFocus) return;
-    if (!document.getElementById('auth-dialog')?.open) {
+    if (!document.getElementById('auth-dialog')?.open || getAccountTab() !== 'games') {
       pendingAccountMatchFocus = null;
       return;
     }
@@ -942,7 +964,7 @@
     button.classList.toggle('is-authenticated', isLoggedIn);
     button.classList.toggle('secondary-button', isLoggedIn);
     button.classList.toggle('primary-button', !isLoggedIn);
-    button.setAttribute('aria-label', isLoggedIn ? `Partienübersicht von ${displayName} öffnen` : 'Einloggen');
+    button.setAttribute('aria-label', isLoggedIn ? `Konto von ${displayName} öffnen` : 'Einloggen');
     button.title = isLoggedIn ? displayName : '';
   }
 
@@ -1018,10 +1040,16 @@
     if (isLoggedIn) {
       document.getElementById('account-display-name').textContent = displayName;
       document.getElementById('account-email').textContent = state.session.user.email || '';
+      const showPlayerArea = isPlayerAccount() && state.extendedPlayerFeatures;
       const playerArea = document.getElementById('account-player-area');
-      if (playerArea) playerArea.hidden = !isPlayerAccount() || !state.extendedPlayerFeatures;
+      if (playerArea) playerArea.hidden = !showPlayerArea;
+      const gamesHelp = document.querySelector('[data-account-games-help]');
+      if (gamesHelp) gamesHelp.hidden = !showPlayerArea;
       const trainingButton = document.querySelector('[data-training-toggle]');
-      if (trainingButton) trainingButton.disabled = state.playerToolsLoading || !state.playerToolsReady;
+      if (trainingButton) {
+        trainingButton.hidden = !showPlayerArea;
+        trainingButton.disabled = state.playerToolsLoading || !state.playerToolsReady;
+      }
       const resultScopeToggle = document.querySelector('[data-account-result-scope-toggle]');
       if (resultScopeToggle) {
         resultScopeToggle.hidden = state.profile?.app_role !== 'admin';
@@ -1032,7 +1060,7 @@
         });
       }
       const gamesEmpty = document.getElementById('account-games-empty');
-      if (gamesEmpty) gamesEmpty.hidden = isPlayerAccount() && state.extendedPlayerFeatures;
+      if (gamesEmpty) gamesEmpty.hidden = showPlayerArea;
       const inviteButton = document.getElementById('player-invite-open');
       if (inviteButton) inviteButton.hidden = state.profile?.app_role !== 'admin';
       const playerProfileButton = document.querySelector('[data-account-player-profile]');
@@ -1041,10 +1069,7 @@
         if (state.profile?.player_id) playerProfileButton.dataset.playerId = state.profile.player_id;
         else delete playerProfileButton.dataset.playerId;
       }
-      const settingsButton = document.querySelector('[data-account-settings]');
-      const settingsPanel = document.querySelector('[data-account-settings-panel]');
-      if (settingsButton) settingsButton.setAttribute('aria-expanded', String(isSettingsOpen()));
-      if (settingsPanel) settingsPanel.hidden = !isSettingsOpen();
+      renderAccountTabs();
       // Tipper bekommen nur die Tipp-Erinnerung. Der Kalender gehört zu den eigenen Partien.
       const isTipperAccount = state.profile?.app_role === 'tipper';
       const calendarSettings = document.querySelector('[data-account-calendar-settings]');
@@ -1593,15 +1618,8 @@
   }
 
   function renderCourtBookingInbox() {
-    const games = document.getElementById('account-games-panel');
-    if (!games) return;
-    let panel = document.getElementById('court-booking-inbox');
-    if (!panel) {
-      panel = document.createElement('section');
-      panel.id = 'court-booking-inbox';
-      panel.className = 'court-account-selection court-booking-inbox';
-      games.before(panel);
-    }
+    const panel = document.getElementById('court-booking-inbox');
+    if (!panel) return;
     const bookings = state.courtBookings.filter(booking => !booking.match_id && !booking.training_session_id && Date.parse(booking.ends_at) > Date.now());
     const isChoosingMatch = Boolean(pendingCourtSlot?.reserved && !replacementCancellationTask);
     const trainingToLink = isChoosingMatch && pendingCourtSlot.trainingToLinkId
@@ -1626,25 +1644,13 @@
   }
 
   function renderCourtMatchSelection() {
-    const list = document.getElementById('result-task-list');
-    if (!list) return;
-    let panel = document.getElementById('court-match-selection');
-    if (!pendingCourtSlot || !state.session?.user) {
-      if (panel) panel.hidden = true;
-      return;
-    }
-    if (pendingCourtSlot?.reserved) {
-      if (panel) panel.hidden = true;
+    const panel = document.getElementById('court-match-selection');
+    if (!panel) return;
+    panel.hidden = !pendingCourtSlot || !state.session?.user || pendingCourtSlot.reserved;
+    if (pendingCourtSlot?.reserved && state.session?.user) {
       renderCourtBookingInbox();
-      return;
     }
-    if (!panel) {
-      panel = document.createElement('section');
-      panel.id = 'court-match-selection';
-      panel.className = 'court-account-selection';
-      (document.getElementById('account-games-panel') || list).before(panel);
-    }
-    panel.hidden = false;
+    if (panel.hidden) return;
     const duration = pendingCourtSlot.duration || 60;
     panel.innerHTML = `<h3>Für welche Partie möchtest du diese Zeit übernehmen?</h3>
       <p class="hint">${escapeHtml(pendingCourtSlot.date.split('-').reverse().join('.'))} · ${escapeHtml(pendingCourtSlot.time)} Uhr · ${escapeHtml(duration)} Minuten. ${pendingCourtSlot.reserved ? `Der Platz ${escapeHtml(pendingCourtSlot.courtName || '')} ist bereits gebucht.` : 'Der Platz ist dadurch nicht reserviert.'}</p>
@@ -1780,7 +1786,7 @@
   function chooseCourtMatch(slot) {
     pendingCourtSlot = slot;
     courtAccountRequested = true;
-    openAuthDialog();
+    openAuthDialog({ tab: 'games' });
     renderCourtMatchSelection();
   }
 
@@ -1826,7 +1832,7 @@
   function chooseReplacementCourtBooking(target) {
     replacementCancellationTask = target.task;
     document.getElementById('account-task-prompt-dialog')?.close();
-    openAuthDialog();
+    openAuthDialog({ tab: 'games' });
     renderCourtBookingInbox();
     window.requestAnimationFrame(() => document.getElementById('court-booking-inbox')?.scrollIntoView({ block: 'center' }));
   }
@@ -2376,7 +2382,7 @@
     closeTrainingPickerMenus(picker);
     picker.classList.toggle('open', shouldOpen);
     toggle.setAttribute('aria-expanded', String(shouldOpen));
-    if (shouldOpen && picker.closest('[data-schedule-time-field]')) keepTrainingPickerMenuVisible(picker);
+    if (shouldOpen && picker.closest('[data-schedule-time-field], [data-absence-repeat]')) keepTrainingPickerMenuVisible(picker);
     const searchInput = picker.querySelector('[data-training-picker-search]');
     if (searchInput) {
       searchInput.setAttribute('aria-expanded', String(shouldOpen));
@@ -2424,6 +2430,11 @@
     closeTrainingPickerMenus();
     presetScheduleMinute(picker, inputName);
     picker?.closest('[data-schedule-time-field]')?.dispatchEvent(new Event('change', { bubbles: true }));
+    const absenceForm = picker?.closest('[data-absence-form]');
+    if (absenceForm) {
+      syncAbsenceFields(absenceForm);
+      showAbsenceMessage(absenceForm.closest('[data-account-absences]'));
+    }
     if (form && (inputName === 'resultFormat' || inputName === 'playerId')) {
       const preserved = readTrainingRoundValues(form);
       renderTrainingRounds(preserved, form, preserved.length);
@@ -2874,8 +2885,9 @@
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
   }
 
-  function openAuthDialog() {
+  function openAuthDialog({ tab } = {}) {
     const dialog = document.getElementById('auth-dialog');
+    if (tab) selectAccountTab(tab);
     renderAuthState();
     updateAuthMailCooldown();
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
@@ -3222,6 +3234,11 @@
 
   let playTimeSetting = null;
 
+  function styleAccountCheckbox(input) {
+    input.classList.toggle('primary-button', input.checked);
+    input.classList.toggle('secondary-button', !input.checked);
+  }
+
   function renderPlayTimeSetting() {
     const row = document.querySelector('[data-account-play-time-row]');
     if (!row) return;
@@ -3231,6 +3248,7 @@
     if (row.hidden) return;
     for (const input of row.querySelectorAll('[data-account-play-time]')) {
       input.checked = (setting.pending ?? setting.value).includes(input.value);
+      styleAccountCheckbox(input);
     }
   }
 
@@ -3253,6 +3271,7 @@
     const wasSaving = setting.pending !== null;
     const checked = input.closest('[data-account-play-time-row]').querySelectorAll('[data-account-play-time]:checked');
     setting.pending = Array.from(checked, option => option.value);
+    renderPlayTimeSetting();
     if (wasSaving) return;
 
     while (setting.pending !== null) {
@@ -3294,24 +3313,32 @@
     const form = section.querySelector('[data-absence-form]');
     form.reset();
     form.removeAttribute('aria-busy');
-    form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    form.querySelectorAll('button, input').forEach(control => { control.disabled = false; });
     form.dataset.absenceId = absence?.id || '';
-    form.elements.repeat.value = absence?.weekday ? 'weekly' : 'once';
+    const weekdays = absence?.weekdays || [];
+    form.querySelector('[data-absence-repeat]').innerHTML = renderTrainingPicker({
+      label: 'Wiederholung', name: 'repeat', value: weekdays.length ? 'weekly' : 'once',
+      options: [{ value: 'once', label: 'Einmalig' }, { value: 'weekly', label: 'Jede Woche' }],
+      menuId: 'account-absence-repeat-menu'
+    });
     for (const name of ['starts_at', 'ends_at', 'starts_at_time', 'ends_at_time']) {
       form.elements[name].value = absence?.[name]?.slice(0, name.endsWith('_time') ? 5 : 16) || '';
     }
-    form.elements.weekday.value = absence?.weekday || '1';
+    for (const input of form.querySelectorAll('[name="weekday"]')) {
+      input.checked = weekdays.includes(Number(input.value));
+      styleAccountCheckbox(input);
+    }
     form.querySelector('[data-absence-delete]').hidden = !absence;
     form.hidden = !open;
     syncAbsenceFields(form);
-    if (open) form.elements.repeat.focus();
+    if (open) form.querySelector('[data-training-picker-toggle]').focus();
   }
 
   function renderAbsenceList(section, entries) {
     const list = section.querySelector('[data-absence-list]');
     list.innerHTML = entries.map(absence => {
-      const label = absence.weekday
-        ? `Jeden ${absenceWeekdays[absence.weekday - 1]} · ${absence.starts_at_time.slice(0, 5)}–${absence.ends_at_time.slice(0, 5)} Uhr`
+      const label = absence.weekdays?.length
+        ? `Jede Woche · ${absence.weekdays.map(day => absenceWeekdays[day - 1]).join(', ')} · ${absence.starts_at_time.slice(0, 5)}–${absence.ends_at_time.slice(0, 5)} Uhr`
         : `${formatTaskDate(...absence.starts_at.split('T'))} bis ${formatTaskDate(...absence.ends_at.split('T'))}`;
       return `<li><span>${escapeHtml(label)}</span><button type="button" class="text-link"
         data-absence-edit="${escapeHtml(absence.id)}" aria-label="${escapeHtml(`Bearbeiten: ${label}`)}">Bearbeiten</button></li>`;
@@ -3334,7 +3361,7 @@
       clearAbsenceView(section);
       playerAbsences = { userId, playerId, entries: [], loading: false, loaded: false, saving: false };
     }
-    if (isSettingsOpen() && !playerAbsences.loaded && !playerAbsences.loading
+    if (getAccountTab() === 'settings' && !playerAbsences.loaded && !playerAbsences.loading
       && section.querySelector('[data-absence-retry]').hidden) void loadPlayerAbsences(section);
   }
 
@@ -3353,7 +3380,7 @@
     const retry = section.querySelector('[data-absence-retry]');
     retry.hidden = true;
     showAbsenceMessage(section, 'Abwesenheiten werden geladen …');
-    const { data, error } = await Promise.resolve(state.client.rpc('get_my_player_absences')).catch(() => ({ error: true }));
+    const { data, error } = await Promise.resolve(state.client.rpc('get_my_player_absences_v2')).catch(() => ({ error: true }));
     if (playerAbsences !== view || state.session?.user?.id !== view.userId) return;
     view.loading = false;
     view.loaded = !error;
@@ -3374,28 +3401,35 @@
     const section = form.closest('[data-account-absences]');
     const values = new FormData(form);
     const weekly = values.get('repeat') === 'weekly';
+    const weekdays = weekly ? values.getAll('weekday').map(Number) : null;
     const from = values.get(weekly ? 'starts_at_time' : 'starts_at');
     const until = values.get(weekly ? 'ends_at_time' : 'ends_at');
     const id = form.dataset.absenceId || null;
     if (deleting && !id) return;
+    if (!deleting && weekly && !weekdays.length) {
+      showAbsenceMessage(section, 'Wähle mindestens einen Wochentag aus.', true);
+      form.querySelector('[name="weekday"]').focus();
+      return;
+    }
     if (!deleting && (!from || !until || from >= until)) {
       showAbsenceMessage(section, 'Das Ende muss nach dem Beginn liegen.', true);
       return;
     }
     view.saving = true;
     form.setAttribute('aria-busy', 'true');
-    form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    const controls = form.querySelectorAll('button, input');
+    controls.forEach(control => { control.disabled = true; });
     const { data, error } = await Promise.resolve(deleting
-      ? state.client.rpc('delete_my_player_absence', { p_id: id })
-      : state.client.rpc('save_my_player_absence', {
+      ? state.client.rpc('delete_my_player_absence_v2', { p_id: id })
+      : state.client.rpc('save_my_player_absence_v2', {
         p_id: id, p_starts_at: weekly ? null : from, p_ends_at: weekly ? null : until,
-        p_weekday: weekly ? Number(values.get('weekday')) : null,
+        p_weekdays: weekdays,
         p_starts_at_time: weekly ? from : null, p_ends_at_time: weekly ? until : null
       })).catch(() => ({ error: true }));
     if (playerAbsences !== view || state.session?.user?.id !== view.userId) return;
     view.saving = false;
     form.removeAttribute('aria-busy');
-    form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    controls.forEach(control => { control.disabled = false; });
     if (error) {
       showAbsenceMessage(section, deleting ? 'Die Abwesenheit konnte nicht gelöscht werden.' : 'Die Abwesenheit konnte nicht gespeichert werden.', true);
       return;
@@ -4613,11 +4647,9 @@ Dein Hanako-Leben-Squad`;
         state.profileImageDeleteArmed = false;
         renderProfileImageSettings();
       }
-      if (event.target.closest('[data-account-settings]')) {
-        state.settingsOpen = !isSettingsOpen();
-        state.settingsToggled = true;
-        setAccountSettingsMessage('');
-        renderAuthState();
+      const accountTab = event.target.closest('[data-account-tab]');
+      if (accountTab) {
+        selectAccountTab(accountTab.dataset.accountTab);
         return;
       }
       const absenceAction = event.target.closest('[data-absence-add], [data-absence-edit], [data-absence-cancel], [data-absence-delete], [data-absence-retry]');
@@ -4681,8 +4713,7 @@ Dein Hanako-Leben-Squad`;
       }
       if (event.target.closest('[data-auth-logout]')) {
         await state.client.auth.signOut();
-        state.settingsOpen = false;
-        state.settingsToggled = false;
+        state.accountTab = null;
         closeAuthDialog();
         return;
       }
@@ -4924,8 +4955,9 @@ Dein Hanako-Leben-Squad`;
     document.addEventListener('padel:player-images-changed', renderProfileImageSettings);
     document.addEventListener('change', event => {
       syncDateTimeHint(event.target);
-      if (event.target.matches('[data-absence-form] [name="repeat"]')) {
-        syncAbsenceFields(event.target.form);
+      if (event.target.matches('[data-absence-form] [name="weekday"]')) {
+        styleAccountCheckbox(event.target);
+        showAbsenceMessage(event.target.closest('[data-account-absences]'));
         return;
       }
       if (event.target.matches('[data-account-profile-image-input]')) {
@@ -4982,6 +5014,17 @@ Dein Hanako-Leben-Squad`;
       if (scoreControl) window.PadelScoreInput.setActivePair(scoreControl.closest('.score-counter-pair'));
     });
     document.addEventListener('keydown', event => {
+      const accountTab = event.target.closest('[data-account-tab]');
+      if (accountTab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+        event.preventDefault();
+        const tabs = [...accountTab.parentElement.querySelectorAll('[data-account-tab]')];
+        const index = tabs.indexOf(accountTab);
+        const nextIndex = { ArrowLeft: (index + tabs.length - 1) % tabs.length,
+          ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+        tabs[nextIndex].click();
+        tabs[nextIndex].focus({ preventScroll: true });
+        return;
+      }
       const trainingPickerSearch = event.target.closest('[data-training-picker-search]');
       if (trainingPickerSearch) {
         const picker = trainingPickerSearch.closest('[data-training-picker]');

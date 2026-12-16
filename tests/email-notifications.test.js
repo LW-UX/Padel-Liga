@@ -89,7 +89,7 @@ test('notification dispatcher uses the reset-mail brand, Resend idempotency, and
 
 test('account settings expose and persist every notification separately', () => {
   pages.forEach(source => {
-    assert.match(source, /data-account-settings aria-expanded="false"/);
+    assert.match(source, /data-account-tab="settings" role="tab" aria-selected="false" aria-controls="account-settings-panel"/);
     assert.match(source, /Erinnerung 3 Stunden nach Spielbeginn/);
     assert.match(source, /Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses/);
     assert.match(source, /data-email-notification="resultEntry" checked/);
@@ -100,7 +100,7 @@ test('account settings expose and persist every notification separately', () => 
     assert.match(calendar, /data-email-notification="calendarInvitation" checked/);
     assert.match(calendar, /role="switch" data-email-notification="calendarExtraTime">/);
     assert.match(source, /type="checkbox" role="switch" data-email-notification="hallCodeMail">/);
-    assert.match(source, /data-account-settings-panel hidden[\s\S]*data-password-change[\s\S]*data-auth-logout/);
+    assert.match(source, /id="account-settings-panel" role="tabpanel"[^>]*hidden[\s\S]*data-password-change[\s\S]*data-auth-logout/);
   });
   assert.match(accountScript, /state\.notificationPreferences\[key\] = Boolean\(changedInput\.checked\)/);
   assert.match(accountScript, /p_result_entry: state\.notificationPreferences\.resultEntry/);

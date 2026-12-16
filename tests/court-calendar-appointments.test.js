@@ -24,9 +24,10 @@ test('the passive appointment row stays present even when empty and never offers
   assert.match(html, />TR<\/span>/);
   assert.match(html, /12:00–13:00 Uhr · A, B, C, D/);
   assert.doesNotMatch(html, /Ohne zugeordnete Platzbuchung/);
-  assert.match(html, /top:0px/);
-  assert.match(html, /top:35px/);
-  assert.match(html, /top:70px/);
+  assert.match(html, /--court-lane-count:3/);
+  assert.match(html, /--court-appointment-lane:0/);
+  assert.match(html, /--court-appointment-lane:1/);
+  assert.match(html, /--court-appointment-lane:2/);
   assert.doesNotMatch(html, /<button|data-court-slot|data-court-cell|is-free|is-preview/);
   assert.match(renderAppointmentRow(times), /class="court-unassigned-row"/);
   assert.doesNotMatch(renderAppointmentRow(times, [], true), /court-appointment-placeholder|court-appointment"/);

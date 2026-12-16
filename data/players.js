@@ -3,7 +3,7 @@ window.PADEL_PLAYERS = [
   { id: "andreas_l", name: "Andreas L.", initials: "AL", firma: "Headsquare", searchAliases: ["Andi"], profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
   { id: "chris_m", name: "Chris M.", initials: "ChM", firma: "Envidual", searchAliases: ["Mayr", "Christoph"], profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
   { id: "christian_h", name: "Christian H.", initials: "CH", firma: "Headsquare", profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
-  { id: "christoph_l", name: "Christoph L.", initials: "CL", firma: "Headsquare", searchAliases: ["Chris", "Lotzi"], profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
+  { id: "christoph_l", name: "Christoph L.", initials: "CL", firma: "Headsquare", searchAliases: ["Chris", "Lotzi"], profileEmoji: "👨", handedness: "left", racket: "Kuikma PR Open" },
   { id: "cristian_b", name: "Cristian B.", initials: "CB", firma: "Hanako", profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
   { id: "florian_z", name: "Florian Z.", initials: "FZ", firma: "Hanako", profileEmoji: "👨", handedness: "right", racket: "Kuikma PR Open" },
   { id: "greta_p", name: "Greta P.", initials: "GP", firma: "Hanako", profileEmoji: "👩", handedness: "right", racket: "Kuikma PR Open" },

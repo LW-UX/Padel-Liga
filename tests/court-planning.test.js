@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { stripTypeScriptTypes } = require('node:module');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const planning = import('../supabase/functions/court-planning/planning.ts');
 const outlook = import('../supabase/functions/court-planning/outlook.ts');
@@ -8,6 +11,42 @@ const utc = time => Date.parse(`${date}T${time}:00Z`);
 const period = (start, end) => ({ start: utc(start), end: utc(end) });
 const asClock = time => ({ dateTime: `${date}T${time}:00.0000000`, timeZone: 'UTC' });
 const asEvent = (start, end, showAs = 'busy') => ({ start: asClock(start), end: asClock(end), showAs });
+
+test('court planning returns absence blocks before Outlook or its alerts are activated', async () => {
+  const { berlinParts, isDate } = await import('../supabase/functions/court-availability/data.ts');
+  const today = berlinParts(new Date()).date;
+  const startsAt = `${today}T09:00:00Z`;
+  const endsAt = `${today}T10:00:00Z`;
+  const calls = [];
+  let handler;
+  const context = vm.createContext({
+    ...await planning, berlinParts, isDate, Response,
+    Deno: { env: { get: () => undefined }, serve: fn => { handler = fn; } },
+    createClient: (_url, _key, options) => options.global
+      ? { auth: { getUser: async () => ({ data: { user: { id: 'player', email_confirmed_at: startsAt } } }) } }
+      : { rpc: async (name, args) => {
+        calls.push(name);
+        if (name === 'get_court_planning_subject') {
+          return { data: { games: [], absences: [{ starts_at: startsAt, ends_at: endsAt }], members: [], bookings: [] } };
+        }
+        assert.equal(args.p_status, 'not_configured');
+        return { error: { code: 'PGRST202' } };
+      } },
+    console: { error: () => assert.fail('Outlook alerts have intentionally not been activated') }
+  });
+  const source = fs.readFileSync(require.resolve('../supabase/functions/court-planning/index.ts'), 'utf8');
+  vm.runInContext(stripTypeScriptTypes(source.replace(/^import [\s\S]*?;\n/gm, '')), context);
+  const response = await handler(new Request('https://example.invalid/', {
+    method: 'POST', headers: { Authorization: 'Bearer test' },
+    body: JSON.stringify({ matchId: 'target', date: today, location: 'indoor' }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    games: [], absences: [{ start: Date.parse(startsAt), end: Date.parse(endsAt) }],
+    outlook: null, fitsOutlook: false, suggestion: { state: 'hidden' },
+  });
+  assert.deepEqual(calls, ['get_court_planning_subject', 'record_court_outlook_health']);
+});
 
 test('merges consecutive times across calendars, but preserves a whole free column', async () => {
   const { mergePeriods, outlookColumns, berlinMidnight, berlinDateOffset } = await planning;

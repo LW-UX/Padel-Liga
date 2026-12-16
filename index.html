@@ -45,8 +45,8 @@
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="style.css?v=2026-12-13-mobile-widget-padding">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-16-absences">
-  <link rel="stylesheet" href="court-availability.css?v=2026-12-16-planning">
+  <link rel="stylesheet" href="account.css?v=2026-12-16-tab-headings">
+  <link rel="stylesheet" href="court-availability.css?v=2026-12-16-absence-hint">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
     (function () {
@@ -65,7 +65,7 @@
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="js/web-analytics.js?v=2026-12-13-ohne-cloudflare"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script defer src="data/players.js?v=2026-11-19-joni-alias"></script>
+  <script defer src="data/players.js?v=2026-12-16-handedness"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
   <script defer src="js/season-routing.js?v=2026-12-02-test-season-posters"></script>
   <script defer src="data/training-matches.js"></script>
@@ -82,9 +82,9 @@
   <script defer src="js/live-ticker.js?v=2026-11-11-match-parts-3b"></script>
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
-  <script defer src="js/court-availability.js?v=2026-12-16-absences"></script>
-  <script defer src="js/home-matchday.js?v=2026-12-10-poster-footer"></script>
-  <script defer src="js/account.js?v=2026-12-16-absences"></script>
+  <script defer src="js/court-availability.js?v=2026-12-16-absence-hint"></script>
+  <script defer src="js/home-matchday.js?v=2026-12-16-account-tabs"></script>
+  <script defer src="js/account.js?v=2026-12-16-tab-headings"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -1091,146 +1091,71 @@
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(45 12 12)"><path d="M12 1.8c3.2 0 5.4 2.3 5.4 5.5 0 2.9-1.7 5.2-3.9 6l-.4 1.6h-2.2l-.4-1.6c-2.2-.8-3.9-3.1-3.9-6 0-3.2 2.2-5.5 5.4-5.5Z"/><path d="M10.9 14.9h2.2v6.4a1.1 1.1 0 0 1-2.2 0Z"/><g fill="currentColor" stroke="none"><circle cx="10.1" cy="5.4" r=".75"/><circle cx="13.9" cy="5.4" r=".75"/><circle cx="12" cy="7.6" r=".75"/><circle cx="10.1" cy="9.8" r=".75"/><circle cx="13.9" cy="9.8" r=".75"/></g></g><circle cx="5.2" cy="5.2" r="2"/></svg>
             <span>Spielerprofil</span>
           </button>
-          <button class="secondary-button secondary-button--with-icon" type="button" data-account-settings aria-expanded="false" aria-controls="account-settings-panel">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.86 2.86-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21H9.55v-.09A1.7 1.7 0 0 0 8.5 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.86-2.86.06-.06A1.7 1.7 0 0 0 4.1 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H2V9.55h.09A1.7 1.7 0 0 0 3.7 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06L6.16 3.7l.06.06A1.7 1.7 0 0 0 8.1 4.1a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V2h4.05v.09A1.7 1.7 0 0 0 14.6 3.7a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.86 2.86-.06.06A1.7 1.7 0 0 0 19 8.1a1.7 1.7 0 0 0 .6 1 1.7 1.7 0 0 0 1.1.4h.3v4.05h-.09A1.7 1.7 0 0 0 19.4 15Z"/></svg>
-            <span>Einstellungen</span>
-          </button>
           <button class="secondary-button secondary-button--with-icon" id="player-invite-open" type="button" data-player-invite-open hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.6 6.6 8.4 6.4 8.4-6.4"/></svg>
             <span>E-Mails</span>
           </button>
         </div>
       </div>
+      <div class="site-nav account-nav" role="tablist" aria-label="Konto">
+        <button type="button" class="active" id="account-games-tab" data-account-tab="games" role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht</button>
+        <button type="button" id="account-settings-tab" data-account-tab="settings" role="tab" aria-selected="false" aria-controls="account-settings-panel" tabindex="-1">Einstellungen</button>
+      </div>
       <div class="court-access-health" data-court-access-health role="status" aria-live="polite" hidden></div>
-      <section class="account-settings" id="account-settings-panel" data-account-settings-panel hidden>
-        <div class="account-settings-account">
-          <h3>Konto</h3>
-          <div class="account-settings-account-row">
-            <div class="account-settings-actions">
-              <button class="secondary-button" type="button" data-password-change>Passwort ändern</button>
-              <button class="secondary-button" type="button" data-auth-logout>Ausloggen</button>
-            </div>
-            <div class="account-profile-image" data-account-profile-image hidden>
-              <button class="account-profile-image-preview" type="button" aria-label="Profilbild vergrößern" data-account-profile-image-zoom disabled><img alt="" data-account-profile-image-preview hidden><span data-account-profile-image-emoji aria-hidden="true">👤</span></button>
-              <div class="account-settings-actions">
-                <button class="secondary-button" type="button" data-account-profile-image-upload>Bild hochladen</button>
-                <button class="secondary-button" type="button" data-account-profile-image-delete hidden>Bild löschen</button>
-              </div>
-              <input type="file" accept="image/*" data-account-profile-image-input hidden>
-            </div>
-          </div>
+      <div id="account-games-panel" role="tabpanel" aria-labelledby="account-games-tab" tabindex="0">
+        <div class="sh sh-with-control">
+          <h2 class="sh-title-with-help">Partienübersicht
+            <span class="th-help-wrap account-booking-help" data-account-games-help hidden>
+              <button class="help-icon" type="button" aria-label="Partienübersicht erklären" popovertarget="account-games-help">?</button>
+              <span class="help-tooltip account-booking-help-panel" id="account-games-help" role="group" aria-label="Hilfe zur Partienübersicht" popover>
+                <span class="help-block">Hier siehst du alle deine eigenen Liga- und Trainingspartien, sortiert nach dem, was als Nächstes zu tun ist.</span>
+                <span class="help-block"><strong>Terminieren</strong>Bei einer geplanten Partie Datum und Uhrzeit wählen und „Terminieren“ klicken. Über „Termin ändern“ oder „Termin löschen“ passt du ihn später an.<br>Dabei werden automatisch die Schläger gebucht und der Outlook-Termin verschickt.</span>
+                <span class="help-block"><strong>Ergebnis eintragen</strong>Nach der Partie die Sätze eintragen, den tatsächlichen Partiezeitpunkt prüfen und „Zur Bestätigung senden“ klicken.</span>
+                <span class="help-block"><strong>Bestätigen</strong>Ergebnisse des anderen Teams stehen unter „Zu bestätigen“. Stimmt es, klickst du „Ergebnis bestätigen“, sonst „Alternative eingeben“. Ohne Reaktion gilt ein Vorschlag nach 48 Stunden als bestätigt.</span>
+                <span class="help-block"><strong>Training</strong>Für einen zukünftigen Termin genügen Datum, Uhrzeit und vier Teilnehmer. Nach dem Termin ergänzt du Paarungen, Formate und Ergebnisse und sendest sie zur Bestätigung. Trainings zählen nicht für Rangliste und Elo.
+                  Leite die ursprüngliche Playtomic-Buchungsbestätigung an
+                  <span class="booking-email">
+                    <span data-booking-email>buchungen@kiroimyon.resend.app</span>
+                    <button class="booking-email-copy" type="button" data-booking-email-copy aria-label="Buchungsadresse kopieren">
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                    </button>
+                  </span>
+                  weiter, um die Platzbuchung mit deinem Trainingstermin zu verknüpfen. Füge bei einer Hallenbuchung zusätzlich Headsquare United in Playtomic als Mitspieler hinzu, damit der Hallencode auf der Webseite angezeigt werden kann.
+                  <span class="booking-email-status" data-booking-email-status role="status"></span>
+                </span>
+              </span>
+            </span>
+          </h2>
+          <button class="secondary-button secondary-button--with-icon" type="button" data-training-toggle aria-expanded="false" aria-controls="training-form-group" aria-label="Training hinzufügen" hidden>
+            <svg class="training-toggle-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 12h14"></path>
+              <path class="training-toggle-icon-vertical" d="M12 5v14"></path>
+            </svg>
+            <span>Training hinzufügen</span>
+          </button>
         </div>
-        <div class="account-play-time" data-account-play-time-row role="group" aria-labelledby="account-play-time-label" hidden>
-          <strong id="account-play-time-label">Bevorzugte Spielzeiten</strong>
-          <div class="account-play-time-options">
-            <label><input type="checkbox" value="morning" data-account-play-time> Morgens</label>
-            <label><input type="checkbox" value="midday" data-account-play-time> Mittags</label>
-            <label><input type="checkbox" value="evening" data-account-play-time> Abends</label>
-          </div>
-        </div>
-        <section class="account-absences" data-account-absences aria-labelledby="account-absences-title" hidden>
-          <div class="account-absences-header">
-            <h3 id="account-absences-title">Eigene Abwesenheiten</h3>
-            <button type="button" class="secondary-button" data-absence-add hidden>Abwesenheit hinzufügen</button>
-          </div>
-          <ul class="account-absence-list" data-absence-list hidden></ul>
-          <form class="auth-form account-absence-form" data-absence-form hidden>
-            <label>Wiederholung
-              <select name="repeat">
-                <option value="once">Einmalig</option>
-                <option value="weekly">Jede Woche</option>
-              </select>
-            </label>
-            <fieldset class="account-absence-fields" data-absence-once>
-              <label>Von <input type="datetime-local" name="starts_at" required></label>
-              <label>Bis <input type="datetime-local" name="ends_at" required></label>
-            </fieldset>
-            <fieldset class="account-absence-fields" data-absence-weekly hidden disabled>
-              <label>Wochentag
-                <select name="weekday">
-                  <option value="1">Montag</option>
-                  <option value="2">Dienstag</option>
-                  <option value="3">Mittwoch</option>
-                  <option value="4">Donnerstag</option>
-                  <option value="5">Freitag</option>
-                  <option value="6">Samstag</option>
-                  <option value="7">Sonntag</option>
-                </select>
-              </label>
-              <label>Von <input type="time" name="starts_at_time" required></label>
-              <label>Bis <input type="time" name="ends_at_time" required></label>
-            </fieldset>
-            <div class="auth-form-actions">
-              <button type="button" class="text-link" data-absence-delete hidden>Löschen</button>
-              <button type="button" class="secondary-button" data-absence-cancel>Abbrechen</button>
-              <button type="submit" class="primary-button">Speichern</button>
-            </div>
-          </form>
-          <div class="auth-message" data-absence-message role="status"></div>
-          <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
-        </section>
-                <div class="account-settings-group">
-          <h3>E-Mail-Benachrichtigungen</h3>
-          <label class="account-setting-row">
-            <span><strong>Ergebnis eintragen</strong><small>Erinnerung 3 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="resultEntry" checked>
-          </label>
-          <label class="account-setting-row">
-            <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses, das du bestätigen kannst.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="resultConfirmation" checked>
-          </label>
-          <label class="account-setting-row">
-            <span><strong>Tipp abgeben</strong><small>Erinnerung 24 Stunden vor einer tippbaren Partie, wenn dein Tipp noch fehlt.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="predictionReminder" checked>
-          </label>
-          <label class="account-setting-row" hidden>
-            <span><strong>Hallencode per E-Mail</strong><small>Hallencode rund eine Stunde vor deiner Partie oder deinem Training mit verknüpfter Hallenbuchung. Ändert sich der Code, bekommst du eine Aktualisierung.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
-          </label>
-        </div>
-        <section class="account-settings-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
-          <h3 id="account-calendar-title">Kalender</h3>
-          <label class="account-setting-row">
-            <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
-          </label>
-          <label class="account-setting-row" hidden>
-            <span><strong>15 Minuten Duschpause</strong><small>Hängt bei künftigen Kalendereinträgen für Partien und Trainings 15 Minuten ans Ende.</small></span>
-            <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
-          </label>
-        </section>
-        <div class="account-settings-design" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
-          <div class="account-branding-heading">
-            <h3 id="account-branding-title">Design</h3>
-            <label class="account-branding-random">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21"/><path d="m18 14 3 3-3 3"/><path d="M3 17h3.5c1.7 0 3.1-1.5 4.4-3.3M13.1 9.9C14.4 8.3 15.8 7 17.5 7H21"/><path d="m18 4 3 3-3 3"/></svg>
-              <span>Random</span>
-              <input class="account-branding-check" type="radio" name="account-branding" value="random" data-account-branding-random>
-            </label>
-          </div>
-          <div class="account-branding-options" data-account-branding-options></div>
-        </div>
-        <div class="auth-message account-settings-message" data-account-settings-message role="status" aria-live="polite"></div>
-      </section>
-      <div id="account-games-panel">
+        <section class="court-account-selection court-booking-inbox" id="court-booking-inbox" hidden></section>
+        <section class="court-account-selection" id="court-match-selection" hidden></section>
         <div class="account-games-empty" id="account-games-empty" hidden>Als Spieler würden hier deine eigenen Liga- oder Trainingspartien stehen.</div>
         <section class="widget account-section" id="live-account-section" hidden>
-          <div class="heading-row heading-row--center heading-row--between account-section-heading"><h2>Liveticker</h2></div>
+          <h2>Liveticker</h2>
           <div class="account-task-list" id="live-account-list"></div>
         </section>
-        <div class="account-player-area" id="account-player-area" hidden>
-          <section class="widget account-section" id="open-results-section">
-            <div class="heading-row heading-row--center heading-row--between account-section-heading">
-              <h2 class="sh-title-with-help">Partienübersicht
-                <span class="th-help-wrap account-booking-help">
-                  <button class="help-icon" type="button" aria-label="Partienübersicht erklären" popovertarget="account-games-help">?</button>
-                  <span class="help-tooltip account-booking-help-panel" id="account-games-help" role="group" aria-label="Hilfe zur Partienübersicht" popover>
-                    <span class="help-block">Hier siehst du alle deine eigenen Liga- und Trainingspartien, sortiert nach dem, was als Nächstes zu tun ist.</span>
-                    <span class="help-block"><strong>Terminieren</strong>Bei einer geplanten Partie Datum und Uhrzeit wählen und „Terminieren“ klicken. Über „Termin ändern“ oder „Termin löschen“ passt du ihn später an.<br>Dabei werden automatisch die Schläger gebucht und der Outlook-Termin verschickt.</span>
-                    <span class="help-block"><strong>Ergebnis eintragen</strong>Nach der Partie die Sätze eintragen, den tatsächlichen Partiezeitpunkt prüfen und „Zur Bestätigung senden“ klicken.</span>
-                    <span class="help-block"><strong>Bestätigen</strong>Ergebnisse des anderen Teams stehen unter „Zu bestätigen“. Stimmt es, klickst du „Ergebnis bestätigen“, sonst „Alternative eingeben“. Ohne Reaktion gilt ein Vorschlag nach 48 Stunden als bestätigt.</span>
-                    <span class="help-block"><strong>Training</strong>Für einen zukünftigen Termin genügen Datum, Uhrzeit und vier Teilnehmer. Nach dem Termin ergänzt du Paarungen, Formate und Ergebnisse und sendest sie zur Bestätigung. Trainings zählen nicht für Rangliste und Elo.
-                      Leite die ursprüngliche Playtomic-Buchungsbestätigung an
+        <div id="account-player-area" hidden>
+          <div class="toggle" aria-label="Partienübersicht filtern" data-account-result-scope-toggle hidden>
+            <button type="button" class="active" data-account-result-scope="relevant" aria-pressed="true">Relevant</button>
+            <button type="button" data-account-result-scope="all" aria-pressed="false">Alle</button>
+          </div>
+          <div id="training-form-group" data-training-form-group inert>
+            <div class="match-group">
+              <h3>
+                <span class="th-help-wrap account-booking-help">Training
+                  <button class="help-icon" type="button" aria-label="Training eintragen erklären" popovertarget="account-training-help">?</button>
+                  <span class="help-tooltip account-booking-help-panel" id="account-training-help" role="group" aria-label="Hilfe zum Training" popover>
+                    <span class="help-block">Wähle Datum, Uhrzeit und vier verschiedene Teilnehmer.</span>
+                    <span class="help-block">Liegt der Termin in der Zukunft, wird das Training ohne Ergebnis terminiert.</span>
+                    <span class="help-block">Nach dem Termin kannst du Paarungen, Ergebnisformate und Satzstände ergänzen.</span>
+                    <span class="help-block">Leite die ursprüngliche Playtomic-Buchungsbestätigung an
                       <span class="booking-email">
                         <span data-booking-email>buchungen@kiroimyon.resend.app</span>
                         <button class="booking-email-copy" type="button" data-booking-email-copy aria-label="Buchungsadresse kopieren">
@@ -1242,67 +1167,139 @@
                     </span>
                   </span>
                 </span>
-              </h2>
-              <button class="secondary-button secondary-button--with-icon" type="button" data-training-toggle aria-expanded="false" aria-controls="training-form-group" aria-label="Training hinzufügen">
-                <svg class="training-toggle-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M5 12h14"></path>
-                  <path class="training-toggle-icon-vertical" d="M12 5v14"></path>
-                </svg>
-                <span>Training hinzufügen</span>
-              </button>
-            </div>
-            <div class="toggle" aria-label="Partienübersicht filtern" data-account-result-scope-toggle hidden>
-              <button type="button" class="active" data-account-result-scope="relevant" aria-pressed="true">Relevant</button>
-              <button type="button" data-account-result-scope="all" aria-pressed="false">Alle</button>
-            </div>
-            <div>
-              <div id="training-form-group" data-training-form-group inert>
-                <div class="match-group">
-                  <h3>
-                    <span class="th-help-wrap account-booking-help">Training
-                      <button class="help-icon" type="button" aria-label="Training eintragen erklären" popovertarget="account-training-help">?</button>
-                      <span class="help-tooltip account-booking-help-panel" id="account-training-help" role="group" aria-label="Hilfe zum Training" popover>
-                        <span class="help-block">Wähle Datum, Uhrzeit und vier verschiedene Teilnehmer.</span>
-                        <span class="help-block">Liegt der Termin in der Zukunft, wird das Training ohne Ergebnis terminiert.</span>
-                        <span class="help-block">Nach dem Termin kannst du Paarungen, Ergebnisformate und Satzstände ergänzen.</span>
-                        <span class="help-block">Leite die ursprüngliche Playtomic-Buchungsbestätigung an
-                          <span class="booking-email">
-                            <span data-booking-email>buchungen@kiroimyon.resend.app</span>
-                            <button class="booking-email-copy" type="button" data-booking-email-copy aria-label="Buchungsadresse kopieren">
-                              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
-                            </button>
-                          </span>
-                          weiter, um die Platzbuchung mit deinem Trainingstermin zu verknüpfen. Füge bei einer Hallenbuchung zusätzlich Headsquare United in Playtomic als Mitspieler hinzu, damit der Hallencode auf der Webseite angezeigt werden kann.
-                          <span class="booking-email-status" data-booking-email-status role="status"></span>
-                        </span>
-                      </span>
-                    </span>
-                  </h3>
-                  <form class="training-form" id="training-form">
-                    <input type="hidden" name="courtBookingId" value="">
-                    <div class="training-form-meta">
-                      <label><span>Datum</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="playedOn" required></span></label>
-                      <div class="schedule-time-label" role="group" aria-label="Uhrzeit"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="displayTime"></span></div>
-                    </div>
-                    <div class="racket-check" data-racket-check role="status" aria-live="polite" hidden></div>
-                    <div class="training-player-fields" id="training-player-fields" data-training-player-fields></div>
-                    <div class="training-result-fields" data-training-result-fields hidden>
-                      <div class="training-rounds" id="training-rounds" data-training-rounds></div>
-                      <button class="secondary-button" type="button" data-training-round-add>Weitere Paarung</button>
-                    </div>
-                    <div class="auth-message training-message" data-training-message role="status" aria-live="polite"></div>
-                    <div class="training-form-actions">
-                      <button class="secondary-button" type="button" data-court-training-open hidden>Freie Plätze prüfen</button>
-                      <button class="primary-button" type="submit">Training speichern</button>
-                    </div>
-                  </form>
+              </h3>
+              <form class="training-form" id="training-form">
+                <input type="hidden" name="courtBookingId" value="">
+                <div class="training-form-meta">
+                  <label><span>Datum</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="playedOn" required></span></label>
+                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="displayTime"></span></div>
                 </div>
-              </div>
-              <div class="account-task-list prediction-match-list" id="result-task-list"></div>
+                <div class="racket-check" data-racket-check role="status" aria-live="polite" hidden></div>
+                <div class="training-player-fields" id="training-player-fields" data-training-player-fields></div>
+                <div class="training-result-fields" data-training-result-fields hidden>
+                  <div class="training-rounds" id="training-rounds" data-training-rounds></div>
+                  <button class="secondary-button" type="button" data-training-round-add>Weitere Paarung</button>
+                </div>
+                <div class="auth-message training-message" data-training-message role="status" aria-live="polite"></div>
+                <div class="training-form-actions">
+                  <button class="secondary-button" type="button" data-court-training-open hidden>Freie Plätze prüfen</button>
+                  <button class="primary-button" type="submit">Training speichern</button>
+                </div>
+              </form>
             </div>
-          </section>
+          </div>
+          <div class="account-task-list prediction-match-list" id="result-task-list"></div>
         </div>
       </div>
+      <section id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab" tabindex="0" hidden>
+        <div class="sh"><h2>Einstellungen</h2></div>
+        <div class="account-settings">
+          <div class="account-settings-account">
+            <h3>Konto</h3>
+            <div class="account-settings-account-row">
+              <div class="account-settings-actions">
+                <button class="secondary-button" type="button" data-password-change>Passwort ändern</button>
+                <button class="secondary-button" type="button" data-auth-logout>Ausloggen</button>
+              </div>
+              <div class="account-profile-image" data-account-profile-image hidden>
+                <button class="account-profile-image-preview" type="button" aria-label="Profilbild vergrößern" data-account-profile-image-zoom disabled><img alt="" data-account-profile-image-preview hidden><span data-account-profile-image-emoji aria-hidden="true">👤</span></button>
+                <div class="account-settings-actions">
+                  <button class="secondary-button" type="button" data-account-profile-image-upload>Bild hochladen</button>
+                  <button class="secondary-button" type="button" data-account-profile-image-delete hidden>Bild löschen</button>
+                </div>
+                <input type="file" accept="image/*" data-account-profile-image-input hidden>
+              </div>
+            </div>
+          </div>
+          <div class="account-play-time" data-account-play-time-row role="group" aria-labelledby="account-play-time-label" hidden>
+            <h3 id="account-play-time-label">Bevorzugte Spielzeiten</h3>
+            <div class="account-checkbox-options">
+              <label><input class="secondary-button" type="checkbox" value="morning" data-account-play-time> Morgens</label>
+              <label><input class="secondary-button" type="checkbox" value="midday" data-account-play-time> Mittags</label>
+              <label><input class="secondary-button" type="checkbox" value="evening" data-account-play-time> Abends</label>
+            </div>
+          </div>
+          <section class="account-absences" data-account-absences aria-labelledby="account-absences-title" hidden>
+            <div class="account-absences-header">
+              <h3 id="account-absences-title">Eigene Abwesenheiten</h3>
+              <button type="button" class="secondary-button" data-absence-add hidden>Abwesenheit hinzufügen</button>
+            </div>
+            <ul class="account-absence-list" data-absence-list hidden></ul>
+            <form class="account-absence-form" data-absence-form hidden>
+              <div data-absence-repeat></div>
+              <fieldset class="auth-form account-absence-fields" data-absence-once>
+                <label>Von <input type="datetime-local" name="starts_at" required></label>
+                <label>Bis <input type="datetime-local" name="ends_at" required></label>
+              </fieldset>
+              <fieldset class="account-absence-weekly" data-absence-weekly hidden disabled>
+                <fieldset class="account-absence-weekdays">
+                  <legend class="training-picker-label">Wochentage</legend>
+                  <div class="account-checkbox-options">
+                    <label><input class="secondary-button" type="checkbox" name="weekday" value="1"> Montag</label>
+                    <label><input class="secondary-button" type="checkbox" name="weekday" value="2"> Dienstag</label>
+                    <label><input class="secondary-button" type="checkbox" name="weekday" value="3"> Mittwoch</label>
+                    <label><input class="secondary-button" type="checkbox" name="weekday" value="4"> Donnerstag</label>
+                    <label><input class="secondary-button" type="checkbox" name="weekday" value="5"> Freitag</label>
+                  </div>
+                </fieldset>
+                <div class="auth-form account-absence-fields">
+                  <label>Von <input type="time" name="starts_at_time" required></label>
+                  <label>Bis <input type="time" name="ends_at_time" required></label>
+                </div>
+              </fieldset>
+              <div class="auth-form-actions">
+                <button type="button" class="text-link" data-absence-delete hidden>Löschen</button>
+                <button type="button" class="secondary-button" data-absence-cancel>Abbrechen</button>
+                <button type="submit" class="primary-button">Speichern</button>
+              </div>
+            </form>
+            <div class="auth-message" data-absence-message role="status"></div>
+            <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
+          </section>
+          <div class="account-settings-group">
+            <h3>E-Mail-Benachrichtigungen</h3>
+            <label class="account-setting-row">
+              <span><strong>Ergebnis eintragen</strong><small>Erinnerung 3 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="resultEntry" checked>
+            </label>
+            <label class="account-setting-row">
+              <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses, das du bestätigen kannst.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="resultConfirmation" checked>
+            </label>
+            <label class="account-setting-row">
+              <span><strong>Tipp abgeben</strong><small>Erinnerung 24 Stunden vor einer tippbaren Partie, wenn dein Tipp noch fehlt.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="predictionReminder" checked>
+            </label>
+            <label class="account-setting-row" hidden>
+              <span><strong>Hallencode per E-Mail</strong><small>Hallencode rund eine Stunde vor deiner Partie oder deinem Training mit verknüpfter Hallenbuchung. Ändert sich der Code, bekommst du eine Aktualisierung.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
+            </label>
+          </div>
+          <section class="account-settings-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
+            <h3 id="account-calendar-title">Kalender</h3>
+            <label class="account-setting-row">
+              <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
+            </label>
+            <label class="account-setting-row" hidden>
+              <span><strong>15 Minuten Duschpause</strong><small>Hängt bei künftigen Kalendereinträgen für Partien und Trainings 15 Minuten ans Ende.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
+            </label>
+          </section>
+          <div class="account-settings-design" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
+            <div class="account-branding-heading">
+              <h3 id="account-branding-title">Design</h3>
+              <label class="account-branding-random">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21"/><path d="m18 14 3 3-3 3"/><path d="M3 17h3.5c1.7 0 3.1-1.5 4.4-3.3M13.1 9.9C14.4 8.3 15.8 7 17.5 7H21"/><path d="m18 4 3 3-3 3"/></svg>
+                <span>Random</span>
+                <input class="account-branding-check" type="radio" name="account-branding" value="random" data-account-branding-random>
+              </label>
+            </div>
+            <div class="account-branding-options" data-account-branding-options></div>
+          </div>
+          <div class="auth-message account-settings-message" data-account-settings-message role="status" aria-live="polite"></div>
+        </div>
+      </section>
     </div>
     <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
   </div>

@@ -58,7 +58,8 @@
       font-weight: 500;
       padding: 0.55rem;
     }
-    .auth-form { display: grid; gap: 12px; }
+    .auth-form,
+    .account-absence-form { display: grid; gap: 12px; }
     .auth-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
     .auth-form label[hidden] { display: none !important; }
     .auth-form label { display: grid; gap: 6px; color: var(--dim); font-size: var(--text-sm); font-weight: 600; }
@@ -229,6 +230,17 @@
     .account-header > div { min-width: 0; }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .account-header h2 { margin-bottom: 0.1rem; }
+    .account-nav.site-nav {
+      position: relative;
+      z-index: auto;
+      padding-block-start: 0;
+      padding-inline: 0;
+      background: transparent;
+    }
+    .account-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #auth-account-view .sh h2,
+    #live-account-section > h2 { margin: 0; }
+    #account-games-panel > .sh-with-control { align-items: flex-start; flex-wrap: wrap; }
     .court-access-health {
       margin: 0 0 1rem;
       padding: 0.85rem;
@@ -245,13 +257,7 @@
     .account-settings {
       display: grid;
       gap: 2rem;
-      border: 1px solid var(--border);
-      border-radius: var(--container-radius-sm);
-      background: var(--surface);
-      margin-bottom: 1rem;
-      padding: 1rem;
     }
-    .account-settings[hidden] { display: none; }
     .account-settings-design[hidden] { display: none; }
     .account-settings-design { display: grid; gap: 1rem; }
     .account-branding-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -367,6 +373,8 @@
       align-items: center;
       gap: 16px;
       cursor: var(--cursor-pointer);
+    }
+    .account-setting-row:has(~ .account-setting-row:not([hidden])) {
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
       border-bottom: 1px solid var(--border);
@@ -406,43 +414,63 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 8px 16px;
-      padding-bottom: 0.75rem;
-      margin-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border);
     }
     .account-play-time[hidden] { display: none; }
-    .account-play-time-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-    .account-play-time-options label {
+    .account-checkbox-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .account-checkbox-options label {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       min-height: 28px;
       cursor: var(--cursor-pointer);
     }
-    .account-play-time-options input { margin: 0; accent-color: var(--accent); }
+    .account-checkbox-options input {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 14px;
+      height: 14px;
+      min-height: 0;
+      padding: 0;
+      border-radius: min(var(--button-radius), 4px);
+    }
+    .account-checkbox-options input:checked::after {
+      content: '';
+      width: 4px;
+      height: 8px;
+      margin-top: -1px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .account-checkbox-options input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
     .account-absences {
       display: grid;
       gap: 8px;
-      padding-bottom: 0.75rem;
-      margin-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border);
     }
-    .account-absences :is(.account-absence-form, .account-absence-fields, .auth-message):is([hidden], :empty),
+    .account-absences .auth-message:empty,
     .account-absences[hidden] { display: none; }
     .account-absences-header,
     .account-absence-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .account-absences-header h3 { margin: 0; }
+    :is(.account-play-time, .account-absences-header) > h3 { margin: 0; }
     .account-absence-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
     .account-absence-list[hidden] { display: none; }
     .account-absence-fields {
-      display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
       gap: 8px;
+    }
+    .account-absence-weekly { display: grid; gap: 12px; }
+    .account-absence-weekly,
+    .account-absence-weekdays,
+    fieldset.account-absence-fields {
       min-width: 0;
-      margin: 0;
-      padding: 0;
       border: 0;
     }
+    .account-absence-weekdays legend { margin-bottom: 4px; }
     .account-absence-form .auth-form-actions { flex-wrap: wrap; }
     .account-absences [data-absence-retry] { justify-self: start; }
     .account-settings-message { min-height: 0; margin: -6px 0 0; }
@@ -509,8 +537,7 @@
       padding: 1rem;
     }
     .account-games-empty[hidden] { display: none; }
-    .account-player-area { display: grid; }
-    .account-player-area[hidden] { display: none; }
+    #account-player-area { display: grid; gap: 1rem; }
     .account-section {
       display: grid;
       gap: 1rem;
@@ -519,8 +546,6 @@
       background: none;
       border-color: transparent;
     }
-    .account-section-heading { gap: normal; }
-    .account-section-heading h2 { margin: 0; }
     .training-toggle-icon-vertical {
       transform-origin: center;
       transition: opacity 140ms ease, transform 140ms ease;
@@ -1243,8 +1268,6 @@
       .account-branding-heading { flex-wrap: wrap; }
       .account-branding-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .account-section { min-width: 0; }
-      .account-section-heading { min-width: 0; }
-      .account-section-heading h2 { font-size: 1.65rem; }
       #result-task-list,
       #result-task-list > .match-group,
       #result-task-list .account-task-list { min-width: 0; }
@@ -1261,7 +1284,6 @@
         justify-self: start;
       }
       .result-entry-timing :is(label, .schedule-time-label) { min-width: 0; flex-direction: column; align-items: stretch; gap: 4px; }
-      .account-section-heading { align-items: center; flex-wrap: wrap; gap: 8px; }
       .account-task-matchup > .match-team { flex-direction: column; align-items: flex-start; gap: 2px; }
       .account-task-matchup > .match-team:last-child { align-items: flex-end; }
       .account-task-matchup > .match-team > .team-sep { display: none; }
