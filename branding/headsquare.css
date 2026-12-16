@@ -222,10 +222,15 @@ html:root .widget:has(.ranking-wrap):not(#start *, #verlauf *) {
   margin-left: 0;
 }
 
-/* Profilbild der Spielerauswahl: roter Rand nach innen, der über dem Bild liegt und es nicht vergrößert. */
+/* Profilbild der Spielerauswahl: roter Rand nach innen nur bei Hover und Tastaturfokus; er liegt über dem Bild und vergrößert es nicht. */
 :root .viewer-profile-image {
-  outline: 2px solid var(--accent);
+  outline: 2px solid transparent;
   outline-offset: -2px;
+  transition: outline-color 150ms;
+}
+:root .viewer-profile-button:enabled:hover .viewer-profile-image,
+:root .viewer-profile-button:focus-visible .viewer-profile-image {
+  outline-color: var(--accent);
 }
 
 /* Zähler: kein Rand; der Rahmen der aktiven Eingabe bleibt erhalten. */

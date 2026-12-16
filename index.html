@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="style.css?v=2026-12-16-threshold-inline">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-16-account-group">
+  <link rel="stylesheet" href="account.css?v=2026-12-16-account-actions">
   <link rel="stylesheet" href="court-availability.css?v=2026-12-16-calendar-hints">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
@@ -1297,13 +1297,10 @@
             <div class="account-branding-options" data-account-branding-options></div>
           </div>
           <div class="auth-message account-settings-message" data-account-settings-message role="status" aria-live="polite"></div>
-          <section class="account-settings-account match-group" aria-labelledby="account-settings-account-title">
-            <h3 id="account-settings-account-title">Konto</h3>
-            <div class="auth-form-actions">
-              <button class="secondary-button" type="button" data-password-change>Passwort ändern</button>
-              <button class="secondary-button" type="button" data-auth-logout>Ausloggen</button>
-            </div>
-          </section>
+          <div class="auth-form-actions account-settings-footer">
+            <button class="secondary-button" type="button" data-password-change>Passwort ändern</button>
+            <button class="secondary-button" type="button" data-auth-logout>Ausloggen</button>
+          </div>
         </div>
       </section>
     </div>

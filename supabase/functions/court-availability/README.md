@@ -34,13 +34,11 @@ zugesicherte Anbieterursache. Es gibt keine zusätzlichen Störungsprüfungen.
 
 ## Öffentlicher Abruf ohne Cookie
 
-Die öffentliche JSON-Route akzeptiert das Browser-Anfrageprofil aus
-`request-headers.ts` (User-Agent und Fetch-Metadaten). Derselbe Abruf ohne diese
-Header wurde mit 403 abgewiesen. Die produktive Function verwendet daher dieses
-Profil und sendet weder Cookies noch Authorization-Header. Der Live-Test auf
-Supabase bestätigt die JSON-Antwort ohne Anmeldung. Die HTML-Clubseite kann davon
-unabhängig langsam sein; ihr Ausfall blockiert dank Metadaten-Rückgriff keine
-aktuellen Slots.
+Die produktive Function sendet das Anfrageprofil aus `request-headers.ts`
+(User-Agent und Fetch-Metadaten) ohne Cookie oder Authorization-Header. Playtomic
+entscheidet für jeden Abruf über den Zugriff. Die HTML-Clubseite und die
+JSON-Platzabfrage können unabhängig voneinander erreichbar sein. Den aktuell
+geprüften Stand führt `docs/PROJECT_STATUS.md`.
 
 `tools/supabase-mcp.mjs probe-public-court-availability YYYY-MM-DD` prüft die
 öffentlichen Leseendpunkte vom Server aus, ohne Sitzung oder Datenbankzugriff,
