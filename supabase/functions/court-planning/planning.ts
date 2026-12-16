@@ -68,7 +68,7 @@ export function fitsOutlook(play: Period, outlook: Period[]) {
   return !outlook.some(period => overlaps(calendarWindow, period));
 }
 
-export function rankSlots(day: Availability, location: Location, outlook: Period[], games: Period[],
+export function rankSlots(day: Availability, location: Location, outlook: Period[], blocks: Period[],
   bookings: Booking[], preferences: Preference[][], now = Date.now()) {
   const bounds = { from: Math.max(minute(day.opening.from), 7 * 60), until: Math.min(minute(day.opening.until), 20 * 60) };
   const courts = new Map(day.courts.map((court, order) => [court.id, { ...court, order }]));
@@ -85,7 +85,7 @@ export function rankSlots(day: Availability, location: Location, outlook: Period
     if (!court || court.location !== location || play.start <= now || minute(slot.time) % 30 !== 0
       || minute(slot.time) < bounds.from || minute(slot.time) + 60 > bounds.until
       || blockingBookings.some(booking => booking.courtId === slot.courtId && overlaps(play, booking))
-      || games.some(game => overlaps(play, game)) || !fitsOutlook(play, outlook)) continue;
+      || blocks.some(block => overlaps(play, block)) || !fitsOutlook(play, outlook)) continue;
     const period = timePreference(slot.time);
     candidates.push({ slot, date: day.date, courtName: court.name, order: court.order,
       score: preferences.filter(playerPreferences => playerPreferences.includes(period)).length });

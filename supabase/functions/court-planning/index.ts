@@ -17,10 +17,13 @@ const options = { auth: { persistSession: false, autoRefreshToken: false } };
 type Subject = {
   members: { email: string | null; preferences?: Preference[]; preference: Preference | null }[];
   games: Game[];
+  absences?: Game[];
   bookings: Booking[];
 };
-const payload = (games: Game[] = []) => ({
-  outlook: null as string[] | null, fitsOutlook: false, games: mergePeriods(games.map(toPeriod)), suggestion: suggestionState(null, false),
+const payload = (subject: Subject) => ({
+  outlook: null as string[] | null, fitsOutlook: false,
+  games: mergePeriods(subject.games.map(toPeriod)), absences: mergePeriods((subject.absences ?? []).map(toPeriod)),
+  suggestion: suggestionState(null, false),
 });
 
 const courtDays = new Map<string, { value: Promise<Availability>; expires: number }>();
@@ -88,7 +91,7 @@ Deno.serve(async request => {
     if (!group) return json(null, 404);
     const selectedGroup = selectedRange === searchRange ? group : await subject(selectedRange);
     if (!selectedGroup) return json(null, 404);
-    const reply = payload(selectedGroup.games);
+    const reply = payload(selectedGroup);
 
     const startedAt = new Date().toISOString();
     const health = async (status: OutlookHealth) => {
@@ -139,12 +142,12 @@ Deno.serve(async request => {
 
       if (!includeSuggestion) return json(reply);
       const dates = Array.from({ length: 14 }, (_, offset) => berlinDateOffset(today, offset));
-      const games = group.games.map(toPeriod);
+      const blocks = [...group.games, ...(group.absences ?? [])].map(toPeriod);
       const preferences = group.members.map(member =>
         member.preferences ?? (member.preference ? [member.preference] : []));
       const days = await Promise.allSettled(dates.map(courtDay));
       const candidates = days.flatMap((day): Candidate[] => day.status === "fulfilled"
-        ? rankSlots(day.value, location, outlook, games, group.bookings, preferences) : []);
+        ? rankSlots(day.value, location, outlook, blocks, group.bookings, preferences) : []);
       reply.suggestion = suggestionState(bestSlot(candidates), days.every(day => day.status === "fulfilled"));
     } catch (error) {
       if (reply.outlook === null) await health(error instanceof OutlookError ? error.status : "unavailable");

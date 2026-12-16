@@ -76,6 +76,51 @@ test('PostgreSQL: court planning privacy, overlap rules and admin alerts', {
     assert.deepEqual(await save([]), []);
     assert.deepEqual(await scalar('select public.get_my_preferred_play_times()'), []);
 
+    await db.exec(migration('20261216120000_player_absences.sql'));
+    await t.test('personal absences are private, work across DST and block overlapping manual match starts', async () => {
+      const get = () => scalar('select public.get_my_player_absences()');
+      const saveAbsence = (id, from, until, weekday, fromTime, untilTime) =>
+        scalar('select public.save_my_player_absence($1, $2, $3, $4, $5, $6)', [id, from, until, weekday, fromTime, untilTime]);
+      const remove = id => scalar('select public.delete_my_player_absence($1)', [id]);
+      assert.equal(await scalar(`select has_function_privilege('anon', 'public.get_my_player_absences()', 'execute')`), false);
+      assert.equal(await scalar(`select has_table_privilege('authenticated', 'private.player_absences', 'select')`), false);
+      assert.deepEqual(await get(), []);
+
+      const start = '2099-11-27T15:00';
+      const end = '2099-11-28T09:00';
+      const [once] = await saveAbsence(null, start, end, null, null, null);
+      assert.equal(once.starts_at, `${start}:00`);
+      assert.equal(once.ends_at, `${end}:00`);
+      const [weekly] = await saveAbsence(null, null, null, 5, '08:00', '09:00');
+      assert.equal(weekly.weekday, 5);
+      assert.equal((await get()).length, 2);
+      await assert.rejects(saveAbsence(null, null, null, 5, '09:00', '08:00'), /player_absence_interval/);
+
+      const { absences } = await read(user);
+      assert.equal(absences.length, 2);
+      assert.deepEqual(Object.keys(absences[0]).sort(), ['ends_at', 'starts_at']);
+      assert.ok(absences.some(block => block.starts_at === '2099-11-27T07:00:00+00:00'));
+      assert.equal(await read(outsider), null);
+      await db.exec(`set request.jwt.claim.sub = '${outsider}';`);
+      assert.deepEqual(await get(), []);
+      assert.deepEqual(await remove(once.id), []);
+      await assert.rejects(saveAbsence(once.id, start, end, null, null, null), /nicht gefunden/);
+      await db.exec(`set request.jwt.claim.sub = '${user}';`);
+
+      await assert.rejects(scalar("select public.schedule_match('target', '2099-11-27 14:30')"), /Abwesenheit/);
+      assert.equal(await scalar("select match_at from public.matches where id='target'"), null);
+      await scalar("select public.schedule_match('target', '2099-11-27 14:00')");
+      const [edited] = await saveAbsence(weekly.id, null, null, 1, '08:00', '09:00');
+      assert.equal(edited.id, weekly.id);
+      assert.equal(edited.weekday, 1);
+      const { rows } = await db.query(`select starts_at from private.player_absence_blocks(
+        array['p1'], '2027-03-22T00:00Z', '2027-03-30T00:00Z') order by starts_at`);
+      assert.deepEqual(rows.map(row => row.starts_at.toISOString()), ['2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z']);
+      assert.equal((await remove(once.id)).length, 1);
+      assert.deepEqual(await remove(weekly.id), []);
+      await db.exec("update public.matches set match_at = null where id='target'");
+    });
+
     await assert.rejects(scalar("select public.schedule_match('target', '2099-11-27 13:00')"), /überschneidet/);
     assert.equal(await scalar("select match_at from public.matches where id='target'"), null);
     await assert.rejects(scalar("select public.schedule_training_session('2099-11-27', '13:00', array['p1','p5','p6','p7'], '{}')"), /überschneidet/);

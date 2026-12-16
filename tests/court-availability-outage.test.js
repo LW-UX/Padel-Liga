@@ -167,10 +167,15 @@ test('Outlook overlays span adjacent columns without blocking choices and vanish
   assert.equal(api.findSelectableSlot('16:00')?.id, '16:00');
   assert.equal(element('[data-court-outlook-legend]').hidden, false);
 
-  context.planning = { ...context.planning, outlook: null, suggestion: { state: 'hidden' } };
+  context.planning = { ...context.planning, outlook: null, suggestion: { state: 'hidden' },
+    absences: [{ start: start('13:00'), end: start('14:00') }] };
   api.renderGrid();
   assert.doesNotMatch(grid.innerHTML, /court-outlook/);
   assert.match(grid.innerHTML, /court-game-mark/);
+  assert.match(grid.innerHTML, /Abwesenheit · Gesperrt/);
+  assert.equal(api.findSelectableSlot('13:30'), undefined);
+  assert.equal(api.findSelectableSlot('14:00')?.id, '14:00');
+  assert.equal(element('[data-court-absence-legend]').hidden, false);
   assert.equal(element('[data-court-outlook-legend]').hidden, true);
 });
 

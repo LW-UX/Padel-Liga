@@ -1036,6 +1036,7 @@
         settingsMessage.className = 'auth-message account-settings-message error';
       }
     }
+    renderPlayerAbsences();
   }
 
   function renderBrandingPreview() {
@@ -3159,6 +3160,140 @@
     }
   }
 
+  let playerAbsences = null;
+  const absenceWeekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+  function showAbsenceMessage(section, message = '', error = false) {
+    const status = section.querySelector('[data-absence-message]');
+    status.textContent = message;
+    status.classList.toggle('error', error);
+  }
+
+  function syncAbsenceFields(form) {
+    const weekly = form.elements.repeat.value === 'weekly';
+    const onceFields = form.querySelector('[data-absence-once]');
+    const weeklyFields = form.querySelector('[data-absence-weekly]');
+    onceFields.hidden = onceFields.disabled = weekly;
+    weeklyFields.hidden = weeklyFields.disabled = !weekly;
+  }
+
+  function showAbsenceEditor(section, absence = null, open = true) {
+    const form = section.querySelector('[data-absence-form]');
+    form.reset();
+    form.removeAttribute('aria-busy');
+    form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    form.dataset.absenceId = absence?.id || '';
+    form.elements.repeat.value = absence?.weekday ? 'weekly' : 'once';
+    for (const name of ['starts_at', 'ends_at', 'starts_at_time', 'ends_at_time']) {
+      form.elements[name].value = absence?.[name]?.slice(0, name.endsWith('_time') ? 5 : 16) || '';
+    }
+    form.elements.weekday.value = absence?.weekday || '1';
+    form.querySelector('[data-absence-delete]').hidden = !absence;
+    form.hidden = !open;
+    syncAbsenceFields(form);
+    if (open) form.elements.repeat.focus();
+  }
+
+  function renderAbsenceList(section, entries) {
+    const list = section.querySelector('[data-absence-list]');
+    list.innerHTML = entries.map(absence => {
+      const label = absence.weekday
+        ? `Jeden ${absenceWeekdays[absence.weekday - 1]} · ${absence.starts_at_time.slice(0, 5)}–${absence.ends_at_time.slice(0, 5)} Uhr`
+        : `${formatTaskDate(...absence.starts_at.split('T'))} bis ${formatTaskDate(...absence.ends_at.split('T'))}`;
+      return `<li><span>${escapeHtml(label)}</span><button type="button" class="text-link"
+        data-absence-edit="${escapeHtml(absence.id)}" aria-label="${escapeHtml(`Bearbeiten: ${label}`)}">Bearbeiten</button></li>`;
+    }).join('');
+    list.hidden = !entries.length;
+  }
+
+  function renderPlayerAbsences() {
+    const section = document.querySelector('[data-account-absences]');
+    if (!section) return;
+    const userId = state.session?.user?.id;
+    const playerId = isPlayerAccount() && state.profile?.player_id;
+    section.hidden = !userId || !playerId;
+    if (section.hidden) {
+      if (playerAbsences) clearAbsenceView(section);
+      playerAbsences = null;
+      return;
+    }
+    if (playerAbsences?.userId !== userId || playerAbsences.playerId !== playerId) {
+      clearAbsenceView(section);
+      playerAbsences = { userId, playerId, entries: [], loading: false, loaded: false, saving: false };
+    }
+    if (isSettingsOpen() && !playerAbsences.loaded && !playerAbsences.loading
+      && section.querySelector('[data-absence-retry]').hidden) void loadPlayerAbsences(section);
+  }
+
+  function clearAbsenceView(section) {
+    showAbsenceEditor(section, null, false);
+    renderAbsenceList(section, []);
+    showAbsenceMessage(section);
+    section.querySelector('[data-absence-add]').hidden = true;
+    section.querySelector('[data-absence-retry]').hidden = true;
+  }
+
+  async function loadPlayerAbsences(section) {
+    const view = playerAbsences;
+    if (!view || view.loading) return;
+    view.loading = true;
+    const retry = section.querySelector('[data-absence-retry]');
+    retry.hidden = true;
+    showAbsenceMessage(section, 'Abwesenheiten werden geladen …');
+    const { data, error } = await Promise.resolve(state.client.rpc('get_my_player_absences')).catch(() => ({ error: true }));
+    if (playerAbsences !== view || state.session?.user?.id !== view.userId) return;
+    view.loading = false;
+    view.loaded = !error;
+    if (error) {
+      retry.hidden = false;
+      showAbsenceMessage(section, 'Die Abwesenheiten konnten nicht geladen werden.', true);
+      return;
+    }
+    view.entries = data ?? [];
+    renderAbsenceList(section, view.entries);
+    section.querySelector('[data-absence-add]').hidden = false;
+    showAbsenceMessage(section);
+  }
+
+  async function savePlayerAbsence(form, deleting = false) {
+    const view = playerAbsences;
+    if (!view?.loaded || view.saving || form.hidden) return;
+    const section = form.closest('[data-account-absences]');
+    const values = new FormData(form);
+    const weekly = values.get('repeat') === 'weekly';
+    const from = values.get(weekly ? 'starts_at_time' : 'starts_at');
+    const until = values.get(weekly ? 'ends_at_time' : 'ends_at');
+    const id = form.dataset.absenceId || null;
+    if (deleting && !id) return;
+    if (!deleting && (!from || !until || from >= until)) {
+      showAbsenceMessage(section, 'Das Ende muss nach dem Beginn liegen.', true);
+      return;
+    }
+    view.saving = true;
+    form.setAttribute('aria-busy', 'true');
+    form.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    const { data, error } = await Promise.resolve(deleting
+      ? state.client.rpc('delete_my_player_absence', { p_id: id })
+      : state.client.rpc('save_my_player_absence', {
+        p_id: id, p_starts_at: weekly ? null : from, p_ends_at: weekly ? null : until,
+        p_weekday: weekly ? Number(values.get('weekday')) : null,
+        p_starts_at_time: weekly ? from : null, p_ends_at_time: weekly ? until : null
+      })).catch(() => ({ error: true }));
+    if (playerAbsences !== view || state.session?.user?.id !== view.userId) return;
+    view.saving = false;
+    form.removeAttribute('aria-busy');
+    form.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    if (error) {
+      showAbsenceMessage(section, deleting ? 'Die Abwesenheit konnte nicht gelöscht werden.' : 'Die Abwesenheit konnte nicht gespeichert werden.', true);
+      return;
+    }
+    view.entries = data ?? [];
+    renderAbsenceList(section, view.entries);
+    showAbsenceEditor(section, null, false);
+    showAbsenceMessage(section, deleting ? 'Abwesenheit gelöscht.' : 'Abwesenheit gespeichert.');
+    section.querySelector('[data-absence-add]').focus();
+  }
+
   async function saveNotificationPreferences(changedInput) {
     if (!state.session?.user || !state.notificationPreferencesReady) return;
     const key = changedInput?.dataset?.emailNotification;
@@ -4278,6 +4413,26 @@ Dein Hanako-Leben-Squad`;
         renderAuthState();
         return;
       }
+      const absenceAction = event.target.closest('[data-absence-add], [data-absence-edit], [data-absence-cancel], [data-absence-delete], [data-absence-retry]');
+      if (absenceAction) {
+        const section = absenceAction.closest('[data-account-absences]');
+        if (absenceAction.matches('[data-absence-retry]')) {
+          void loadPlayerAbsences(section);
+          return;
+        }
+        if (!playerAbsences?.loaded || playerAbsences.saving) return;
+        showAbsenceMessage(section);
+        if (absenceAction.matches('[data-absence-delete]')) {
+          void savePlayerAbsence(section.querySelector('[data-absence-form]'), true);
+        } else if (absenceAction.matches('[data-absence-cancel]')) {
+          showAbsenceEditor(section, null, false);
+          section.querySelector('[data-absence-add]').focus();
+        } else {
+          const entry = playerAbsences.entries.find(absence => absence.id === absenceAction.dataset.absenceEdit);
+          showAbsenceEditor(section, entry);
+        }
+        return;
+      }
       if (event.target.closest('[data-password-change-cancel]')) {
         cancelPasswordChange();
         return;
@@ -4529,6 +4684,10 @@ Dein Hanako-Leben-Squad`;
       if (event.target.matches('[data-match-schedule]')) handleScheduleSubmit(event);
       else if (event.target.matches('[data-result-submit]')) handleResultSubmit(event);
       else if (event.target.matches('.training-form')) handleTrainingSubmit(event);
+      else if (event.target.matches('[data-absence-form]')) {
+        event.preventDefault();
+        void savePlayerAbsence(event.target);
+      }
     });
     document.addEventListener('invalid', event => {
       if (event.target.closest('.training-form')) handleTrainingInvalid(event);
@@ -4568,6 +4727,10 @@ Dein Hanako-Leben-Squad`;
     document.addEventListener('padel:player-images-changed', renderProfileImageSettings);
     document.addEventListener('change', event => {
       syncDateTimeHint(event.target);
+      if (event.target.matches('[data-absence-form] [name="repeat"]')) {
+        syncAbsenceFields(event.target.form);
+        return;
+      }
       if (event.target.matches('[data-account-profile-image-input]')) {
         const file = event.target.files?.[0];
         event.target.value = '';

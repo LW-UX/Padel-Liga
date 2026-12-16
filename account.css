@@ -420,6 +420,31 @@
       cursor: var(--cursor-pointer);
     }
     .account-play-time-options input { margin: 0; accent-color: var(--accent); }
+    .account-absences {
+      display: grid;
+      gap: 8px;
+      padding-bottom: 0.75rem;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .account-absences :is(.account-absence-form, .account-absence-fields, .auth-message):is([hidden], :empty),
+    .account-absences[hidden] { display: none; }
+    .account-absences-header,
+    .account-absence-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .account-absences-header h3 { margin: 0; }
+    .account-absence-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+    .account-absence-list[hidden] { display: none; }
+    .account-absence-fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+      gap: 8px;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .account-absence-form .auth-form-actions { flex-wrap: wrap; }
+    .account-absences [data-absence-retry] { justify-self: start; }
     .account-settings-message { min-height: 0; margin: -6px 0 0; }
     .account-settings-message:empty { display: none; }
     .account-settings-actions { display: flex; gap: 8px; }
