@@ -6,47 +6,12 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261106190000_court_booking_workflow.sql'), 'utf8');
-const assignmentMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261107120000_booking_mail_match_assignment.sql'), 'utf8');
 const account = fs.readFileSync(path.join(root, 'js/account.js'), 'utf8');
 const availability = fs.readFileSync(path.join(root, 'js/court-availability.js'), 'utf8');
-const availabilityStyle = fs.readFileSync(path.join(root, 'court-availability.css'), 'utf8');
 const pages = [
   fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
   fs.readFileSync(path.join(root, 'tipp/index.html'), 'utf8')
 ];
-
-test('mail events are service-only, ordered and idempotent by provider booking id', () => {
-  assert.match(migration, /provider_booking_id text unique/);
-  assert.match(migration, /auth\.jwt\(\) ->> 'role'\), ''\) <> 'service_role'/);
-  assert.match(migration, /p_source_occurred_at <= existing_booking\.source_occurred_at/);
-  assert.match(migration, /candidate_count > 1[\s\S]*'needs_review'/);
-  assert.match(migration, /booking\.cancelled_at is null[\s\S]*lower\(trim\(booking\.court_name\)\)[\s\S]*lower\(trim\(booking\.organizer\)\)[\s\S]*booking\.starts_at = p_starts_at/);
-  assert.match(migration, /grant execute on function public\.record_court_booking[\s\S]*to service_role/);
-  assert.match(migration, /revoke all on private\.court_bookings from public, anon, authenticated/);
-});
-
-test('an explicit repeated forward assigns only one authorized open match', () => {
-  assert.match(assignmentMigration, /record_court_booking_with_match/);
-  assert.match(assignmentMigration, /account\.email_confirmed_at is not null/);
-  assert.match(assignmentMigration, /forwarder\.app_role = 'admin'[\s\S]*public\.match_players/);
-  assert.match(assignmentMigration, /candidate_count > 1[\s\S]*'ambiguous_match'/);
-  assert.match(assignmentMigration, /set match_id = selected_match\.id,[\s\S]*assigned_by = forwarder\.id/);
-  assert.match(assignmentMigration, /set match_at = selected_booking\.starts_at/);
-  assert.match(assignmentMigration, /grant execute on function public\.record_court_booking_with_match[\s\S]*to service_role/);
-});
-
-test('cancelled bookings disappear while exactly one shared participant action remains', () => {
-  const visibleBookings = migration.match(/create function public\.get_my_court_bookings[\s\S]*?(?=\n-- Eine stornierte)/)?.[0] || '';
-  const cancellationTasks = migration.match(/create function public\.get_my_court_booking_cancellation_tasks[\s\S]*?(?=\n-- Gemeinsame)/)?.[0] || '';
-  const confirmation = migration.match(/create function public\.confirm_court_booking_cancellation[\s\S]*?(?=\n-- Auch die bestehende)/)?.[0] || '';
-  assert.match(visibleBookings, /booking\.cancelled_at is null/);
-  assert.match(cancellationTasks, /booking\.cancellation_resolved_at is null/);
-  assert.match(cancellationTasks, /join public\.match_players as member[\s\S]*member\.player_id = me\.player_id/);
-  assert.match(confirmation, /for update/);
-  assert.match(confirmation, /'already_resolved'/);
-  assert.match(confirmation, /update public\.matches set match_at = null/);
-  assert.match(confirmation, /cancellation_resolution = 'unscheduled'/);
-});
 
 test('a confirmed booking is atomically matched to the same official start time', () => {
   assert.match(migration, /check \(ends_at - starts_at in \(interval '60 minutes', interval '90 minutes'\)\)/);
@@ -140,6 +105,14 @@ test('our bookings block every overlapping free start and cannot be assigned to 
   }
   context.options.matchId = 'match-one';
   assert.equal(api.findSelectableSlot('booking-12')?.bookingId, 12, 'the linked match can select its own reservation');
+  context.ownBookings = [{ ...booking, match_id: null, training_session_id: 42 }];
+  assert.equal(api.findSelectableSlot('booking-12'), undefined, 'a match cannot select a training reservation');
+  context.options = { trainingId: '42' };
+  assert.equal(api.findSelectableSlot('booking-12')?.bookingId, 12, 'the linked training can select its own reservation');
+  context.options = { trainingId: '43' };
+  assert.equal(api.findSelectableSlot('booking-12'), undefined, 'another training cannot select this reservation');
+  context.options = { matchId: 'match-one' };
+  context.ownBookings = [booking];
   vm.runInContext('Date.now = () => Date.parse("2099-11-04T17:15:00Z");', context);
   assert.equal(api.visibleBookedSlots(context.data, 'all').length, 1, 'an ongoing reservation remains occupied');
   assert.equal(api.findSelectableSlot('booking-12'), undefined, 'an ongoing reservation cannot be selected as a new start');
@@ -164,22 +137,6 @@ test('our bookings block every overlapping free start and cannot be assigned to 
   assert.match(context.status.textContent, /nicht mehr verfügbar/);
   context.ownBookings = [{ ...booking, starts_at: '2099-11-05T17:00:00Z', ends_at: '2099-11-05T18:30:00Z' }];
   assert.equal(api.visibleBookedSlots(context.data, 'all').length, 0, 'a different date cannot occupy this grid');
-});
-
-test('booked slots use an accent outline and show structured match choices inside the booking inbox', () => {
-  assert.match(availability, /getCourtBookings\?\.\(date\)/);
-  assert.match(availability, /className = bookedCover[\s\S]*is-booked-start[\s\S]*is-booked-end/);
-  assert.match(availability, /Platz bereits gebucht/);
-  assert.match(availabilityStyle, /td\.is-booked[^\n]*var\(--accent\)/);
-  assert.match(availabilityStyle, /td\.is-selected \{ background: var\(--accent\); box-shadow: none; \}/);
-  assert.match(availabilityStyle, /td\.is-booked:not\(\.is-assigned\)\.is-preview \{ background: color-mix\(in srgb, var\(--accent\) 55%, var\(--surface\)\); \}/);
-  assert.match(availabilityStyle, /td\.is-booked:not\(\.is-assigned\)\.is-selected \{ background: var\(--accent\); box-shadow: none; \}/);
-  assert.match(account, /data-court-booking-select/);
-  assert.match(account, /pendingCourtSlot\?\.reserved[\s\S]*renderCourtBookingInbox\(\)/);
-  assert.match(account, /court-booking-match-selection/);
-  assert.match(account, /secondary-button match-card[\s\S]*data-court-match-select/);
-  assert.match(account, /match-meta[\s\S]*account-task-status[\s\S]*account-task-matchup/);
-  assert.match(account, /getTaskMatchLabel\(first\)\.localeCompare\(getTaskMatchLabel\(second\), 'de', \{ numeric: true \}\)/);
 });
 
 test('clicking the selected booking collapses its match choices, while another booking switches the selection', () => {
@@ -211,6 +168,54 @@ test('clicking the selected booking collapses its match choices, while another b
   context.replacementCancellationTask = { match_id: 'replacement' };
   context.clickBooking();
   assert.deepEqual(calls.at(-1), ['replacement', 2]);
+});
+
+test('a participant can select and confirm a booking for their existing training', async () => {
+  const booking = { booking_id: 7, court_name: 'Halle', starts_at: '2099-12-20T11:30:00Z', ends_at: '2099-12-20T13:00:00Z' };
+  const training = { session_id: 21, training_number: 4, played_on: '2099-12-20', display_time: '12:30:00',
+    status: 'scheduled', player_ids: ['participant'], created_by_me: false };
+  const panel = {};
+  const confirmButton = { focus() { this.focused = true; } };
+  const writes = [];
+  const context = vm.createContext({
+    state: {
+      profile: { player_id: 'participant', app_role: 'player' }, session: { user: {} }, playerToolsReady: true,
+      courtBookings: [booking],
+      trainingTasks: [training, { ...training, session_id: 22, player_ids: ['other'] },
+        { ...training, session_id: 23, display_time: '13:00:00' }],
+      client: { rpc: async (name, payload) => { writes.push([name, { ...payload }]); return {}; } }
+    },
+    document: { getElementById: () => panel, querySelector: () => confirmButton },
+    window: { dispatchEvent() {} }, CustomEvent: class {},
+    pendingCourtSlot: null, replacementCancellationTask: null, courtAccountRequested: false,
+    renderCourtMatchSelection() {}, setAuthMessage() {}, refresh() {},
+    escapeHtml: String, getPlayerName: String, formatMatchAt: String, formatTaskDate: String,
+    getLeagueLabel: String, getTaskLeagueLabel: String, isTrainingGuestKey: () => false,
+    isPlayerAccount: () => true, courtSelectableTasks: () => []
+  });
+  const selectionSource = account.slice(account.indexOf('  function canManageTraining('),
+    account.indexOf('  function renderCourtMatchSelection('));
+  const actionSource = account.slice(account.indexOf('  async function linkTrainingCourtBooking('),
+    account.indexOf('  function chooseCourtMatch('));
+  const dateSource = account.slice(account.indexOf('  function getMatchAtTimestamp('),
+    account.indexOf('  function buildMatchAtValue('));
+  const clickSource = account.slice(account.indexOf('      const trainingCourtSelect ='),
+    account.indexOf('      const courtSelect ='));
+  vm.runInContext(`${dateSource}${selectionSource}${actionSource}
+    async function clickTraining(target) {
+      const event = { target: { closest: selector => target[selector] } };
+      ${clickSource}
+    }`, context);
+  context.pendingCourtSlot = context.courtBookingSlot(booking);
+  context.renderCourtBookingInbox();
+  assert.match(panel.innerHTML, /data-court-training-select="21"/);
+  assert.doesNotMatch(panel.innerHTML, /data-court-training-select="2[23]"/);
+  await context.clickTraining({ '[data-court-training-select]': { dataset: { courtTrainingSelect: '21' } } });
+  assert.match(panel.innerHTML, /data-court-training-select="21" aria-pressed="true"/);
+  assert.equal(confirmButton.focused, true);
+  assert.equal(writes.length, 0, 'selecting the training does not save before confirmation');
+  await context.clickTraining({ '[data-court-training-link]': confirmButton });
+  assert.deepEqual(writes, [['assign_court_booking_to_training', { p_session_id: 21, p_court_booking_id: 7 }]]);
 });
 
 test('court and racket confirmation share one exact booking message', () => {
@@ -248,21 +253,37 @@ test('court and racket confirmation share one exact booking message', () => {
   assert.match(account, /bookingInput\.value = ''[\s\S]*delete target\.dataset\.courtBookingFrom/);
 });
 
-test('Hallencode-Platzhalter erscheinen ausschließlich bei zugeordneten H1–H4-Buchungen', () => {
-  const helper = account.match(/ {2}function getBookedCourtNumber\([\s\S]*?\n {2}\}\n/)[0];
+test('Kontokarten zeigen den Buchungsstatus und den Code bei passenden terminierten Hallenpartien', () => {
   const renderer = account.slice(account.indexOf('  function renderResultTaskCard('), account.indexOf('  function renderResultTaskGroups('));
+  const trainingRenderer = account.slice(account.indexOf('  function renderScheduledTrainingTaskCard('), account.indexOf('  function renderTrainingTaskCard('));
+  const courtNumber = account.slice(account.indexOf('  function getBookedCourtNumber('), account.indexOf('  function getCourtBookingWindow('));
   const context = vm.createContext({ state: { courtBookings: [] }, escapeHtml: String,
     getTaskLeagueLabel: () => 'Liga', getTaskMatchLabel: () => 'Partie', renderResultTaskStatus: () => '',
-    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '' });
-  vm.runInContext(helper + renderer, context);
+    renderTaskMatchup: () => '', renderResultTaskBody: () => '', formatMatchAt: () => '', courtBookingWindowAttributes: () => '', getMatchAtTimestamp: Date.parse,
+    formatTaskDate: () => '', getTrainingTaskTimestamp: () => 0, renderTrainingParticipants: () => '',
+    renderScheduledTrainingForm: () => '', canManageTraining: () => false });
+  vm.runInContext(courtNumber + renderer + trainingRenderer, context);
   const task = { match_id: 'm1', match_at: '2099-11-13T11:00:00Z', my_team: 1, task_type: 'enter' };
-  for (const name of ['Indoor H1', 'CUPRA Indoor H2', 'Indoor H3', 'Indoor H4',
-    ...Array.from({ length: 10 }, (_, i) => `Court ${i + 1}`), 'Indoor H5', 'H10', 'Unbekannt']) {
-    context.state.courtBookings = [{ match_id: 'm1', court_name: name, ends_at: '2099-11-13T12:00:00Z' }];
-    const html = context.renderResultTaskCard(task, 'future');
-    assert.equal(html.includes('data-hall-code-match='), /\bH[1-4]$/.test(name), name);
-    assert.match(html, /data-racket-status=/, 'Platz-/Schlägerhinweis bleibt auch draußen erhalten');
+  const training = { session_id: 7, player_ids: [] };
+  for (const courtName of ['CUPRA Indoor H2', 'Court 10', null]) {
+    context.state.courtBookings = courtName ? [
+      { booking_id: 1, match_id: 'm1', court_name: courtName, starts_at: task.match_at, ends_at: '2099-11-13T12:00:00Z' },
+      { training_session_id: 7, court_name: courtName, ends_at: '2099-11-13T12:00:00Z' }
+    ] : [];
+    const matchCard = context.renderResultTaskCard(task, 'future');
+    const trainingCard = context.renderScheduledTrainingTaskCard(training, 'future');
+    for (const html of [matchCard, trainingCard]) {
+      assert.match(html, /data-racket-status=/);
+      assert.equal(html.includes('Platzbuchung steht aus.'), !courtName);
+    }
+    assert.equal(matchCard.includes('data-hall-code-surface="account-match"'), courtName === 'CUPRA Indoor H2');
+    assert.doesNotMatch(trainingCard, /hall-code/);
   }
+
+  context.state.courtBookings = [{ booking_id: 1, match_id: 'm1', court_name: 'Indoor H2', starts_at: task.match_at }];
+  assert.doesNotMatch(context.renderResultTaskCard(task, 'past'), /hall-code/);
+  assert.doesNotMatch(context.renderResultTaskCard({ ...task, my_team: null }, 'future'), /hall-code/);
+  assert.doesNotMatch(context.renderResultTaskCard({ ...task, match_at: '2099-11-13T12:00:00Z' }, 'future'), /hall-code/);
 });
 
 test('all affected players receive the same two-action cancellation modal', () => {

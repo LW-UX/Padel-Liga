@@ -35,8 +35,9 @@ test('PostgreSQL: court planning privacy, overlap rules and admin alerts', {
       '20261111140000_training_court_bookings.sql',
       '20261113140000_auto_assign_league_court_bookings.sql',
       '20261117140000_booking_import_ignore_organizer.sql',
-      '20261127160000_court_planning.sql',
-      '20261127161000_court_outlook_alerts.sql',
+      '20261209120000_manual_court_booking_confirmations.sql',
+      '20261215100000_court_planning.sql',
+      '20261215101000_court_outlook_alerts.sql',
     ]) await db.exec(migration(file));
     await db.exec(`set request.jwt.claim.sub = '${user}'; set request.jwt.claim.role = 'service_role';
       insert into auth.users values ('${user}', 'p1@example.com', now()), ('${outsider}', 'p5@example.com', now());

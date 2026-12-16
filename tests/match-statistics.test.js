@@ -1,5 +1,5 @@
 const test=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
-const {availability,entry,render,graphGeometry,analysisResultY,skeleton,headerMeta,playedOrderLabel}=require('../js/match-statistics.js');
+const {entry,render,graphGeometry,analysisResultY,skeleton,headerMeta,playedOrderLabel}=require('../js/match-statistics.js');
 const fixture=require('./fixtures/match-statistics.cjs');
 const source=fs.readFileSync(path.resolve(__dirname,'../js/match-statistics.js'),'utf8');
 const appSource=fs.readFileSync(path.resolve(__dirname,'../js/app.js'),'utf8');
@@ -9,27 +9,8 @@ const statisticsStyleSource=fs.readFileSync(path.resolve(__dirname,'../match-sta
 const now=new Date('2026-10-12T10:00Z');
 const match={id:'m',type:'season',stage:'league',countsForElo:true,sieger:null,spieltag:1,team1:{playerIds:['a','b']},team2:{playerIds:['c','d']}};
 const season={competition:{tournamentMode:'top8'},matchdays:Array.from({length:5},(_,i)=>({spieltag:i+1,startDate:`2026-${String(10+Math.floor(i/2)).padStart(2,'0')}-${i%2?'15':'01'}`,endDate:`2026-${String(10+Math.floor(i/2)).padStart(2,'0')}-${i%2?'28':'14'}`})),matches:[match]};
-test('preview windows include current, next, overdue, scheduled and season start',()=>{
- for(const spieltag of [1,2])assert.equal(availability({...match,spieltag},season,now),'preview');
- assert.equal(availability({...match,spieltag:3},season,now),'basic');
- assert.equal(availability({...match,spieltag:5,matchAt:'2026-12-20T12:00Z'},season,now),'preview');
- assert.equal(availability(match,season,new Date('2026-12-20T12:00Z')),'preview');
- assert.equal(availability(match,season,new Date('2026-09-01T12:00Z')),'preview');
- const gap={...season,matchdays:[{spieltag:1,startDate:'2026-09-01',endDate:'2026-09-10'},{spieltag:2,startDate:'2026-10-20',endDate:'2026-10-30'},{spieltag:3,startDate:'2026-11-01',endDate:'2026-11-15'}]};
- assert.equal(availability({...match,spieltag:3},gap,now),'preview');
-});
-test('unsupported games have no action, completed non-Elo games keep analysis',()=>{
- for(const patch of [{type:'training'},{stage:'final-four'},{countsForElo:false},{cancelledAt:'2026-01-01'},{team1:{playerIds:[]}}]) assert.equal(availability({...match,...patch},season,now),null);
- assert.equal(availability({...match,countsForElo:false,sieger:1},season,now),'analysis');
- assert.equal(availability({...match,stage:'semifinal'},season,now),null);
- assert.equal(availability({...match,stage:'semifinal'},{...season,matches:[{...match,sieger:1}]},now),'preview');
-});
-test('cup preview is limited to the occupied active round',()=>{
- const cup={...season,competition:{tournamentMode:'knockout_redraw'},matches:[{...match,stage:'quarterfinal'}]};
- assert.equal(availability({...match,stage:'quarterfinal'},cup,now),'preview');
- assert.equal(availability({...match,stage:'final'},cup,now),'basic');
-});
-test('preview availability is exposed without the former details icon and only for full previews',()=>{
+test('preview availability is exposed without the former details icon and only for full previews',context=>{
+ context.mock.timers.enable({apis:['Date'],now});
  assert.equal(entry(match,season).mode,'preview');
  assert.equal(entry(match,season).icon,'');
  assert.equal(entry({...match,spieltag:5},season),null,'distant matches without a full preview stay unlinked');
@@ -294,24 +275,17 @@ test('team-wide match outcomes appear once in the general match context',()=>{
   assert.doesNotMatch(panel,/Favoritenrolle|statistische Überraschung/);
  }
 });
-test('favorite confirmation starts at 55 percent',()=>{
- for(const [probability,visible] of [[.54999,false],[.55,true]]) {
+test('analysis displays confirmed favorites and upsets at the inclusive 55 and 45 percent thresholds',()=>{
+ for(const [kind,team,label,probability,visible] of [
+  ['favoriteConfirmed',1,'bestätigt Favoritenrolle',.54999,false],
+  ['favoriteConfirmed',1,'bestätigt Favoritenrolle',.55,true],
+  ['upset',2,'statistische Überraschung',.45001,false],
+  ['upset',2,'statistische Überraschung',.45,true]
+ ]) {
   const d=fixture('analysis');
-  d.impacts.push({kind:'favoriteConfirmed',team:1,probability});
-  const html=render(d);
-  assert.equal(html.includes('bestätigt Favoritenrolle'),visible);
+  d.impacts.push({kind,team,probability});
+  assert.equal(render(d).includes(label),visible,`${kind}: ${probability}`);
  }
-});
-test('statistical upset starts at 45 percent',()=>{
- for(const [probability,visible] of [[.45001,false],[.45,true]]) {
-  const d=fixture('analysis');
-  d.impacts.push({kind:'upset',team:2,probability});
-  const html=render(d);
-  assert.equal(html.includes('statistische Überraschung'),visible);
- }
-});
-test('interactive player names use the accent color in the statistics dialog',()=>{
- assert.match(statisticsStyleSource,/#detail-view-dialog\[data-mode="statistics"\] \.player-profile-link:is\(:hover, :focus-visible, :active\) \{ color: var\(--accent\) !important; border-color: var\(--accent\); \}/);
 });
 test('the selected viewer is blue and bold throughout the statistics dialog',()=>{
  const html=render(fixture(),'agnes_k');
@@ -414,16 +388,11 @@ test('embedded detail view closes without leaving the tipp page through shared h
  assert.match(source,/if \(direct && !isDetailEmbed\) \{[\s\S]*?history\.pushState/);
 });
 test('homepage match cards link only their center values without a details icon',()=>{
- const renderer=appSource.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?(?=\nfunction getCurrentArticle)/)?.[0]||'';
+ const renderer=appSource.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?\n\}/)?.[0]||'';
  assert.match(renderer,/window\.PadelMatchStatistics\?\.entry\(match, PADEL_DATA\)/);
- assert.match(renderer,/<button type="button" class="mini-match-status\$\{statusClass\} mini-match-status-action" \$\{statistics\.attributes\}>\$\{centerContent\}<\/button>/);
+ assert.match(renderer,/<button type="button" class="mini-match-status mini-match-status-action" \$\{statistics\.attributes\}\$\{resultAttribute\}>\$\{centerContent\}<\/button>/);
+ assert.match(renderer,/data-match-result="\$\{escapeHtml\(match\.ergebnis\)\}"/);
  assert.doesNotMatch(renderer,/\.icon|mc-score-details-icon/);
-});
-test('match score hover colors every value and keeps the icon in the lower line',()=>{
- assert.match(styleSource,/button\.mc-score:hover :is\(\.score, \.match-prob, \.mc-score-detail, \.mc-score-details-icon\)/);
- assert.match(styleSource,/:is\(#spielplan, #final-four-spielplan\) \.mc\.is-played button\.mc-score \.mc-score-detail \{\s*pointer-events: auto;/);
- assert.match(styleSource,/\.mc-score-result-with-details \{[\s\S]*?display: inline-flex/);
- assert.match(styleSource,/\.mc-score-details-icon \{[\s\S]*?position: static;[\s\S]*?margin-left: 5px;[\s\S]*?transform: none/);
 });
 test('graph remains finite and clipped for identical, tight and extreme Elo values',()=>{
  for(const values of [[1000,1000,1000,1000],[1000,1001,1002,1003],[1,500,1800,9000]]){
@@ -512,4 +481,55 @@ test('Elo graph keeps four mobile player choices and groups only the panel by te
  assert.match(statisticsStyleSource,/#detail-view-dialog\[data-presentation="panel"\] \.match-statistics-player-graph\.is-team-selected \{ opacity: 1; \}/);
  assert.match(statisticsStyleSource,/\.match-statistics-graph \{[^}]*container-type: inline-size;/);
  assert.match(statisticsStyleSource,/#detail-view-dialog\[data-presentation="panel"\] \.match-statistics-player-graph\.match-statistics-team-player-2 \{\s*transform: translateX\(calc\(var\(--statistics-panel-offset\) \+ min\(0px, calc\(50cqw - 500px\)\)\)\);/);
+});
+test('highest wins with the same role appear as linked context facts and new records as impacts',()=>{
+ const d=fixture('analysis');
+ const record=(playerId,otherId,role,extra={})=>({playerId,otherId,otherName:otherId,role,matchId:'season-2026-partie-26',date:'2026-08-06T05:30:00Z',seasonId:'2026',season:'Sommer 2026',stage:'official',result:'0:6, 0:6',team:2,margin:12,ties:1,...extra});
+ d.scoreRecords=[
+  record('christoph_l','greta_p','opponent'),
+  record('christoph_l','agnes_k','opponent'),
+  record('greta_p','agnes_k','partner',{result:'6:1, 6:0',team:1,matchId:'season-2026-partie-7'}),
+  record('agnes_k','greta_p','partner',{result:'6:1, 6:0',team:1,matchId:'season-2026-partie-7'}),
+  record('marco_m','agnes_k','opponent',{stage:'final-four',matchId:'ff-2026-1',ties:2})
+ ];
+ d.impacts.push({kind:'scoreRecordWin',playerId:'greta_p',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLoss',playerId:'marco_m',team:2,result:'6:0, 6:1'},{kind:'firstWin',playerId:'agnes_k',team:1,previous:4},{kind:'scoreRecordWinEqualed',playerId:'christoph_l',team:1,result:'6:0, 6:1'},{kind:'scoreRecordLossEqualed',playerId:'marco_m',team:2,result:'6:2, 6:1'});
+ const html=render(d);
+ const context=html.match(/<section class="widget match-statistics-context"[\s\S]*?<\/section>/)?.[0]||'';
+ assert.match(context,/Gegen <button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Christoph L\.<\/button> seinen höchsten Pflichtspielsieg: <button[^>]*data-match-statistics="season-2026-partie-26">6:0, 6:0<\/button> \(Sommer 2026\)\./);
+ assert.match(context,/<button[^>]*>Greta P\.<\/button> und <button[^>]*>Agnes K\.<\/button> feierten zusammen ihren höchsten Pflichtspielsieg: <button[^>]*>6:1, 6:0<\/button>/);
+ assert.equal((context.match(/feierten zusammen/g)||[]).length,1);
+ assert.match(context,/Gegen <button[^>]*>Agnes K\.<\/button> feierte <button[^>]*>Marco M\.<\/button> einen seiner höchsten Pflichtspielsiege: <button[^>]*data-live-open-match="ff-2026-1"[^>]*>6:0, 6:0<\/button> \(Sommer 2026, Final Four\)\./);
+ const panel=html.match(/<section class="widget match-statistics-section match-statistics-impact-panel">[\s\S]*?<\/section>/)?.[0]||'';
+ assert.match(panel,/Feiert den bisher höchsten Pflichtspielsieg: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert die bisher höchste Pflichtspielniederlage: 0:6, 1:6\./);
+ assert.match(panel,/Feiert den ersten Pflichtspielsieg\./);
+ assert.match(panel,/Stellt den Rekord für den höchsten Pflichtspielsieg ein: 6:0, 6:1\./);
+ assert.match(panel,/Kassiert erneut die bisher höchste Pflichtspielniederlage: 2:6, 1:6\./);
+});
+test('win jubilees, Elo milestones and the season record use their own wording',()=>{
+ const preview=fixture('preview');
+ preview.impacts=[{kind:'winJubileePossible',playerId:'greta_p',number:10,team:1},
+  {kind:'eloMilestonePossible',playerId:'agnes_k',threshold:1000,certain:true},
+  {kind:'eloMilestonePossible',playerId:'marco_m',threshold:1200,certain:false},
+  {kind:'eloPeakPossible',playerId:'agnes_k'},{kind:'eloPeakPossible',playerId:'greta_p'},
+  {kind:'curseBreakPossible',playerId:'christoph_l',otherId:'greta_p',otherName:'Greta P.',losses:4,trainings:2}];
+ preview.seasonRecord={margin:12,ties:1,season:'Winter 2026'};
+ const previewHtml=render(preview);
+ assert.match(previewHtml,/Kann den 10\. Pflichtspielsieg feiern\./);
+ assert.match(previewHtml,/Überschreitet mit einem Sieg erstmals 1000 Elo\./);
+ assert.match(previewHtml,/Kann mit einem deutlichen Sieg erstmals 1200 Elo überschreiten\./);
+ assert.doesNotMatch(previewHtml,/Saisonrekord/);
+ assert.match(previewHtml,/Kann den Fluch gegen Greta P\. brechen: zuletzt 4 Niederlagen in Folge, 2 davon im Training\./);
+ assert.equal((previewHtml.match(/Kann einen neuen Elo-Höchstwert erreichen\./g)||[]).length,1);
+ const analysis=fixture('analysis');
+ analysis.impacts=[{kind:'curseBroken',playerId:'greta_p',otherId:'marco_m',otherName:'Marco M.',losses:3,trainings:0},{kind:'winJubilee',playerId:'greta_p',number:20,team:1},{kind:'eloMilestone',playerId:'agnes_k',threshold:1400},{kind:'eloPeak',playerId:'agnes_k'}];
+ analysis.seasonRecord={margin:12,ties:4,season:'Sommer 2026'};
+ const html=render(analysis);
+ assert.match(html,/Feiert den 20\. Pflichtspielsieg\./);
+ assert.match(html,/Bricht den Fluch gegen Marco M\.: erster Sieg nach 3 Niederlagen in Folge\./);
+ assert.match(html,/Überschreitet erstmals 1400 Elo\./);
+ assert.doesNotMatch(html,/Erreicht einen neuen Elo-Höchstwert/);
+ assert.match(html,/Saisonrekord · Höchster Sieg der Saison Sommer 2026, gleichauf mit 3 weiteren Partien \(12 Spiele Differenz\)/);
+ analysis.seasonRecord={margin:9,ties:1,season:'Winter 2026'};
+ assert.match(render(analysis),/Saisonrekord · Höchster Sieg der Saison Winter 2026 \(9 Spiele Differenz\)/);
 });

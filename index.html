@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="mask-icon" href="data/safari-pinned-tab.svg" color="#d4f53a">
   <link rel="manifest" href="manifest.webmanifest?v=2026-11-03-timeless">
-  <link rel="stylesheet" href="branding/og-design.css?v=6370197ff1">
+  <link rel="stylesheet" href="branding/og-design.css?v=aa66e7b04e">
   <script>
     // Browser laden CSS-Masken von file:// nicht; lokal geöffnet werden die Firmenlogos daher ohne Maske gezeigt.
     if (location.protocol === 'file:') document.documentElement.classList.add('is-file-protocol');
@@ -43,10 +43,10 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-11-27-menu-outline-merge">
+  <link rel="stylesheet" href="style.css?v=2026-12-13-mobile-widget-padding">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
   <link rel="stylesheet" href="account.css?v=2026-12-16-absences">
-  <link rel="stylesheet" href="court-availability.css?v=2026-11-27-outlook-alerts">
+  <link rel="stylesheet" href="court-availability.css?v=2026-12-16-planning">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
     (function () {
@@ -61,28 +61,29 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="match-statistics.css?v=2026-11-19-muted-inputs">
+  <link rel="stylesheet" href="match-statistics.css?v=2026-12-02-ranking-name-weight">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
+  <script defer src="js/web-analytics.js?v=2026-12-13-ohne-cloudflare"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-11-19-joni-alias"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
-  <script defer src="js/season-routing.js?v=2026-11-19-short-match-anchors"></script>
+  <script defer src="js/season-routing.js?v=2026-12-02-test-season-posters"></script>
   <script defer src="data/training-matches.js"></script>
-  <script defer src="data/info.js?v=2026-11-18-training-hall-code"></script>
+  <script defer src="data/info.js?v=2026-12-09-booking-inbox"></script>
   <script defer src="data/supabase-config.js"></script>
   <script defer src="js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="js/global-actions.js?v=2026-10-20-speed-dial-player"></script>
+  <script defer src="js/global-actions.js?v=2026-12-02-league-header-pickers"></script>
   <script defer src="js/tipp-invitation.js?v=2026-10-27-first-visit"></script>
   <script defer src="js/whats-new.js?v=2026-10-30-mobile-page"></script>
   <script defer src="js/elo-forecast.js?v=2026-11-04-elo-chain"></script>
   <script defer src="js/score-input.js?v=2026-09-22-unified-score-counters"></script>
-  <script defer src="js/table-core.js?v=2026-10-30-diff-zero"></script>
+  <script defer src="js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="js/live-ticker.js?v=2026-11-11-match-parts-3b"></script>
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-12-16-absences"></script>
-  <script defer src="js/home-matchday.js?v=2026-11-12-two-line-court"></script>
+  <script defer src="js/home-matchday.js?v=2026-12-10-poster-footer"></script>
   <script defer src="js/account.js?v=2026-12-16-absences"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
@@ -91,14 +92,14 @@
   <script defer src="js/match-history.js?v=2026-11-16-editor-columns"></script>
   <script defer src="js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="js/match-court.js?v=2026-11-18-court-separator"></script>
-  <script defer src="js/match-statistics.js?v=2026-11-18-court-separator"></script>
+  <script defer src="js/match-statistics.js?v=2026-12-12-tipp-detail-panel"></script>
   <script defer src="js/loading-animation.js?v=2026-11-09-padel-loader"></script>
   <script defer src="js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
   <script defer src="js/prediction-badge.js?v=2026-11-19-open-tips"></script>
   <script defer src="js/site-search-core.js?v=2026-11-19-inline-modus-search"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
-  <script defer src="js/site-search.js?v=2026-11-26-selection-motion"></script>
-  <script defer src="js/app.js?v=2026-11-27-standalone-text-links"></script>
+  <script defer src="js/site-search.js?v=2026-11-30-tab-links"></script>
+  <script defer src="js/app.js?v=2026-12-12-tipp-detail-panel"></script>
   <script defer src="js/press-feedback.js?v=2026-11-27-filter-buttons"></script>
 </head>
 <body>
@@ -110,20 +111,16 @@
       <div class="context-actions global-actions" id="global-actions" data-global-actions>
         <button class="global-actions-dismiss" type="button" data-global-actions-dismiss aria-label="Schnellzugriffe schließen" tabindex="-1"></button>
         <div class="global-actions-list" id="global-actions-list" data-global-actions-list>
-          <button class="secondary-button secondary-button--with-icon global-action global-action--live" id="live-ticker-link" type="button" data-live-open-active data-global-action data-global-action-close hidden><span class="global-action-icon" aria-hidden="true">●</span><span>LIVE</span></button>
           <button class="secondary-button secondary-button--with-icon global-action" id="whats-new-button" type="button" hidden aria-haspopup="dialog" aria-controls="whats-new-dialog" data-global-action data-global-action-close>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 3.5 11.6 8 16 9.5 11.6 11 10 15.5 8.4 11 4 9.5 8.4 8Z"/><path d="M17.5 13.5 18.3 15.7 20.5 16.5 18.3 17.3 17.5 19.5 16.7 17.3 14.5 16.5 16.7 15.7Z"/></svg>
             <span class="whats-new-button-label">Was ist neu?</span>
             <span class="whats-new-button-dot" aria-hidden="true"></span>
           </button>
+          <button class="secondary-button secondary-button--with-icon global-action global-action--live" id="live-ticker-link" type="button" data-live-open-active data-global-action data-global-action-close hidden><span class="global-action-icon" aria-hidden="true">●</span><span>LIVE</span></button>
           <a class="secondary-button secondary-button--icon global-action" id="external-game-link" href="https://lw-ux.github.io/PadelPong/" target="_blank" rel="noopener" aria-label="PadelPong in neuem Tab öffnen" title="PadelPong" data-global-action data-global-action-close>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l3 3 1 8-3 1-4-4h-4l-4 4-3-1 1-8z"/><path d="M7 9v5m-2.5-2.5h5M16 10h.01M18 13h.01"/></svg>
             <span class="global-action-label">PadelPong</span>
           </a>
-          <button class="secondary-button secondary-button--with-icon global-action site-search-trigger" type="button" data-site-search-open data-global-action data-global-action-close aria-label="Suchen" aria-haspopup="dialog" aria-controls="site-search-dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
-          </button>
           <a class="secondary-button secondary-button--with-icon global-action" id="tipp-link" href="tipp/" aria-label="PadelTipp öffnen" title="PadelTipp" data-global-action data-global-action-close>
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
@@ -132,24 +129,16 @@
             <span class="global-action-label">PadelTipp</span>
             <span class="auth-task-badge" data-open-predictions-count aria-hidden="true" hidden></span>
           </a>
-          <div class="season-picker" id="season-picker">
-            <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false">
-              <span class="season-picker-trophy" aria-hidden="true">
-                <svg viewBox="0 0 28 32" role="presentation" focusable="false">
-                  <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
-                  <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
-                  <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
-                </svg>
-              </span>
-              <span id="season-picker-label">Wi26</span>
-            </button>
-            <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
-          </div>
-          <button class="primary-button auth-button global-action" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close>
+          <button class="secondary-button secondary-button--with-icon global-action site-search-trigger" type="button" data-site-search-open data-global-action data-global-action-close aria-label="Suchen" aria-haspopup="dialog" aria-controls="site-search-dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+            <span class="site-search-trigger-label">Suchen</span><kbd>⌘ K</kbd>
+          </button>
+          <button class="primary-button auth-button global-action is-auth-pending" id="auth-button" type="button" data-auth-open data-global-action data-global-action-close aria-label="Konto öffnen">
             <svg class="auth-user-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"/>
             </svg>
-            <span class="auth-button-label">Login</span>
+            <span class="auth-button-label" hidden></span>
+            <span class="auth-task-badge" hidden></span>
           </button>
         </div>
         <button class="global-actions-toggle" type="button" data-global-actions-toggle aria-expanded="false" aria-controls="global-actions-list" aria-label="Schnellzugriffe öffnen">
@@ -170,13 +159,28 @@
             </button>
             <div class="viewer-combobox">
               <button class="secondary-button secondary-button--dropdown" type="button" data-viewer-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="viewer-menu">
-                <span class="viewer-label-full" id="viewer-label-full">Spieler auswählen</span>
+                <span class="sr-only">Spieler</span>
+                <span class="viewer-label-full" id="viewer-label-full">Auswählen</span>
                 <span class="viewer-label-short" id="viewer-label-short">Auswählen</span>
               </button>
               <input class="viewer-search-input" id="viewer-search-input" type="search" data-viewer-search role="combobox" aria-label="Spieler suchen" aria-controls="viewer-menu" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Suchen …" disabled>
             </div>
           </div>
           <div class="picker-menu" id="viewer-menu" role="listbox"></div>
+        </div>
+        <div class="season-picker" id="season-picker">
+          <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="season-menu" aria-labelledby="season-picker-caption season-picker-label">
+            <span class="sr-only" id="season-picker-caption">Saison</span>
+            <span class="season-picker-trophy" aria-hidden="true">
+              <svg viewBox="0 0 28 32" role="presentation" focusable="false">
+                <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
+                <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
+                <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
+              </svg>
+            </span>
+            <span id="season-picker-label">Wi26</span>
+          </button>
+          <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
         </div>
       </div>
     </div>
@@ -197,27 +201,30 @@
   <!-- START -->
   <section id="start" class="section active">
     <section class="home-season-podium" id="home-season-podium" aria-labelledby="home-season-podium-title" hidden></section>
+    <section class="home-match-posters" id="home-match-posters" aria-labelledby="home-match-posters-title" hidden>
+      <header class="home-match-posters-header"><h2 id="home-match-posters-title">Heute auf dem Court</h2></header>
+      <div data-home-match-posters></div>
+    </section>
     <div class="home-grid">
       <div class="home-main">
-        <section class="widget home-matchday" id="home-matchday" aria-labelledby="home-matchday-title" hidden></section>
         <article class="widget home-announcement" id="home-announcement" hidden></article>
         <article class="widget home-notice" hidden>
           <button class="home-notice-close" type="button" data-dismiss-notice aria-label="Hinweisbanner schließen">×</button>
           <h3>Jetzt auch als App!</h3>
           <p class="home-notice-text">Diese Webseite auf dem Handy öffnen, im Browser-Menü auf Teilen drücken und zum Home-Bildschirm hinzufügen. Name vergeben, speichern und schon ist die App auf dem Handy für uneingeschränkten Zugriff.</p>
         </article>
-        <article class="widget-articles">
+        <section class="widget-articles">
           <div id="home-articles">
-            <div class="loading-skeleton skeleton-article skeleton-article-large" aria-hidden="true">
-              <span class="skeleton-line skeleton-line-kicker"></span>
-              <span class="skeleton-line skeleton-line-title"></span>
-              <span class="skeleton-line"></span>
-              <span class="skeleton-line"></span>
-              <span class="skeleton-line skeleton-line-medium"></span>
+            <div class="article-card loading-skeleton skeleton-article" aria-hidden="true">
+              <span class="skeleton-article-masthead"></span>
+              <span class="skeleton-article-meta"></span>
+              <span class="skeleton-article-title"></span>
+              <span class="skeleton-article-line"></span>
+              <span class="skeleton-article-line"></span>
+              <span class="skeleton-article-line"></span>
             </div>
           </div>
-          <button class="text-link" data-nav-target="infos">Zum PadelPost-Archiv</button>
-        </article>
+        </section>
       </div>
 
       <div class="home-side">
@@ -231,15 +238,31 @@
         <article class="widget">
           <h3>Top 4 · Ligaphase</h3>
           <div id="home-ranking" class="loading-skeleton skeleton-ranking" aria-hidden="true">
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
+            </div>
           </div>
-          <div class="home-widget-links">
+          <div class="heading-row heading-row--between">
             <button class="text-link" data-nav-target="rangliste">Zur Rangliste</button>
-            <div class="hint home-widget-note" id="home-calculator-link">
-              <span>Prognose wagen?</span>
+            <div class="hint" id="home-calculator-link">
+              Prognose wagen?
               <button class="text-link" data-nav-target="rechner">Zum Rechner</button>
             </div>
           </div>
@@ -248,17 +271,61 @@
         <article class="widget">
           <h3>Nächste Partien</h3>
           <div id="home-next-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="match-prob"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
           </div>
           <button class="text-link" data-nav-target="partien">Zum Spielplan</button>
         </article>
 
         <article class="widget">
           <h3>Letzte Partien</h3>
-          <div id="home-recent-matches" class="loading-skeleton skeleton-match-list" aria-hidden="true">
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
-            <div class="skeleton-match-card"><span></span><span></span><span></span><span></span></div>
+          <div id="home-recent-matches" class="played-match-list loading-skeleton skeleton-match-list" aria-hidden="true">
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
+            <div class="mini-match-row match-card skeleton-match-card">
+              <div class="mini-match-meta match-meta"><span></span></div>
+              <div class="mini-match-grid">
+                <div class="mini-match-team mini-match-team-1 match-team"><span></span><span></span></div>
+                <div class="mini-match-status"><div class="score"><span></span></div></div>
+                <div class="mini-match-team mini-match-team-2 match-team"><span></span><span></span></div>
+              </div>
+            </div>
           </div>
           <button class="text-link" data-nav-target="partien">Zum Spielplan</button>
         </article>
@@ -266,15 +333,31 @@
         <article class="widget">
           <h3>Top 4 · Tipprangliste</h3>
           <div id="home-prediction-ranking" class="loading-skeleton skeleton-ranking" aria-hidden="true" aria-live="polite">
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
-            <div class="skeleton-ranking-row"><span></span><span></span><span></span></div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
+            <div class="mini-rank-row skeleton-ranking-row">
+              <span class="rank-position"></span>
+              <span class="mini-rank-name"></span>
+              <span class="rank-score"></span>
+            </div>
           </div>
-          <a class="text-link" id="home-prediction-ranking-link" href="tipp/#tippuebersicht">Zur Tipprangliste</a>
+          <a class="text-link" id="home-prediction-ranking-link" href="tipp/index.html?bereich=tippuebersicht">Zur Tipprangliste</a>
         </article>
 
-        <article class="widget">
+        <article class="widget home-short-info-widget">
           <div class="eyebrow">Kurzinfos</div>
           <h2>So funktioniert die Liga</h2>
           <ul id="home-short-info" class="clean-list loading-skeleton skeleton-short-info" aria-hidden="true">
@@ -513,6 +596,7 @@
               </tr>
             </thead>
             <tbody id="all-time-ranking-body"></tbody>
+            <tbody id="all-time-ranking-sizing" aria-hidden="true" inert></tbody>
           </table>
         </div>
         <div class="sh-meta ranking-note table-note" id="all-time-ranking-note">Sortierung: Punkte · Spiel-Differenz · gewonnene Spiele</div>
@@ -527,7 +611,7 @@
   <section id="partien" class="section">
     <div class="match-statistics-split-layout" id="match-statistics-split-layout">
       <div class="match-statistics-list-pane" id="match-statistics-list-pane">
-        <div id="final-four-spielplan" hidden></div>
+        <div id="final-four-spielplan" class="played-match-list" hidden></div>
         <div class="sh sh-with-control">
           <div class="heading-row">
             <h2 id="partien-title">Partien</h2>
@@ -543,7 +627,7 @@
             <button type="button" data-match-scope="mine">Meine</button>
           </div>
         </div>
-        <div id="spielplan"></div>
+        <div id="spielplan" class="played-match-list"></div>
       </div>
       <aside class="match-statistics-panel-host" id="match-statistics-panel-host" aria-label="Geöffnete Partie oder geöffnetes Spielerprofil"></aside>
     </div>
@@ -799,7 +883,11 @@
           </button>
           <div class="player-profile-identity">
             <h2 id="player-profile-name"></h2>
-            <span class="player-profile-company" id="player-profile-company" role="img" hidden></span>
+            <div class="player-profile-meta" id="player-profile-meta" hidden>
+              <span class="player-profile-company" id="player-profile-company" role="img" hidden></span>
+              <span class="player-profile-handedness" id="player-profile-handedness" hidden></span>
+              <span class="player-profile-racket" id="player-profile-racket" hidden></span>
+            </div>
           </div>
           <div class="player-profile-achievements" id="player-profile-achievements" hidden></div>
         </div>
@@ -1081,25 +1169,36 @@
           <div class="auth-message" data-absence-message role="status"></div>
           <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
         </section>
-        <div class="account-settings-mail">
+                <div class="account-settings-group">
           <h3>E-Mail-Benachrichtigungen</h3>
           <label class="account-setting-row">
-            <span><strong>Ergebnis eintragen</strong><small>Erinnerung 5 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
+            <span><strong>Ergebnis eintragen</strong><small>Erinnerung 3 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
             <input type="checkbox" role="switch" data-email-notification="resultEntry" checked>
           </label>
           <label class="account-setting-row">
-            <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 4 Stunden nach einem offenen Ergebnisvorschlag, den du bestätigen kannst.</small></span>
+            <span><strong>Ergebnis bestätigen</strong><small>Erinnerung 2 Stunden nach dem Eintragen eines Ergebnisses, das du bestätigen kannst.</small></span>
             <input type="checkbox" role="switch" data-email-notification="resultConfirmation" checked>
           </label>
           <label class="account-setting-row">
             <span><strong>Tipp abgeben</strong><small>Erinnerung 24 Stunden vor einer tippbaren Partie, wenn dein Tipp noch fehlt.</small></span>
             <input type="checkbox" role="switch" data-email-notification="predictionReminder" checked>
           </label>
+          <label class="account-setting-row" hidden>
+            <span><strong>Hallencode per E-Mail</strong><small>Hallencode rund eine Stunde vor deiner Partie oder deinem Training mit verknüpfter Hallenbuchung. Ändert sich der Code, bekommst du eine Aktualisierung.</small></span>
+            <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
+          </label>
+        </div>
+        <section class="account-settings-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
+          <h3 id="account-calendar-title">Kalender</h3>
           <label class="account-setting-row">
             <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
             <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
           </label>
-        </div>
+          <label class="account-setting-row" hidden>
+            <span><strong>15 Minuten Duschpause</strong><small>Hängt bei künftigen Kalendereinträgen für Partien und Trainings 15 Minuten ans Ende.</small></span>
+            <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
+          </label>
+        </section>
         <div class="account-settings-design" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
           <div class="account-branding-heading">
             <h3 id="account-branding-title">Design</h3>
@@ -1123,14 +1222,24 @@
           <section class="widget account-section" id="open-results-section">
             <div class="heading-row heading-row--center heading-row--between account-section-heading">
               <h2 class="sh-title-with-help">Partienübersicht
-                <span class="th-help-wrap account-games-help">
-                  <span class="help-icon" tabindex="0" role="button" aria-label="Partienübersicht erklären" aria-describedby="account-games-help" aria-expanded="false" data-help-tooltip-anchor>?</span>
-                  <span class="help-tooltip" id="account-games-help" role="tooltip">
+                <span class="th-help-wrap account-booking-help">
+                  <button class="help-icon" type="button" aria-label="Partienübersicht erklären" popovertarget="account-games-help">?</button>
+                  <span class="help-tooltip account-booking-help-panel" id="account-games-help" role="group" aria-label="Hilfe zur Partienübersicht" popover>
                     <span class="help-block">Hier siehst du alle deine eigenen Liga- und Trainingspartien, sortiert nach dem, was als Nächstes zu tun ist.</span>
                     <span class="help-block"><strong>Terminieren</strong>Bei einer geplanten Partie Datum und Uhrzeit wählen und „Terminieren“ klicken. Über „Termin ändern“ oder „Termin löschen“ passt du ihn später an.<br>Dabei werden automatisch die Schläger gebucht und der Outlook-Termin verschickt.</span>
                     <span class="help-block"><strong>Ergebnis eintragen</strong>Nach der Partie die Sätze eintragen, den tatsächlichen Partiezeitpunkt prüfen und „Zur Bestätigung senden“ klicken.</span>
                     <span class="help-block"><strong>Bestätigen</strong>Ergebnisse des anderen Teams stehen unter „Zu bestätigen“. Stimmt es, klickst du „Ergebnis bestätigen“, sonst „Alternative eingeben“. Ohne Reaktion gilt ein Vorschlag nach 48 Stunden als bestätigt.</span>
-                    <span class="help-block"><strong>Training</strong>Für einen zukünftigen Termin genügen Datum, Uhrzeit und vier Teilnehmer. Nach dem Termin ergänzt du Paarungen, Formate und Ergebnisse und sendest sie zur Bestätigung. Trainings zählen nicht für Rangliste und Elo.</span>
+                    <span class="help-block"><strong>Training</strong>Für einen zukünftigen Termin genügen Datum, Uhrzeit und vier Teilnehmer. Nach dem Termin ergänzt du Paarungen, Formate und Ergebnisse und sendest sie zur Bestätigung. Trainings zählen nicht für Rangliste und Elo.
+                      Leite die ursprüngliche Playtomic-Buchungsbestätigung an
+                      <span class="booking-email">
+                        <span data-booking-email>buchungen@kiroimyon.resend.app</span>
+                        <button class="booking-email-copy" type="button" data-booking-email-copy aria-label="Buchungsadresse kopieren">
+                          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                        </button>
+                      </span>
+                      weiter, um die Platzbuchung mit deinem Trainingstermin zu verknüpfen. Füge bei einer Hallenbuchung zusätzlich Headsquare United in Playtomic als Mitspieler hinzu, damit der Hallencode auf der Webseite angezeigt werden kann.
+                      <span class="booking-email-status" data-booking-email-status role="status"></span>
+                    </span>
                   </span>
                 </span>
               </h2>
@@ -1146,30 +1255,51 @@
               <button type="button" class="active" data-account-result-scope="relevant" aria-pressed="true">Relevant</button>
               <button type="button" data-account-result-scope="all" aria-pressed="false">Alle</button>
             </div>
-            <div class="match-group" id="training-form-group" data-training-form-group hidden>
-              <h3>
-                <span class="th-help-wrap">Training
-                  <span class="help-icon" tabindex="0" aria-label="Training eintragen erklären">?</span>
-                  <span class="help-tooltip"><span class="help-block">Wähle Datum, Uhrzeit und vier verschiedene Teilnehmer.</span><span class="help-block">Liegt der Termin in der Zukunft, wird das Training ohne Ergebnis terminiert.</span><span class="help-block">Nach dem Termin kannst du Paarungen, Ergebnisformate und Satzstände ergänzen.</span></span>
-                </span>
-              </h3>
-              <form class="training-form" id="training-form" hidden>
-                <input type="hidden" name="courtBookingId" value="">
-                <div class="training-form-meta">
-                  <label><span>Datum</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="playedOn" required></span></label>
-                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="displayTime"></span></div>
+            <div>
+              <div id="training-form-group" data-training-form-group inert>
+                <div class="match-group">
+                  <h3>
+                    <span class="th-help-wrap account-booking-help">Training
+                      <button class="help-icon" type="button" aria-label="Training eintragen erklären" popovertarget="account-training-help">?</button>
+                      <span class="help-tooltip account-booking-help-panel" id="account-training-help" role="group" aria-label="Hilfe zum Training" popover>
+                        <span class="help-block">Wähle Datum, Uhrzeit und vier verschiedene Teilnehmer.</span>
+                        <span class="help-block">Liegt der Termin in der Zukunft, wird das Training ohne Ergebnis terminiert.</span>
+                        <span class="help-block">Nach dem Termin kannst du Paarungen, Ergebnisformate und Satzstände ergänzen.</span>
+                        <span class="help-block">Leite die ursprüngliche Playtomic-Buchungsbestätigung an
+                          <span class="booking-email">
+                            <span data-booking-email>buchungen@kiroimyon.resend.app</span>
+                            <button class="booking-email-copy" type="button" data-booking-email-copy aria-label="Buchungsadresse kopieren">
+                              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                            </button>
+                          </span>
+                          weiter, um die Platzbuchung mit deinem Trainingstermin zu verknüpfen. Füge bei einer Hallenbuchung zusätzlich Headsquare United in Playtomic als Mitspieler hinzu, damit der Hallencode auf der Webseite angezeigt werden kann.
+                          <span class="booking-email-status" data-booking-email-status role="status"></span>
+                        </span>
+                      </span>
+                    </span>
+                  </h3>
+                  <form class="training-form" id="training-form">
+                    <input type="hidden" name="courtBookingId" value="">
+                    <div class="training-form-meta">
+                      <label><span>Datum</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="playedOn" required></span></label>
+                      <div class="schedule-time-label" role="group" aria-label="Uhrzeit"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="displayTime"></span></div>
+                    </div>
+                    <div class="racket-check" data-racket-check role="status" aria-live="polite" hidden></div>
+                    <div class="training-player-fields" id="training-player-fields" data-training-player-fields></div>
+                    <div class="training-result-fields" data-training-result-fields hidden>
+                      <div class="training-rounds" id="training-rounds" data-training-rounds></div>
+                      <button class="secondary-button" type="button" data-training-round-add>Weitere Paarung</button>
+                    </div>
+                    <div class="auth-message training-message" data-training-message role="status" aria-live="polite"></div>
+                    <div class="training-form-actions">
+                      <button class="secondary-button" type="button" data-court-training-open hidden>Freie Plätze prüfen</button>
+                      <button class="primary-button" type="submit">Training speichern</button>
+                    </div>
+                  </form>
                 </div>
-                <div class="racket-check" data-racket-check role="status" aria-live="polite" hidden></div>
-                <div class="training-player-fields" id="training-player-fields" data-training-player-fields></div>
-                <div class="training-result-fields" data-training-result-fields hidden>
-                  <div class="training-rounds" id="training-rounds" data-training-rounds></div>
-                  <button class="secondary-button" type="button" data-training-round-add>Weitere Paarung</button>
-                </div>
-                <div class="auth-message training-message" data-training-message role="status" aria-live="polite"></div>
-                <button class="primary-button" type="submit">Training speichern</button>
-              </form>
+              </div>
+              <div class="account-task-list prediction-match-list" id="result-task-list"></div>
             </div>
-            <div class="account-task-list prediction-match-list" id="result-task-list"></div>
           </section>
         </div>
       </div>

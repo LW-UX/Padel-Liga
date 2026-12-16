@@ -1,5 +1,6 @@
 (function () {
   const TIME_ZONE = 'Europe/Berlin';
+  const POSTER_MINUTES_AFTER_START = 75;
   const dayFormatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
   });
@@ -8,6 +9,9 @@
   });
   let currentData = null;
   let dayTimer = null;
+  let publicSeason = null;
+  let visiblePosters = new Set();
+  let renderedDay = dateKey(new Date());
 
   function escapeHtml(value) {
     return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -19,95 +23,150 @@
     return `${parts.year}-${parts.month}-${parts.day}`;
   }
 
-  function getEntries(data, now = new Date()) {
-    const playerId = data?.profile?.player_id;
-    if (!data?.ready || !data.session?.user?.id || data.profile?.id !== data.session.user.id
-      || !playerId || !['player', 'admin'].includes(data.profile.app_role)) return [];
-
+  function getPosters(season, now) {
+    if (!season) return [];
     const today = dateKey(now);
-    const matches = (data.resultTasks || []).flatMap(task => {
-      const at = new Date(task.match_at);
-      const ownTeam = (task.match_players || []).find(member => member.player_id === playerId)?.team;
-      if (![1, 2].includes(Number(ownTeam)) || task.task_type !== 'enter'
-        || !Number.isFinite(at.getTime()) || dateKey(at) !== today) return [];
-      const partner = task.match_players.find(member => Number(member.team) === Number(ownTeam) && member.player_id !== playerId);
-      const opponents = task.match_players.filter(member => Number(member.team) !== Number(ownTeam));
-      const booking = (data.courtBookings || []).find(item => item.match_id === task.match_id
-        && Date.parse(item.starts_at) === at.getTime());
-      return [{
-        id: task.match_id, kind: 'match', time: timeFormatter.format(at), sortTime: timeFormatter.format(at),
-        label: data.getMatchLabel(task), season: task.season_label,
-        partner: partner ? data.getPlayerName(partner.player_id) : '',
-        opponents: opponents.map(member => data.getPlayerName(member.player_id)),
-        court: booking?.court_name || '',
-        hallBooking: booking && /(?:^|\s)H[1-4]$/i.test(String(booking.court_name || '').trim())
-          && Date.parse(booking.ends_at) > now.getTime() ? booking : null
-      }];
-    });
-    const trainings = (data.trainingTasks || []).flatMap(task => {
-      if (task.status !== 'scheduled' || task.played_on !== today
-        || !task.player_ids?.includes(playerId) || !/^\d{2}:\d{2}/.test(task.display_time || '')) return [];
-      const time = task.display_time.slice(0, 5);
-      const booking = (data.courtBookings || []).find(item => String(item.training_session_id) === String(task.session_id)
-        && dateKey(new Date(item.starts_at)) === today && timeFormatter.format(new Date(item.starts_at)) === time);
-      return [{
-        id: task.session_id, kind: 'training', time, sortTime: time,
-        label: 'Training', participants: task.player_ids.filter(id => id !== playerId)
-          .map(id => data.getPlayerName(id, task.guest_names, task.player_ids)),
-        court: booking?.court_name || '',
-        hallBooking: booking && /(?:^|\s)H[1-4]$/i.test(String(booking.court_name || '').trim())
-          && Date.parse(booking.ends_at) > now.getTime() ? booking : null
-      }];
-    });
-    return [...matches, ...trainings].sort((left, right) => left.sortTime.localeCompare(right.sortTime));
+    const time = now.getTime();
+    const matches = season.matches
+      .filter(match => match.type === 'season' && match.matchAt && !match.cancelledAt && match.sieger == null
+        && match.team1.playerIds.length === 2 && match.team2.playerIds.length === 2)
+      .map(match => ({ item: match, key: `match:${match.id}`, start: new Date(match.matchAt) }));
+    const trainings = (season.trainings || [])
+      .filter(training => training.sessionId && training.participants.length === 4)
+      .map(training => ({ item: training, key: `training:${training.sessionId}`, training: true,
+        start: new Date(season.getTrainingTimestamp(training)) }));
+    return [...matches, ...trainings].flatMap(poster => {
+      const { start } = poster;
+      const expiresAt = start.getTime() + POSTER_MINUTES_AFTER_START * 60_000;
+      if (!(expiresAt > time) || dateKey(start) !== today) return [];
+      return [{ ...poster, expiresAt }];
+    }).sort((left, right) => left.start - right.start);
   }
 
-  function renderEntry(entry) {
-    const matchup = entry.kind === 'training'
-      ? `<strong>Du trainierst mit</strong><p>${entry.participants.map(escapeHtml).join(' &amp; ')}</p>`
-      : `<strong>Du${entry.partner ? ` &amp; ${escapeHtml(entry.partner)}` : ''}</strong><p>gegen ${entry.opponents.map(escapeHtml).join(' &amp; ')}</p>`;
-    // Mobil steht der Platz in einer eigenen Zeile unter dem Ort.
-    const location = entry.kind === 'training' && !entry.court
-      ? 'Ort wie vereinbart'
-      : `Lucky Star Padel<span class="home-matchday-location-separator"> · </span><span class="home-matchday-court">${escapeHtml(entry.court || 'Platz noch offen')}</span>`;
-    return `<article class="home-matchday-entry match-card">
-      <div class="home-matchday-time"><span>${escapeHtml(entry.time)}</span><span>Uhr</span></div>
-      <div class="home-matchday-details">
-        <div class="match-meta">${[entry.season, entry.label].filter(Boolean).map(escapeHtml).join(' · ')}</div>
-        <div class="home-matchday-matchup">${matchup}</div>
-        <div class="home-matchday-location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span>${location}</span></div>
-        ${entry.hallBooking ? `<div class="hall-code" data-hall-code-surface="home" data-hall-code-${entry.kind === 'training' ? 'training' : 'match'}="${escapeHtml(entry.id)}" data-hall-code-booking="${entry.hallBooking.booking_id}" data-hall-code-until="${Date.parse(entry.hallBooking.ends_at)}" role="status" aria-live="polite" hidden></div>` : ''}
-      </div>
+  function renderPosterPlayer(player) {
+    const images = window.PadelPlayerImages;
+    const emoji = ['👨', '👩'].includes(player.profileEmoji) ? player.profileEmoji : '👤';
+    const name = escapeHtml(player.name);
+    const portrait = `<span class="home-match-poster-portrait" aria-hidden="true">
+      ${player.id ? `<img ${images.attributes(player.id)} alt="" decoding="async">` : ''}
+      <span${player.id ? images.fallbackAttribute(player.id) : ''}>${emoji}</span>
+    </span>`;
+    const content = `${portrait}<span class="home-match-poster-name">${name}</span>`;
+    return `<li class="home-match-poster-player">${player.id
+      ? `<button type="button" class="player-profile-link home-match-poster-profile" data-player-profile-id="${escapeHtml(player.id)}" aria-label="Profil von ${name} öffnen">${content}</button>`
+      : content}</li>`;
+  }
+
+  function renderPoster({ item, start, training, expiresAt }, players, data) {
+    const label = training ? 'Training' : escapeHtml(publicSeason.getMatchLabel(item));
+    const court = window.PadelMatchCourt.fullLabel(item);
+    const userId = data?.session?.user?.id;
+    const profile = userId && data.profile?.id === userId ? data.profile : null;
+    const playerId = profile?.player_id;
+    const isParticipant = playerId && (training
+      ? item.participants.some(person => !person.isGuest && person.id === playerId)
+      : [item.team1, item.team2].some(team => team.playerIds.includes(playerId)));
+    const action = training ? '' : isParticipant
+      ? '<button class="secondary-button" type="button" data-home-matchday-open>Zu meiner Partie</button>'
+      : publicSeason.renderAction(item);
+    let hallCode = '';
+    if (/^H[1-4]$/.test(window.PadelMatchCourt.shortLabel(item))) {
+      if (!userId) {
+        hallCode = '<div class="hall-code">Code: <button type="button" class="text-link hall-code-login" data-auth-open>Login</button></div>';
+      } else if (!training || profile?.app_role === 'admin' || (profile?.app_role === 'player' && isParticipant)) {
+        const subject = training ? `data-hall-code-training="${escapeHtml(item.sessionId)}"` : `data-hall-code-match="${escapeHtml(item.id)}"`;
+        hallCode = `<div class="hall-code" data-hall-code-surface="home-poster" ${subject} data-hall-code-court="${escapeHtml(court)}" data-hall-code-until="${expiresAt}" role="status" aria-live="polite" hidden></div>`;
+      }
+    }
+    const team = playerIds => `<ul class="home-match-poster-team" role="list">${playerIds.map(id => renderPosterPlayer(players.get(id))).join('')}</ul>`;
+    const participants = training
+      ? `<ul class="home-match-poster-training" role="list">${item.participants.map(person => renderPosterPlayer({
+        id: person.isGuest ? null : person.id,
+        name: person.displayName,
+        profileEmoji: person.isGuest ? null : players.get(person.id)?.profileEmoji
+      })).join('')}</ul>`
+      : `<div class="home-match-poster-matchup">
+          ${team(item.team1.playerIds)}
+          <span class="home-match-poster-vs" aria-hidden="true">VS</span><span class="sr-only">gegen</span>
+          ${team(item.team2.playerIds)}
+        </div>`;
+    return `<article class="home-match-poster" aria-label="${label}">
+      ${participants}
+      <footer class="home-match-poster-footer">
+        <div class="home-match-poster-meta">
+          <time datetime="${start.toISOString()}">${timeFormatter.format(start)} Uhr</time>
+          <span>${label}</span>
+          ${court ? `<span>${escapeHtml(court)}</span>` : ''}
+          ${hallCode}
+        </div>
+        ${action}
+      </footer>
     </article>`;
+  }
+
+  function setPublicSeason(season) {
+    if (publicSeason?.matches === season?.matches && publicSeason?.players === season?.players
+      && publicSeason?.trainings === season?.trainings) return;
+    publicSeason = season;
+    render(currentData);
+  }
+
+  function scheduleDayRefresh(now, nextExpiry) {
+    if (!publicSeason) return;
+    const today = dateKey(now);
+    const time = now.getTime();
+    const delay = Math.min(60_000 - time % 60_000, nextExpiry - time);
+    dayTimer = window.setTimeout(() => {
+      const currentTime = new Date();
+      if (currentTime.getTime() >= nextExpiry || dateKey(currentTime) !== today) {
+        render(currentData, currentTime);
+      } else {
+        scheduleDayRefresh(currentTime, nextExpiry);
+      }
+    }, delay);
+  }
+
+  function refreshHallCodes() {
+    void currentData?.onHallCodesRendered?.();
   }
 
   function render(data, now = new Date()) {
     currentData = data;
-    const target = document.getElementById('home-matchday');
+    const target = document.getElementById('home-match-posters');
     if (!target) return;
     window.clearTimeout(dayTimer);
-    const entries = getEntries(data, now);
-    target.hidden = !entries.length;
-    if (!entries.length) target.innerHTML = '';
-    else {
-      const format = options => new Intl.DateTimeFormat('de-DE', { timeZone: TIME_ZONE, ...options }).format(now);
-      target.innerHTML = `<header class="home-matchday-header">
-        <div class="home-matchday-date" aria-hidden="true"><span>${format({ month: 'short' }).replace('.', '')}</span><span>${format({ day: '2-digit' })}</span></div>
-        <div><div class="eyebrow">${format({ weekday: 'long' })} · ${entries.length === 1 ? 'Dein Termin' : `${entries.length} Termine`}</div><h2 id="home-matchday-title">Heute ist Spieltag</h2></div>
-      </header>
-      <div class="home-matchday-list">${entries.map(renderEntry).join('')}</div>
-      <button class="text-link" type="button" data-home-matchday-open>Zu meiner Partie</button>`;
+    const today = dateKey(now);
+    const dayChanged = publicSeason && renderedDay !== today;
+    if (publicSeason) renderedDay = today;
+    const posters = getPosters(publicSeason, now);
+    const players = new Map(posters.length ? publicSeason.players.map(player => [player.id, player]) : []);
+    target.hidden = !posters.length;
+    target.querySelector('[data-home-match-posters]').innerHTML = posters.map(item => renderPoster(item, players, data)).join('');
+    const keys = new Set(posters.map(poster => poster.key));
+    if (keys.size !== visiblePosters.size || [...keys].some(key => !visiblePosters.has(key))) {
+      visiblePosters = keys;
+      window.dispatchEvent(new Event('padel:home-matchday-changed'));
     }
-    void data?.onHallCodesRendered?.();
-    // Auch eine über Mitternacht geöffnete Startseite folgt dem Berliner Spieltag.
-    if (data?.session?.user && data.ready) dayTimer = window.setTimeout(() => render(currentData), 60_000);
+    if (dayChanged) window.dispatchEvent(new Event('padel:home-matchday-date-changed'));
+    refreshHallCodes();
+    scheduleDayRefresh(now, posters[0]?.expiresAt ?? Number.POSITIVE_INFINITY);
   }
 
   document.addEventListener('click', event => {
     if (event.target.closest('[data-home-matchday-open]')) window.PadelKonto?.openDialog();
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && currentData) render(currentData);
+    if (!document.hidden) render(currentData);
   });
-  window.PadelHomeMatchday = { render, getEntries };
+  document.addEventListener('error', event => {
+    const image = event.target;
+    if (!image.matches?.('.home-match-poster-portrait > img')) return;
+    image.hidden = true;
+    image.nextElementSibling.hidden = false;
+  }, true);
+  window.PadelHomeMatchday = {
+    render, setPublicSeason, refreshHallCodes,
+    showsMatch: id => visiblePosters.has(`match:${id}`),
+    showsTraining: id => visiblePosters.has(`training:${id}`)
+  };
 })();

@@ -81,6 +81,7 @@ test('all-time view ends with the points ranking and only counts regular league 
   assert.match(html, /class="all-time-ranking-profile-layout" id="all-time-ranking-profile-layout" data-all-time-statistic hidden/);
   assert.match(html, /class="all-time-ranking-profile-main" id="all-time-ranking-profile-main"/);
   assert.match(html, /id="all-time-ranking-profile-host" aria-label="Geöffnetes Spielerprofil"/);
+  assert.match(rankingMarkup, /<tbody id="all-time-ranking-sizing" aria-hidden="true" inert><\/tbody>/);
   assert.match(html, /id="all-time-ranking-body"/);
   assert.match(html, /id="all-time-ranking-view-toggle" aria-label="Ranglistenansicht"/);
   assert.doesNotMatch(
@@ -94,7 +95,7 @@ test('all-time view ends with the points ranking and only counts regular league 
   const renderer = app.match(/function renderAllTimeRanking\(\)[\s\S]*?(?=\nfunction getRankedPlayers)/)?.[0] || '';
   assert.doesNotMatch(renderer, /col-elo|col-form|col-winrate|col-draw-factor|getPlayerRankingExtras/);
   assert.match(renderer, /animateRankingRows\(body, '\.ranking-row', previousPositions\)/);
-  assert.match(renderer, /data-ranking-entry="\$\{escapeHtml\(player\.id \|\| player\.name\)\}"\$\{renderPlayerProfileRowAttributes\(player\)\}>/);
+  assert.match(renderer, /sizingOnly \? '' : ` data-ranking-entry="\$\{escapeHtml\(player\.id \|\| player\.name\)\}"\$\{renderPlayerProfileRowAttributes\(player\)\}`/);
   assert.match(renderer, /updatePlayerProfileRankingHighlights\(\)/);
   assert.match(style, /@media \(min-width: 769px\) \{\s*#all-time-ranking-view-toggle \{ display: none; \}\s*#all-time-ranking-table\.compact \.col-gv \{ display: table-cell; \}/);
   assert.match(app, /function getAllTimeLeagueMatches\(\)[\s\S]*countsForRanking\(match\)[\s\S]*getMatchStage\(match\) === 'league'/);
@@ -297,9 +298,28 @@ test('public all-time RPC returns only completed official competition data', () 
 test('all-time Elo chart stays continuous and identifies each competition', () => {
   assert.match(app, /const data = getStatisticsData\(\);[\s\S]*const chartEvents = getChartEvents\(data\)/);
   assert.match(app, /spanGaps: true/);
-  assert.match(app, /isAllTimeStatistics\(\) && event\.match\?\.seasonLabel/);
+  assert.match(app, /series\.eventTitles\.push\(isAllTimeStatistics\(\) && event\.match\?\.seasonLabel\s*\? `\$\{event\.match\.seasonLabel\} · \$\{eventTitle\}`/);
   assert.match(app, /isAllTimeStatistics\(\) \? \{ year: '2-digit' \} : \{\}/);
   assert.match(app, /chart\.\$players = players/);
+
+  const source = app.match(/^function formatStatisticsMatchLabel\([^]*?^\}/m)[0];
+  const context = vm.createContext({
+    window: {},
+    statisticsMode: 'all-time',
+    isAllTimeStatistics() { return context.statisticsMode === 'all-time'; },
+    getAllSeasonOptions() { return context.window.PADEL_SEASONS; },
+    formatMatchNumberLabel: () => 'Partie 1'
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, 'data', 'seasons.js'), 'utf8'), context);
+  const seasonIds = app.match(/^const LEGACY_SEASON_IDS = Object\.freeze\(\{[^]*?^\}\);/m)[0];
+  const normalizeSeasonId = app.match(/^function normalizeSeasonId\([^]*?^\}/m)[0];
+  const label = vm.runInContext(`${seasonIds}\n${normalizeSeasonId}\n${source}\nformatStatisticsMatchLabel`, context);
+  assert.equal(label({ seasonId: '2026', seasonLabel: 'Sommer 2026' }), 'SO26 · Partie 1');
+  assert.equal(label({ seasonId: 'winter-2026' }), 'WI26 · Partie 1');
+  assert.equal(label({ seasonId: 'cup-2027' }), 'CUP27 · Partie 1');
+  assert.equal(label({ seasonLabel: 'Sommer 2027' }), 'SO27 · Partie 1');
+  context.statisticsMode = 'season';
+  assert.equal(label({ seasonId: '2026', seasonLabel: 'Sommer 2026' }), 'Partie 1');
 });
 
 test('draw factor ranks season players by smoothed all-time average points', () => {

@@ -106,8 +106,11 @@ test('the card center links probability and result to preview or analysis withou
 test('the status chip replaces the removed bottom row with the official score states', () => {
   const context = vm.createContext({});
   vm.runInContext(fn('getStatusChip'), context);
-  assert.equal(context.getStatusChip({ isOpen: true }).label, 'Offen');
-  assert.equal(context.getStatusChip({ isOpen: true, selected: '2:0' }).label, 'Gespeichert');
+  assert.deepEqual({ ...context.getStatusChip({ isOpen: true }) }, { label: 'Offen', classes: 'is-open' });
+  assert.deepEqual({ ...context.getStatusChip({ isOpen: true, selected: '2:0', isSaving: true }) },
+    { label: 'Speichert …', classes: 'is-open is-saving' });
+  assert.deepEqual({ ...context.getStatusChip({ isOpen: true, selected: '2:0' }) },
+    { label: 'Gespeichert', classes: 'is-saved' });
   assert.equal(context.getStatusChip({ actualValue: '2:0', selected: '2:0', points: 4 }).label, 'Exakt · +4');
   assert.equal(context.getStatusChip({ actualValue: '2:1', selected: '2:0', points: 2 }).label, 'Sieger · +2');
   assert.equal(context.getStatusChip({ actualValue: '1:2', selected: '2:0', points: 0 }).label, 'Falsch · 0');

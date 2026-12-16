@@ -3,8 +3,14 @@
   const roots = [...document.querySelectorAll('[data-global-actions]')];
   let accountTaskCount = 0;
   let liveActive = false;
+  const seasonPicker = document.getElementById('season-picker');
   const viewerPicker = document.getElementById('viewer-picker');
-  const viewerHome = viewerPicker?.parentElement;
+  const desktopPickers = [viewerPicker, seasonPicker].filter(Boolean);
+  const mobilePickers = [...desktopPickers].reverse();
+  const pickerHome = desktopPickers[0]?.parentElement;
+  const releaseButton = document.getElementById('whats-new-button');
+  const searchButton = document.querySelector('[data-site-search-open]');
+  const liveButton = document.querySelector('[data-live-open-active]');
 
   function getToggle(root) {
     return root.querySelector('[data-global-actions-toggle]');
@@ -21,8 +27,7 @@
     list.toggleAttribute('inert', !interactive);
   }
 
-  function closeSeasonMenu(root) {
-    const picker = root.querySelector('.season-picker');
+  function closeSeasonMenu(picker) {
     if (!picker) return;
     picker.classList.remove('open');
     picker.querySelector('[data-season-toggle]')?.setAttribute('aria-expanded', 'false');
@@ -32,7 +37,7 @@
     if (!root?.classList.contains('open')) return;
     root.classList.remove('open');
     getToggle(root)?.setAttribute('aria-expanded', 'false');
-    closeSeasonMenu(root);
+    closeSeasonMenu(root.querySelector('.season-picker'));
     if (root.contains(viewerPicker)) window.closeViewerMenu?.();
     if (mobileViewport.matches) setListInteractive(root, false);
     renderRootState(root);
@@ -85,20 +90,21 @@
   }
 
   function syncViewport() {
+    closeSeasonMenu(seasonPicker);
+    window.closeViewerMenu?.();
     roots.forEach(root => {
-      if (viewerPicker && viewerHome) {
-        if (mobileViewport.matches) {
-          const account = getList(root)?.querySelector('[data-auth-open]');
-          if (account) account.before(viewerPicker);
-        } else {
-          window.closeViewerMenu?.();
-          viewerHome.append(viewerPicker);
-        }
-      }
+      const list = getList(root);
+      const account = list?.querySelector('[data-auth-open]');
       if (mobileViewport.matches) {
+        if (searchButton) list?.prepend(searchButton);
+        if (liveButton) searchButton?.after(liveButton);
+        account?.before(...mobilePickers);
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
+        if (liveButton) releaseButton?.after(liveButton);
+        if (searchButton) account?.before(searchButton);
+        pickerHome?.append(...desktopPickers);
         setListInteractive(root, true);
       }
     });

@@ -30,6 +30,8 @@ test('tips and full previews share the current and next matchday window', () => 
   assert.equal(availability(match(3), season, now), 'preview', 'next');
   assert.equal(availability(match(4), season, now), 'basic');
   assert.equal(availability({ ...match(4), matchAt: '2026-11-18T17:00:00Z' }, season, now), 'preview', 'scheduled');
+  assert.equal(availability(match(2), season, at('2026-09-01')), 'preview', 'before the season');
+  assert.equal(availability(match(3), season, at('2026-10-12')), 'preview', 'between matchdays');
 });
 
 test('a distant match opens the day after the window two matchdays earlier ends', () => {
@@ -38,10 +40,25 @@ test('a distant match opens the day after the window two matchdays earlier ends'
   assert.equal(opensOn({ ...match(4), matchAt: '2026-11-18T17:00:00Z' }, season, at('2026-10-21')), null);
 });
 
-test('without a computable window the opening date stays unknown', () => {
+test('Cup previews follow the occupied round and have no estimated date for later rounds', () => {
   const cup = { competition: { tournamentMode: 'knockout-redraw' }, matchdays: [], matches: [
     { ...match(1), stage: 'quarterfinal' }, { ...match(2), stage: 'semifinal' }
   ] };
+  assert.equal(availability(cup.matches[0], cup, at('2026-10-21')), 'preview');
   assert.equal(availability(cup.matches[1], cup, at('2026-10-21')), 'basic');
   assert.equal(opensOn(cup.matches[1], cup, at('2026-10-21')), null);
+});
+
+test('previews require eligible pairing and league progression, while played non-Elo matches have analysis', () => {
+  const now = at('2026-10-21');
+  for (const patch of [
+    { type: 'training' }, { stage: 'final-four' }, { countsForElo: false },
+    { cancelledAt: '2026-10-21' }, { team1: { playerIds: [] } }
+  ]) {
+    assert.equal(availability({ ...match(2), ...patch }, season, now), null, JSON.stringify(patch));
+  }
+  assert.equal(availability({ ...match(2), countsForElo: false, sieger: 1 }, season, now), 'analysis');
+  const semifinal = { ...match(3), stage: 'semifinal' };
+  assert.equal(availability(semifinal, { ...season, matches: [match(2)] }, now), null);
+  assert.equal(availability(semifinal, { ...season, matches: [{ ...match(2), sieger: 1 }] }, now), 'preview');
 });

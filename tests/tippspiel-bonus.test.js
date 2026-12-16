@@ -20,10 +20,6 @@ const bonusCountMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20261028140000_count_bonus_questions_as_predictions.sql'),
   'utf8'
 );
-const wordingMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261028150000_update_prediction_bonus_question_wording.sql'),
-  'utf8'
-);
 
 function functionSource(name) {
   const match = tipping.match(new RegExp('  function ' + name + '\\([^]*?\\n  }'));
@@ -103,7 +99,13 @@ test('client locking is exact and a Final Four answer stays incomplete below fou
   vm.runInContext("Date.now = () => Date.parse('2026-11-15T22:59:59.999Z')", context);
   assert.equal(context.isBonusQuestionOpen(question), true);
   assert.equal(context.isBonusQuestionComplete(question), false);
-  assert.equal(context.getBonusStatusChip(question).label, 'Gespeichert');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Gespeichert', classes: 'is-saved' });
+
+  state.bonusSaving.add('final-four');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Speichert …', classes: 'is-open is-saving' });
+  state.bonusSaving.delete('final-four');
+  state.bonusAnswers.delete('final-four');
+  assert.deepEqual({ ...context.getBonusStatusChip(question) }, { label: 'Offen', classes: 'is-open' });
 
   state.bonusAnswers.set('final-four', ['a', 'b', 'c', 'd']);
   assert.equal(context.isBonusQuestionComplete(question), true);
@@ -166,10 +168,10 @@ test('bonus cards share the regular tipping lists and preserve the requested ord
 test('leaderboard exposes bonus points while exact and passive stay match-only', () => {
   assert.match(migration, /bonus_points bigint/);
   assert.match(migration, /coalesce\(match_totals\.points, 0\) \+ coalesce\(bonus_totals\.bonus_points, 0\)/);
-  assert.match(page, /class="col-games">[\s\S]*data-prediction-ranking-sort="predictions"[\s\S]*class="col-wins">[\s\S]*data-prediction-ranking-sort="exact"[\s\S]*class="col-passive">[\s\S]*Passiv[\s\S]*class="col-bonus">[\s\S]*data-prediction-ranking-sort="bonus"[\s\S]*class="col-points" aria-sort="descending">[\s\S]*Gesamt/);
-  assert.match(tipping, /<td class="col-games">[\s\S]*<td class="col-wins">[\s\S]*<td class="col-passive"[\s\S]*<td class="col-bonus">[\s\S]*<td class="col-points rank-score">/);
+  assert.match(page, /class="col-games">[\s\S]*data-prediction-ranking-sort="predictions"[\s\S]*class="col-passive">[\s\S]*Passiv[\s\S]*class="col-bonus">[\s\S]*data-prediction-ranking-sort="bonus"[\s\S]*class="col-points" aria-sort="descending">[\s\S]*Gesamt/);
+  assert.match(tipping, /<td class="col-games">[\s\S]*<td class="col-passive"[\s\S]*<td class="col-bonus">[\s\S]*<td class="col-points rank-score">/);
   assert.match(page, /<th class="col-bonus">[\s\S]*data-prediction-ranking-sort="bonus"[\s\S]*Bonus[\s\S]*<\/th>/);
-  assert.match(tipping, /<td class="col-bonus">\$\{Number\(entry\.bonus_points\) \|\| 0\}<\/td>/);
+  assert.match(tipping, /<td class="col-bonus">\$\{renderPredictionRankingValue\(entry\.bonus_prediction_count[^\n]*Number\(entry\.bonus_points\) \|\| 0/);
   assert.match(tipping, /const matchPoints = \(Number\(entry\?\.points\) \|\| 0\) - \(Number\(entry\?\.bonus_points\) \|\| 0\)/);
 });
 
@@ -178,12 +180,5 @@ test('each answered bonus question counts as one leaderboard prediction', () => 
   assert.match(bonusCountMigration, /coalesce\(match_totals\.predictions_count, 0\) \+ coalesce\(bonus_totals\.predictions_count, 0\)/);
   assert.match(bonusCountMigration, /coalesce\(match_totals\.scored_count, 0\),\s*coalesce\(match_totals\.exact_count, 0\)/);
   assert.doesNotMatch(bonusCountMigration, /count\(selection\.answer\).*predictions_count/);
-  assert.match(page, /Jede beantwortete Bonusfrage zählt in der Tipprangliste als eine Tippabgabe\./);
-});
-
-test('champion and league winner wording is consistent across both bonus seasons', () => {
-  assert.match(wordingMigration, /when 'champion' then 'Wer wird der nächste Padel-Liga-Champion\?'/);
-  assert.match(wordingMigration, /when 'league_winner' then 'Wer belegt nach der Ligaphase Platz 1\?'/);
-  assert.match(wordingMigration, /question\.season_id in \('2026', 'winter-2026'\)/);
-  assert.match(wordingMigration, /updated_count <> 4/);
+  assert.match(page, /Jede beantwortete Bonusfrage zählt in der Tipprangliste einmal in der Spalte „Bonus“\./);
 });

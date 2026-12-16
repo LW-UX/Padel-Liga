@@ -72,7 +72,7 @@ function calendarId(calendar: string, booking: BookingMail) {
 
 export function parsePlaytomicBookingMail(input: { subject: string; text: string; calendar?: string }): BookingMail {
   const subject = normalize(input.subject).replace(/^(?:(?:fwd?|wg|re|aw):\s*)+/i, "");
-  const text = normalize(input.text).replace(/\r\n?/g, "\n");
+  const text = normalize(input.text).replace(/\r\n?/g, "\n").replace(/^[ \t]+/gm, "");
   // Only parse the booking data block. Payment dates and quoted older mails
   // must not accidentally supply fields missing from the current booking.
   let state: BookingMail["state"], club: string, court: string, organizer: string;

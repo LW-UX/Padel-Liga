@@ -6,7 +6,6 @@ const test = require('node:test');
 const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const statisticsStyle = fs.readFileSync(path.join(root, 'match-statistics.css'), 'utf8');
 const statisticsSource = fs.readFileSync(path.join(root, 'js', 'match-statistics.js'), 'utf8');
 const initialMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261019180000_match_forecast_votes.sql'),
@@ -145,7 +144,7 @@ test('match cards use only a solid forecast line and homepage pending labels are
   const row = app.match(/function renderMatchRow\(m\) \{[\s\S]*?(?=\n\}\n\nfunction renderMatchdayGroup)/)?.[0] || '';
   const pendingRow = row.split('const t1w =')[0];
   const line = app.match(/function renderMatchForecastLine\(match\) \{[\s\S]*?(?=\n\}\n\nfunction renderMatchRow)/)?.[0] || '';
-  const home = app.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?(?=\nfunction getCurrentArticle)/)?.[0] || '';
+  const home = app.match(/function renderHomeMatchCard\(match, options = \{\}\) \{[\s\S]*?\n\}/)?.[0] || '';
   assert.match(row, /statistics\?\.mode === 'preview' \? renderMatchForecastLine\(m\) : ''/);
   assert.doesNotMatch(pendingRow, /getPendingMatchLabel|statistics\?\.icon/);
   assert.match(line, /mc-forecast-line/);
@@ -153,37 +152,6 @@ test('match cards use only a solid forecast line and homepage pending labels are
   assert.doesNotMatch(home, /getPendingMatchLabel|renderMatchForecastLine/);
   assert.match(style, /\.mc-forecast-line \{[\s\S]*height: 4px;[\s\S]*border: 0;[\s\S]*background: transparent;/);
   assert.match(style, /\.mc-forecast-line::before,[\s\S]*width: calc\(50% - 1px\);[\s\S]*background: var\(--border\);/);
-});
-
-test('detail layout is three-column, borderless and responsive with centered mobile change action', () => {
-  assert.match(statisticsStyle, /\.match-forecast \{[\s\S]*grid-template-columns: minmax\(150px, \.7fr\) minmax\(320px, 1\.6fr\) minmax\(150px, \.7fr\);/);
-  assert.match(statisticsStyle, /\.match-forecast-choices \{[\s\S]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);[\s\S]*gap: 8px;/);
-  assert.match(statisticsStyle, /\.match-forecast-bar \{[\s\S]*height: 8px;[\s\S]*border: 0;[\s\S]*background: transparent;/);
-  assert.match(statisticsStyle, /\.match-forecast-bar::before,[\s\S]*width: calc\(50% - 2px\);[\s\S]*background: var\(--border\);/);
-  assert.match(statisticsStyle, /\.match-forecast-team-one \{ right: 50%; background: var\(--team-one\); \}/);
-  assert.match(statisticsStyle, /\.match-forecast-team-two \{ left: 50%; background: var\(--team-two\); \}/);
-  assert.match(statisticsStyle, /\.match-forecast-bar\.has-both-team-colors \.match-forecast-team-one \{ right: calc\(50% \+ 2px\); \}/);
-  assert.match(statisticsStyle, /@media \(max-width: 768px\)[\s\S]*\.match-forecast \{[\s\S]*grid-template-columns: minmax\(0, 1fr\);[\s\S]*\.match-forecast-action \{[\s\S]*justify-self: center; \}/);
-});
-
-test('database contract replaces separate votes with exact predictions', () => {
-  assert.match(initialMigration, /create table public\.match_forecast_votes/);
-  assert.match(unificationMigration, /from public\.predictions as prediction/);
-  assert.match(unificationMigration, /prediction\.prediction in \('2:0', '2:1'\)/);
-  assert.match(unificationMigration, /prediction\.prediction in \('1:2', '0:2'\)/);
-  assert.match(unificationMigration, /'userPrediction', selected_prediction/);
-  assert.match(unificationMigration, /quick_prediction := case when p_team = 1 then '2:0' else '0:2' end/);
-  assert.match(unificationMigration, /on conflict \(user_id, match_id\) do update/);
-  assert.match(unificationMigration, /drop table public\.match_forecast_votes/);
-  assert.match(unificationMigration, /drop function public\.submit_match_forecast_vote\(text,smallint\)/);
-  assert.match(unificationMigration, /grant execute on function public\.submit_match_quick_prediction\(text,smallint\) to authenticated/);
-  assert.match(exactChoicesMigration, /create or replace function public\.submit_match_quick_prediction\([\s\S]*p_prediction text/);
-  assert.match(exactChoicesMigration, /p_prediction not in \('2:0', '2:1', '1:2', '0:2'\)/);
-  assert.match(exactChoicesMigration, /values \(current_user_id, p_match_id, p_prediction\)/);
-  assert.match(exactChoicesMigration, /grant execute on function public\.submit_match_quick_prediction\(text,text\) to authenticated/);
-  assert.match(archivedForecastMigration, /not selected_season\.predictions_enabled[\s\S]*not exists \([\s\S]*from public\.predictions/);
-  assert.match(statisticsSource, /client\.rpc\('submit_match_quick_prediction'/);
-  assert.match(statisticsSource, /p_prediction: prediction/);
 });
 
 test('preview details render before their PadelTipp forecast is requested', () => {

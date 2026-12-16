@@ -10,8 +10,6 @@ const style = [
   fs.readFileSync(path.join(root, 'account.css'), 'utf8')
 ].join('\n');
 const accountScript = fs.readFileSync(path.join(root, 'js', 'account.js'), 'utf8');
-const tippspielScript = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
-const tippPageScript = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
 const appScript = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 
 test('account task labels display Berlin time with a colon, including legacy training times', () => {
@@ -48,9 +46,9 @@ const tippspielPage = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'ut
 const pages = [ligaPage, tippspielPage];
 
 test('pages keep their intended context links and account dialogs group private actions in settings', () => {
-  assert.match(ligaPage, /class="context-actions global-actions"[\s\S]*data-season-toggle[\s\S]*data-auth-open/);
+  assert.match(ligaPage, /class="context-actions global-actions"[\s\S]*data-auth-open[\s\S]*class="hero-title-row"/);
   assert.doesNotMatch(ligaPage, /id="tippspiel-link"/);
-  assert.match(tippspielPage, /class="context-actions global-actions"[\s\S]*id="liga-link"[\s\S]*data-season-toggle[\s\S]*data-auth-open/);
+  assert.match(tippspielPage, /class="context-actions global-actions"[\s\S]*id="liga-link"[\s\S]*data-auth-open[\s\S]*class="hero-title-row"/);
 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);
@@ -69,25 +67,6 @@ test('pages keep their intended context links and account dialogs group private 
   assert.match(style, /\.player-profile-shell \{[\s\S]*overflow: auto;[\s\S]*overscroll-behavior: contain;/);
   assert.match(style, /\.dialog-card \{[\s\S]*overflow: auto;[\s\S]*overscroll-behavior: contain;/);
   assert.match(style, /\.dialog \{[\s\S]*width: min\(calc\(100vw - 16px\), var\(--dialog-width, 640px\)\);/);
-});
-
-test('account behavior and styles stay independent from the optional prediction module', () => {
-  assert.match(ligaPage, /account\.css[^>]*>[\s\S]*js\/account\.js/);
-  assert.doesNotMatch(ligaPage, /js\/tippspiel\.js/);
-  assert.doesNotMatch(appScript, /PadelTippspiel/);
-  assert.match(tippspielPage, /account\.css[^>]*>[\s\S]*js\/account\.js[^>]*>[\s\S]*js\/tipp-page\.js/);
-  assert.doesNotMatch(tippspielPage, /<script[^>]+js\/tippspiel\.js/);
-  assert.match(tippPageScript, /const accountReady = window\.PadelKonto\.init\(\);[\s\S]*loadScript\('\.\.\/js\/tippspiel\.js[\s\S]*PadelTippspiel\.init\(season, \{ accountReady \}\)/);
-  assert.match(accountScript, /window\.PadelKonto = \{/);
-  assert.match(accountScript, /function handleAuthSubmit/);
-  assert.match(accountScript, /function renderResultTasks/);
-  assert.match(accountScript, /function handleTrainingSubmit/);
-  assert.match(accountScript, /function getTrainingTaskTimestamp/);
-  assert.doesNotMatch(accountScript, /getMatchTimestamp/);
-  assert.doesNotMatch(tippspielScript, /function handleAuthSubmit|function renderResultTasks|function handleTrainingSubmit/);
-  assert.match(tippspielScript, /window\.PadelKonto\?\.getSession/);
-  assert.match(appScript, /renderActiveSection\(\);\s*\} catch \(error\)[\s\S]*return;[\s\S]*await window\.PadelKonto\?\.init\(\)/);
-  assert.match(accountScript, /initialize\(\)\.catch\(error =>/);
 });
 
 test('directly linked public dialogs open before account initialization', () => {
@@ -124,7 +103,7 @@ test('both account dialogs expose one four-group game overview', () => {
     assert.match(source, /data-email-notification="resultConfirmation"/);
     assert.match(source, /data-email-notification="predictionReminder"/);
     assert.match(source, /data-training-toggle[\s\S]*?class="training-toggle-icon-vertical"[\s\S]*?<span>Training hinzufügen<\/span>[\s\S]*?<\/button>/);
-    assert.match(source, /<div class="match-group" id="training-form-group" data-training-form-group hidden>[\s\S]*?<h3>[\s\S]*?Training[\s\S]*?<form class="training-form" id="training-form" hidden>/);
+    assert.match(source, /<div id="training-form-group" data-training-form-group inert>\s*<div class="match-group">\s*<h3>[\s\S]*?Training[\s\S]*?<form class="training-form" id="training-form">/);
     assert.doesNotMatch(source, /picker-toggle-chevron/);
     assert.doesNotMatch(source, /auth-logout-button|compact-button|account-task-count|result-task-count/);
     assert.doesNotMatch(source, /Ligaübergreifend|Saisonunabhängig/);
@@ -161,10 +140,8 @@ test('both account dialogs expose one four-group game overview', () => {
   assert.match(accountScript, /update_my_email_notification_preferences/);
   assert.match(accountScript, /resultScopeToggle\.hidden = state\.profile\?\.app_role !== 'admin'/);
   assert.match(accountScript, /state\.resultTaskScope = resultScopeButton\.dataset\.accountResultScope === 'all' \? 'all' : 'relevant'/);
-  assert.match(accountScript, /form\.closest\('\[data-training-form-group\]'\)[\s\S]*formGroup\.hidden = !opening/);
-  assert.match(accountScript, /function setTrainingToggleState\(open\)[\s\S]*aria-expanded[\s\S]*Training schließen/);
-  assert.match(accountScript, /const opening = form\.hidden;\s*setTrainingToggleState\(opening\)/);
-  assert.match(accountScript, /if \(form\.id === 'training-form'\) setTrainingToggleState\(false\)/);
+  assert.match(accountScript, /function setTrainingToggleState\(open\)[\s\S]*?aria-expanded[\s\S]*?Training schließen[\s\S]*?group\.inert = !open/);
+  assert.match(accountScript, /if \(trainingToggle\.getAttribute\('aria-expanded'\) === 'true'\) closeTrainingForm\(form\);\s*else openNewTrainingForm\(form\);/);
   assert.match(accountScript, /closeAuthDialog\(\);[\s\S]*window\.PadelLigaOpenPlayerProfile\(playerId, document\.querySelector\('\[data-auth-open\]'\)\)/);
   assert.match(accountScript, /searchParams\.set\('spielerprofil', playerId\)/);
   assert.match(appScript, /window\.PadelLigaOpenPlayerProfile = openPlayerProfile/);

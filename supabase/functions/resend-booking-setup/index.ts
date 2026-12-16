@@ -24,13 +24,33 @@ Deno.serve(async request => {
   };
   try {
     const input = await request.json();
+    if (input.mode === "diagnose" && typeof input.emailId === "string" && /^[0-9a-f-]{36}$/i.test(input.emailId)) {
+      const { createBookingWebhook } = await import("../receive-court-booking/handler.ts");
+      const { config, parseMime, hasRegisteredEmail } = await import("../receive-court-booking/runtime.ts");
+      const summarize = (params: Record<string, unknown>, manual = false) => ({
+        court: params.p_court_name, startsAt: params.p_starts_at, endsAt: params.p_ends_at,
+        cancelled: manual ? false : params.p_cancelled, eligibleOrganizer: !manual && String(params.p_organizer).trim()
+          .replace(/\s+/g, " ").toLowerCase() === "headsquare united",
+      });
+      const handler = createBookingWebhook(config, {
+        verify: body => JSON.parse(body), // This operator-only endpoint already checked the service key.
+        fetch, parseMime, hasRegisteredEmail,
+        record: async params => summarize(params),
+        recordManualConfirmation: async params => summarize(params, true),
+      });
+      const response = await handler(new Request(request.url, { method: "POST",
+        body: JSON.stringify({ type: "email.received", data: { email_id: input.emailId } }) }));
+      return respond({ http: response.status, ...await response.json() });
+    }
     if (input.mode === "recent") {
       const list = await api("/emails/receiving?limit=25");
-      const mails = (list.data || []).filter((mail: any) =>
-        (mail.to || []).some((to: string) => to.toLowerCase() === recipient)
-        && /Buchungsbestätigung|Buchung storniert/i.test(mail.subject || ""))
+      const incoming = (list.data || []).filter((mail: any) =>
+        [...(mail.to || []), ...(mail.received_for || [])].some((to: string) => to.toLowerCase() === recipient));
+      const mails = incoming.filter((mail: any) => /Buchungsbestätigung|Buchung storniert/i.test(mail.subject || ""))
         .map((mail: any) => ({ id: mail.id, from: mail.from, subject: mail.subject, receivedAt: mail.created_at }));
-      return respond({ mails, hasMore: !!list.has_more });
+      const gmailVerificationReceived = incoming.some((mail: any) =>
+        /^(?:forwarding-noreply@google\.com|[^<>]*<forwarding-noreply@google\.com>)$/i.test(mail.from || ""));
+      return respond({ mails, gmailVerificationReceived, hasMore: !!list.has_more });
     }
     if (input.mode === "normalize" && Array.isArray(input.emailIds) && input.emailIds.length > 0 && input.emailIds.length <= 5) {
       const { readOutlookForward } = await import("../receive-court-booking/outlook-forward.ts");

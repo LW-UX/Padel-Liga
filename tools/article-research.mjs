@@ -30,6 +30,10 @@ const DOMINANCE_GAMES = 12;
 const DOMINANCE_MAX_CONCEDED = 3;
 const MIN_RELATIONSHIP_MATCHES = 3;
 const TEAM_ELO_WEAKER_WEIGHT = 0.7;
+const MIN_CURSE_WEIGHT = 3;
+const WIN_JUBILEE_STEP = 10;
+const WIN_JUBILEE_MAX = 100;
+const ELO_MILESTONES = [800, 1000, 1200, 1400, 1600, 1800, 2000];
 
 // ── Daten ─────────────────────────────────────────────────────────
 
@@ -47,7 +51,8 @@ select jsonb_build_object(
       'matchAt', m.match_at,
       'team1', (select jsonb_agg(mp.player_id order by mp.position) from match_players mp where mp.match_id = m.id and mp.team = 1),
       'team2', (select jsonb_agg(mp.player_id order by mp.position) from match_players mp where mp.match_id = m.id and mp.team = 2),
-      'eloBefore', (select jsonb_object_agg(e.player_id, e.old_elo) from match_elo_changes e where e.match_id = m.id)))
+      'eloBefore', (select jsonb_object_agg(e.player_id, e.old_elo) from match_elo_changes e where e.match_id = m.id),
+      'eloAfter', (select jsonb_object_agg(e.player_id, e.new_elo) from match_elo_changes e where e.match_id = m.id)))
     from matches m where m.cancelled_at is null),
   'profiles', (select coalesce(jsonb_object_agg(sp.player_id, get_player_profile(sp.player_id)), '{}') from season_players sp where sp.season_id = '${seasonId}')
 ) as data;`;
@@ -317,6 +322,36 @@ function relationship(id, partnerId, opponentIds) {
   });
 }
 
+// Höchster Sieg und höchste Niederlage nach Spieldifferenz (offizielle Partien,
+// keine Trainings). Gemeldet nur,
+// wenn ein anderer Spieler dieser Partie damals in derselben Rolle dabei war:
+// Gegner und heute Gegner oder Partner und heute Partner.
+function recordEncounters(id, partnerId, opponentIds, match) {
+  const history = officialHistory(id).filter(entry => entry.id !== match.id);
+  const notes = [];
+  [['win', 'Höchster Pflichtspielsieg', 1], ['loss', 'Höchste Pflichtspielniederlage', -1]].forEach(([outcome, label, sign]) => {
+    const candidates = history.filter(entry => entry.outcome === outcome);
+    if (!candidates.length) return;
+    const scored = candidates.map(entry => {
+      const [own, other] = regularGames(orientedResult(entry));
+      return { entry, margin: (own - other) * sign };
+    });
+    const best = Math.max(...scored.map(item => item.margin));
+    if (!(best > 0)) return;
+    const records = scored.filter(item => item.margin === best);
+    records.forEach(({ entry }) => {
+      [[partnerId, 'damals und heute Partner', entry.partnerNames], ...opponentIds.map(other => [other, 'damals und heute Gegner', entry.opponentNames])]
+        .filter(([other, , names]) => names?.includes(name(other)))
+        .forEach(([other, role]) => {
+          const context = `${seasonLabels.get(entry.seasonId) || entry.seasonId}${entry.kind === 'final-four' ? ', Final Four' : ''}`;
+          const tie = records.length > 1 ? ` (eines von ${records.length} gleich hohen Rekordspielen)` : '';
+          notes.push(`${label} von ${name(id)}: ${orientedResult(entry)} (${best} Spiele Differenz) mit ${entry.partnerNames.join(', ')} gegen ${entry.opponentNames.join(' & ')}, ${context}, ${formatDate(entry.date)}${tie} · ${name(other)} ${role} · Link: [${orientedResult(entry)}](partie:${entry.id})`);
+        });
+    });
+  });
+  return notes;
+}
+
 function peakOutlook(id, opponentIds, format) {
   const summary = profiles[id]?.summary || {};
   const elo = Number(summary.currentElo);
@@ -329,6 +364,61 @@ function peakOutlook(id, opponentIds, format) {
   if (elo + maximum <= peak) return null;
   const certainty = elo + minimum > peak ? 'mit jedem Sieg' : `ab einem Sieg mit mehr als ${peak - elo} Elo-Punkten`;
   return `neuer Elo-Höchstwert möglich (${elo}, bisher ${peak}; Sieg ${signed(minimum)} bis ${signed(maximum)}) - ${certainty}`;
+}
+
+// Sieg-Jubiläum (10., 20. … 100. Sieg) aus offiziellen Partien einschließlich
+// Final Four, keine Trainings; jede gewonnene Partie zählt als ein Sieg.
+function winJubilee(id, match, won) {
+  const wins = officialHistory(id).filter(entry => entry.id !== match.id && entry.outcome === 'win').length;
+  const next = wins + 1;
+  if (next % WIN_JUBILEE_STEP || next > WIN_JUBILEE_MAX) return null;
+  if (match.winner === null) return `Jubiläum möglich: mit einem Sieg der ${next}. Pflichtspielsieg`;
+  return won ? `Jubiläum: ${next}. Pflichtspielsieg mit dieser Partie` : null;
+}
+
+// Elo-Meilenstein: erstmals über 800, 1000 … 2000 Elo, gemessen am bisherigen Höchstwert.
+function eloMilestone(id, match, opponentIds) {
+  const highest = (peak, reached) => ELO_MILESTONES.filter(value => peak <= value && reached > value).at(-1);
+  if (match.winner !== null) {
+    const before = Number(match.eloBefore?.[id]);
+    const after = Number(match.eloAfter?.[id]);
+    if (![before, after].every(Number.isFinite)) return null;
+    const earlier = officialCompleted.filter(entry => entry.countsForElo && entry.id !== match.id
+      && String(entry.matchAt) < String(match.matchAt) && entry.eloBefore?.[id] != null);
+    const peak = Math.max(before, ...earlier.flatMap(entry => [Number(entry.eloBefore[id]), Number(entry.eloAfter?.[id])]).filter(Number.isFinite));
+    const value = highest(peak, after);
+    return value ? `Elo-Meilenstein: mit dieser Partie erstmals über ${value} Elo (${Math.round(before)} → ${Math.round(after)})` : null;
+  }
+  const summary = profiles[id]?.summary || {};
+  const elo = Number(summary.currentElo);
+  const peak = Number(summary.peakElo);
+  const opponentElos = opponentIds.map(currentElo);
+  if (![elo, peak, ...opponentElos].every(Number.isFinite)) return null;
+  const [closest, clearest] = match.format === 'single-set' ? [1, 6] : [0.6, 12];
+  const minimum = eloGain(elo, opponentElos, pointFactor(closest));
+  const maximum = eloGain(elo, opponentElos, pointFactor(clearest));
+  const value = highest(peak, elo + maximum);
+  if (!value) return null;
+  const certainty = elo + minimum > value ? 'mit jedem Sieg' : `ab einem Sieg mit mehr als ${value - elo} Elo-Punkten`;
+  return `Elo-Meilenstein möglich: erstmals über ${value} Elo (${elo}, bisher höchstens ${peak}; Sieg ${signed(minimum)} bis ${signed(maximum)}) - ${certainty}`;
+}
+
+// Fluch: die jüngsten Duelle gegen einen heutigen Gegner ununterbrochen verloren,
+// gewichtet wie beim Angstgegner (Trainingssatz und Final Four halb) mindestens 3.
+function curses(id, opponentIds, match, won) {
+  const history = (profiles[id]?.matches || []).filter(entry => entry.id !== match.id && entry.isComplete && !entry.isCancelled
+    && Number(entry.matchWeight ?? 1) > 0 && ['win', 'loss'].includes(entry.outcome));
+  return opponentIds.map(other => {
+    const duels = history.filter(entry => entry.opponentNames?.includes(name(other)));
+    const end = duels.findIndex(entry => entry.outcome !== 'loss');
+    const losses = end === -1 ? duels : duels.slice(0, end);
+    const weight = losses.reduce((sum, entry) => sum + Number(entry.matchWeight ?? 1), 0);
+    if (weight < MIN_CURSE_WEIGHT) return null;
+    const trainings = losses.filter(entry => entry.kind === 'training').length;
+    const detail = `${losses.length} Niederlagen in Folge${trainings ? `, ${trainings} davon im Training` : ''}`;
+    if (match.winner === null) return `Fluch: ${name(id)} hat gegen ${name(other)} zuletzt ${detail} und kann ihn brechen`;
+    return won ? `Fluch gebrochen: erster Sieg gegen ${name(other)} nach ${detail}` : null;
+  }).filter(Boolean);
 }
 
 function rematches(match) {
@@ -474,10 +564,15 @@ for (const match of matchdayMatches) {
     const summary = profiles[id]?.summary || {};
     const reachedPeak = lastIsThisMatch && last.outcome === 'win' && Number(summary.currentElo) >= Number(summary.peakElo)
       ? `neuer Elo-Höchstwert mit dieser Partie erreicht (${summary.currentElo})` : null;
+    const milestone = eloMilestone(id, match, opponents);
     const facts = [
       firstWin && `PFLICHT ${firstWin}`,
       ...relationship(id, partner, opponents),
-      played ? reachedPeak : peakOutlook(id, opponents, match.format),
+      ...recordEncounters(id, partner, opponents, match),
+      // Ein Elo-Meilenstein ersetzt den Elo-Höchstwert.
+      milestone || (played ? reachedPeak : peakOutlook(id, opponents, match.format)),
+      winJubilee(id, match, match.winner === (match.team1.includes(id) ? 1 : 2)),
+      ...curses(id, opponents, match, match.winner === (match.team1.includes(id) ? 1 : 2)),
       last && !lastIsThisMatch && dominance(orientedResult(last), 'Letztes Spiel'),
       streak(id) && `${streak(id)}${lastIsThisMatch ? ' (inklusive dieser Partie)' : ''}`,
       ...tableOutlook(id, match),

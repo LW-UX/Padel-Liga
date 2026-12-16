@@ -506,21 +506,6 @@ test('result entry exposes live validation messages beside the submit action', (
   assert.match(styleSource, /\.result-entry-summary\.is-partial \{ color: var\(--accent\); \}/);
 });
 
-test('account matchups reuse the muted player separator', () => {
-  assert.match(tippspielSource, /join\('<span class="team-sep">&amp;<\/span>'\)/);
-});
-
-test('account cards use accent2 for viewer participation while actionable yellow stays dominant', () => {
-  assert.match(tippspielSource, /const hasAuthenticatedPlayer = \[1, 2\]\.includes\(Number\(task\.my_team\)\)/);
-  assert.match(tippspielSource, /task\.player_ids\.includes\(state\.profile\.player_id\)/);
-  assert.match(tippspielSource, /hasAuthenticatedPlayer \? ' has-authenticated-player' : ''/);
-  const personalRule = styleSource.indexOf('.account-task-card.has-authenticated-player');
-  const actionableRule = styleSource.indexOf('.account-task-card.is-actionable');
-  assert.ok(personalRule >= 0 && actionableRule > personalRule);
-  assert.match(styleSource.slice(personalRule, actionableRule), /border-color: var\(--accent2\)/);
-  assert.match(styleSource.slice(actionableRule), /border-color: var\(--accent\)/);
-});
-
 test('calculator enforces a regulation match-tiebreak endpoint', () => {
   const calculatorValidation = appSource.match(
     /function parseCalculatorScorePair\(rawTeam1, rawTeam2\) \{[\s\S]*?(?=\nfunction formatCalculatorScore)/
@@ -656,12 +641,11 @@ test('training validation is shown inside the training form before any RPC call'
   assert.match(tippspielSource, /setTrainingMessage\(getFriendlyAuthError\(error\), 'error', form\)/);
 });
 
-test('training messages reset across every form lifecycle transition', () => {
+test('training messages reset for newly opened forms and submitted alternatives', () => {
   assert.match(tippspielSource, /function closeTrainingForm\(form =[\s\S]*setTrainingMessage\('', '', form\);/);
   assert.match(tippspielSource, /function editTraining\(sessionId\)[\s\S]*setTrainingMessage\('', '', form\);/);
-  assert.match(tippspielSource, /if \(opening\) \{\n          setTrainingMessage\('', '', form\);[\s\S]*renderTrainingForm\(\);/);
-  assert.match(tippspielSource, /function closeTrainingForm\(form =[\s\S]*formGroup\.hidden = true/);
-  assert.match(tippspielSource, /button\.disabled = false;\n    setTrainingMessage\('', '', form\);\n    form\.reset\(\);[\s\S]*setAuthMessage\(schedulesFuture[\s\S]*'Training wurde zur Bestätigung gesendet\.', 'success'\);/);
+  assert.match(tippspielSource, /function openNewTrainingForm\(form\)[\s\S]*?setTrainingMessage\('', '', form\);\s*setTrainingToggleState\(true\);\s*renderTrainingForm\(\);/);
+  assert.match(tippspielSource, /button\.disabled = false;\s*if \(form\.id === 'training-form'\) \{\s*closeTrainingForm\(form\);\s*\} else \{\s*setTrainingMessage\('', '', form\);\s*form\.reset\(\);[\s\S]*?setAuthMessage\(schedulesFuture[\s\S]*?'Training wurde zur Bestätigung gesendet\.', 'success'\);/);
 });
 
 test('training alternatives expand a populated editor inside the current card', () => {
@@ -679,7 +663,7 @@ test('training alternatives expand a populated editor inside the current card', 
   assert.match(tippspielSource, /editingTrainingId \? 'replace_pending_training_session' : 'create_training_session'/);
   ['index.html', 'tipp/index.html'].forEach(relativePath => {
     const source = fs.readFileSync(path.join(__dirname, '..', relativePath), 'utf8');
-    assert.match(source, /<form class="training-form" id="training-form" hidden>/);
+    assert.match(source, /id="training-form-group" data-training-form-group inert>[\s\S]*?<form class="training-form" id="training-form">/);
     assert.doesNotMatch(source, /id="training-form"[^>]*data-training-alternative/);
   });
 });

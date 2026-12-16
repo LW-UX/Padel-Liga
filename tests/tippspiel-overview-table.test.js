@@ -6,11 +6,13 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
+const pageSource = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
+const pageHtml = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'tipp.css'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261030100000_prediction_overview.sql'), 'utf8');
 
 function fn(name) {
-  const match = source.match(new RegExp(`  function ${name}\\([^]*?\\n  }`));
+  const match = source.match(new RegExp(`  (?:async )?function ${name}\\([^]*?\\n  }`));
   assert.ok(match, name);
   return match[0];
 }
@@ -67,6 +69,93 @@ test('overview cells distinguish scored, hidden, passive, cancelled and missing 
   assert.match(context.renderPredictionTableMatchCell({ is_passive: true, points: 2 }, ownMatch, true, 'p-1'), /is-passive/);
 });
 
+for (const itemType of ['match', 'bonus']) {
+  test(`saving a first ${itemType} tip updates an already loaded overview with a checkmark`, async () => {
+    const userId = 'tipper';
+    const match = { id: 'm-1' };
+    const question = { question_id: 'q-1', max_selections: 1 };
+    const itemId = itemType === 'match' ? match.id : question.question_id;
+    const context = createContext();
+    let rows = [];
+    let saveError = { message: 'Save failed' };
+    const save = () => {
+      if (!saveError) rows = [{ user_id: userId, item_type: itemType, item_id: itemId, prediction: null, answers: null, is_tipped: true }];
+      return { error: saveError };
+    };
+    Object.assign(context.state, {
+      client: {
+        from: () => ({ upsert: save }),
+        rpc: async name => {
+          if (name === 'save_prediction_bonus_answers') return save();
+          if (name === 'get_prediction_overview') return { data: rows };
+          assert.equal(name, 'get_prediction_leaderboard');
+          return { data: rows.map(row => ({ user_id: row.user_id, predictions_count: 1 })) };
+        }
+      },
+      season: { id: 'test', matches: [match] }, session: { user: { id: userId } },
+      predictions: new Map(), saving: new Set(), bonusQuestions: [question], bonusAnswers: new Map(), bonusSaving: new Set(),
+      tableRequested: true
+    });
+    Object.assign(context, {
+      LEGACY_DATABASE_SEASON_IDS: {},
+      isOwnMatch: () => false, isPredictionOpen: () => true, isBonusQuestionOpen: () => true,
+      getPredictionOptions: () => ['2:1'],
+      loadPublicData: () => context.loadLeaderboard('test'), loadBonusPredictions: () => {},
+      renderMatches() {}, renderLeaderboard() {},
+      render() {
+        const entry = context.getPredictionTableEntry(userId, itemType, itemId);
+        context.cell = itemType === 'match'
+          ? context.renderPredictionTableMatchCell(entry, match, true)
+          : context.renderPredictionTableBonusCell(entry, question, true);
+      }
+    });
+    vm.runInContext([
+      'loadPredictionTable', 'loadLeaderboard', 'savePrediction', 'saveBonusPrediction', 'getBonusAnswers',
+      'getPredictionTableEntry', 'renderPredictionTableBonusCell'
+    ].map(fn).join('\n'), context);
+
+    await context.loadPredictionTable();
+    const submit = itemType === 'match'
+      ? () => context.savePrediction(match.id, '2:1')
+      : () => context.saveBonusPrediction(question.question_id, 0, 'player');
+    await submit();
+    assert.match(context.cell, /is-empty/);
+
+    saveError = null;
+    await submit();
+    assert.equal(context.state.leaderboard[0].user_id, userId);
+    assert.match(context.cell, /aria-label="Getippt">✓<\/td>/);
+  });
+}
+
+test('older responses cannot overwrite the refreshed tip overview or leaderboard', async () => {
+  const context = createContext();
+  const tip = { user_id: 'tipper', item_type: 'match', item_id: 'm-1' };
+  const updatedResponses = new Map([
+    ['get_prediction_overview', { data: [tip] }],
+    ['get_prediction_leaderboard', { data: [{ user_id: tip.user_id, predictions_count: 1 }] }]
+  ]);
+  const resolveOlder = new Map();
+  Object.assign(context.state, {
+    season: { id: 'test' },
+    client: {
+      rpc(name) {
+        if (resolveOlder.has(name)) return updatedResponses.get(name);
+        return new Promise(resolve => resolveOlder.set(name, resolve));
+      }
+    }
+  });
+  Object.assign(context, { LEGACY_DATABASE_SEASON_IDS: {}, renderLeaderboard() {} });
+  vm.runInContext(['loadPredictionTable', 'loadLeaderboard', 'getPredictionTableEntry'].map(fn).join('\n'), context);
+  const older = Promise.all([context.loadPredictionTable(), context.loadLeaderboard('test')]);
+  await Promise.all([context.loadPredictionTable(), context.loadLeaderboard('test')]);
+  resolveOlder.forEach(resolve => resolve({ data: [] }));
+  await older;
+
+  assert.equal(context.getPredictionTableEntry(tip.user_id, tip.item_type, tip.item_id), tip);
+  assert.equal(context.state.leaderboard[0].user_id, tip.user_id);
+});
+
 test('the racket tooltip shows the credited team tip and points on separate lines', () => {
   const match = { id: 'm-1' };
   const context = createContext(new Map(), new Map([[match.id, new Map([
@@ -80,6 +169,79 @@ test('the racket tooltip shows the credited team tip and points on separate line
   assert.equal(tooltip(0), 'Eigene Partie\u00a0 · \u00a0Ø-Tipp: 1:2\nautomatisch 0 Punkte');
 });
 
+test('both prediction tables share the auto-tip help and keep it usable after rows are replaced', () => {
+  const entry = { user_id: 'benchmark', is_benchmark: true, display_name: 'Auto-Tipp' };
+  const context = createContext();
+  Object.assign(context.state, { leaderboard: [], benchmarkLeaderboard: [entry] });
+  const rankingBody = {};
+  const rankingElements = { 'prediction-ranking-body': rankingBody, 'prediction-ranking-empty': {} };
+  context.document = { getElementById: id => rankingElements[id] };
+  context.window.PadelTable = { getRankingRowPositions() {}, updateSortHeaders() {}, animateRankingRows() {} };
+  context.renderEmptySeasonActions = () => {};
+  vm.runInContext([
+    'getPredictionAccountShortLabel', 'renderPredictionTableAccountCell', 'renderPredictionAccountBadges',
+    'getScoredPredictionCount', 'getPredictionLeaderboardSortValue', 'getSortedPredictionLeaderboard',
+    'getLeaderboardActiveTipPoints', 'getLeaderboardPassivePoints', 'renderPredictionRankingValue',
+    'insertBenchmarkRows', 'renderLeaderboard'
+  ].map(fn).join('\n'), context);
+  context.renderLeaderboard();
+  const autoTipButton = /<button class="help-icon"[^>]*aria-describedby="(prediction-table-autotip-help)"[^>]*data-prediction-help>\?<\/button>/;
+  const overviewCell = context.renderPredictionTableAccountCell(entry);
+  const [, tooltipId] = overviewCell.match(autoTipButton);
+  assert.equal(rankingBody.innerHTML.match(autoTipButton)?.[0], overviewCell.match(autoTipButton)[0]);
+  assert.doesNotMatch(rankingBody.innerHTML + overviewCell, /<svg/);
+  assert.match(pageHtml, new RegExp(`id="${tooltipId}" role="tooltip" hidden>\\s*<p class="help-block"><strong>Auto-Tipp</strong>`));
+
+  const tooltip = { hidden: true, offsetWidth: 260, offsetHeight: 75, style: {} };
+  const wrap = { getBoundingClientRect: () => ({ left: 16, right: 374 }) };
+  const overviewTable = {};
+  const observed = [];
+  const events = new Map();
+  let onTableChange;
+  const makeButton = () => ({
+    isConnected: true,
+    closest(selector) { return selector === '[data-prediction-help]' ? this : wrap; },
+    contains: () => false,
+    matches: () => false,
+    getAttribute: () => tooltipId,
+    setAttribute(name, value) { this[name] = value; },
+    getBoundingClientRect: () => ({ left: 50, right: 64, top: 100, bottom: 114, width: 14 })
+  });
+  vm.runInNewContext(`${pageSource.match(/  function bindPredictionTableHelp\([^]*?\n  }/)[0]}\nbindPredictionTableHelp();`, {
+    window: { innerHeight: 800, addEventListener() {} },
+    document: {
+      addEventListener: (type, handler) => events.set(type, handler),
+      getElementById: id => id === tooltipId ? tooltip : null,
+      querySelectorAll: selector => selector === '#prediction-ranking-body, #prediction-table' ? [rankingBody, overviewTable] : [],
+      documentElement: { clientWidth: 390 }
+    },
+    MutationObserver: class {
+      constructor(callback) { onTableChange = callback; }
+      observe(target) { observed.push(target); }
+    }
+  });
+  assert.deepEqual(observed, [rankingBody, overviewTable]);
+  const firstButton = makeButton();
+  events.get('pointerover')({ target: firstButton, pointerType: 'mouse' });
+  assert.equal(tooltip.hidden, false);
+  assert.equal(tooltip.style.left, '12px');
+  events.get('pointerout')({ target: firstButton });
+  assert.equal(tooltip.hidden, true);
+  events.get('click')({ target: firstButton });
+  assert.equal(firstButton['aria-expanded'], 'true');
+  firstButton.isConnected = false;
+  onTableChange();
+  assert.equal(tooltip.hidden, true);
+
+  const replacementButton = makeButton();
+  replacementButton.matches = selector => selector === ':focus-visible';
+  events.get('focusin')({ target: replacementButton });
+  assert.equal(tooltip.hidden, false);
+  events.get('keydown')({ key: 'Escape' });
+  assert.equal(tooltip.hidden, true);
+  assert.equal(replacementButton['aria-expanded'], 'false');
+});
+
 test('overview focus follows the latest played confirmed result, not the match number', () => {
   const context = createContext(new Map([
     ['partie-3', { actual_sets: '2:0', match_at: '2026-10-20T18:00:00Z' }],
@@ -90,6 +252,92 @@ test('overview focus follows the latest played confirmed result, not the match n
   const matches = ['partie-3', 'partie-5', 'partie-6', 'partie-7'].map(id => ({ id }));
   assert.equal(context.getLastConfirmedMatchId(matches), 'partie-3');
   assert.equal(context.getLastConfirmedMatchId([{ id: 'partie-7' }]), null);
+});
+
+test('overview date sorting groups matches across matchdays using the official Berlin date', () => {
+  const matches = [
+    { id: 'partie-1', spieltag: 1, matchAt: '2026-11-20T18:00:00Z' },
+    { id: 'partie-2', spieltag: 1, matchAt: '2026-11-15T18:00:00Z', notOpen: true },
+    { id: 'partie-3', spieltag: 2 },
+    { id: 'partie-4', spieltag: 2 },
+    { id: 'partie-5', spieltag: 3, notOpen: true }
+  ];
+  const context = createContext(new Map([
+    ['partie-1', { match_at: '2026-11-15T23:30:00Z', actual_sets: '2:0' }],
+    ['partie-2', { match_at: null }],
+    ['partie-3', { match_at: '2026-11-16T17:00:00Z' }],
+    ['partie-4', { match_at: '2026-11-14T17:00:00Z' }],
+    ['partie-5', { cancelled_at: '2026-11-02T12:00:00Z' }]
+  ]));
+  Object.assign(context.state, {
+    season: { matches, matchdays: [{ spieltag: 3, startDate: '2026-11-12' }] },
+    tableSortMode: 'date',
+    tableSortDescending: false
+  });
+  Object.assign(context, {
+    renderPredictionTableMatchHeader: (match, focus) => `<th data-match="${match.id}">${focus ? 'Fokus' : ''}</th>`,
+    getPredictionAccountPlayerId: () => null,
+    getPredictionTableEntry: () => null,
+    getPredictionTableRowClass: () => '',
+    renderPredictionTableAccountCell: () => '<th>Name</th>',
+    renderPredictionTableTotals: () => '<td>Bonus</td><td>Gesamt</td>'
+  });
+  vm.runInContext([
+    fn('getBerlinMatchAtParts'),
+    fn('groupMatchesByDate'),
+    fn('getPredictionTableMatches'),
+    fn('getPredictionTableGroupPoints'),
+    fn('getPredictionTableGroupBestPoints'),
+    fn('renderPredictionMatchTable')
+  ].join('\n'), context);
+  const render = () => context.renderPredictionMatchTable([{ user_id: 'tipper' }]);
+  const order = html => Array.from(html.matchAll(/data-match="([^"]+)"/g), match => match[1]);
+  const ascending = render();
+  assert.deepEqual(order(ascending), ['partie-4', 'partie-1', 'partie-3', 'partie-2', 'partie-5']);
+  assert.match(ascending, /colspan="2" class="prediction-table-group">16\.11\./);
+  assert.match(ascending, /data-match="partie-1">Fokus/);
+  assert.match(ascending, /Ohne Termin/);
+  assert.doesNotMatch(ascending, /Spieltag|Σ/);
+  assert.equal(ascending.split('<tbody>')[1].match(/<td\b/g).length, matches.length + 2);
+
+  context.state.tableSortDescending = true;
+  assert.deepEqual(order(render()), ['partie-3', 'partie-1', 'partie-4', 'partie-5', 'partie-2']);
+  const entryDates = context.groupMatchesByDate(matches, true, { useCancelledMatchday: true });
+  assert.deepEqual(Array.from(entryDates.keys()), ['2026-11-16', '2026-11-14', '2026-11-12', null]);
+
+  context.state.tableSortMode = 'matchday';
+  context.state.tableSortDescending = false;
+  const byMatchday = render();
+  assert.deepEqual(order(byMatchday), ['partie-1', 'partie-2', 'partie-3', 'partie-4', 'partie-5']);
+  assert.match(byMatchday, /class="prediction-table-group-total" title="Punkte Spieltag 1">Σ/);
+  assert.match(byMatchday, /class="prediction-table-group-total is-not-open" title="Punkte Spieltag 3">Σ/);
+});
+
+test('tipping date sorting keeps the active competition phase first and undated league matches last', () => {
+  const matches = [
+    { id: 'partie-1', spieltag: 1, stage: 'league', sieger: 1, saetze: '2:0', matchAt: '2026-11-15T18:00:00Z' },
+    { id: 'partie-2', spieltag: 2, stage: 'league', sieger: 2, saetze: '1:2', matchAt: '2026-11-14T18:00:00Z' },
+    { id: 'partie-3', spieltag: 2, stage: 'league', cancelledAt: '2026-11-16T12:00:00Z' },
+    { id: 'partie-4', spieltag: 3, stage: 'semifinal', matchAt: '2026-11-18T18:00:00Z' },
+    { id: 'partie-5', spieltag: 3, stage: 'semifinal' }
+  ];
+  const context = createContext();
+  context.state.season = { matches, competition: { regularScheduleLocked: true, tournamentMode: 'top8-semifinals' } };
+  vm.runInContext([
+    fn('getBerlinMatchAtParts'),
+    fn('groupMatchesByDate'),
+    fn('renderMatchGroup'),
+    fn('renderMatchesByDate')
+  ].join('\n'), context);
+  const render = () => context.renderMatchesByDate(matches, match => `<article>${match.id}</article>`);
+  const order = html => Array.from(html.matchAll(/<article>([^<]+)/g), match => match[1]);
+  const ascending = render();
+  assert.match(ascending, /^<section[^>]*><h3><span>Halbfinale/);
+  assert.match(ascending, /Samstag, 14\. November/);
+  assert.match(ascending, /Offen<\/span><span>Ohne Termin/);
+  assert.deepEqual(order(ascending), ['partie-4', 'partie-5', 'partie-2', 'partie-1', 'partie-3']);
+  context.state.sortDescending = true;
+  assert.deepEqual(order(render()), ['partie-4', 'partie-5', 'partie-1', 'partie-2', 'partie-3']);
 });
 
 test('overview query hides tip values until the deadline on every call', () => {
@@ -111,7 +359,7 @@ test('mobile overview rows use player initials or the first letters of first and
   assert.equal(context.getPredictionAccountShortLabel({ display_name: 'Kontakt', is_player: false }), 'KO');
 });
 
-test('overview headers mute matches that are not yet open for tips', () => {
+test('overview headers link active matches with teams and mute matches outside the tip window', () => {
   const now = Date.now();
   const context = vm.createContext({
     state: {
@@ -120,35 +368,40 @@ test('overview headers mute matches that are not yet open for tips', () => {
         ['played', { actual_sets: '2:0' }],
         ['scheduled', { betting_open: true, match_at: new Date(now + 86400000).toISOString() }],
         ['window', { betting_open: true }],
+        ['started', { betting_open: false, match_at: new Date(now - 60000).toISOString() }],
         ['later', { betting_open: true }],
         ['closed', { betting_open: false }]
       ])
     },
     Date,
-    isOutsidePreviewWindow: match => match.id === 'later'
+    isOutsidePreviewWindow: match => match.id === 'later',
+    getActualPredictionValue: match => match.id === 'played' ? '2:0' : '',
+    formatMatchDate: () => '–',
+    renderPredictionTableTeams: () => 'Team 1 vs. Team 2',
+    getMatchDetailHref: match => `/partie/${match.id}/`,
+    escapeHtml: String
   });
   vm.runInContext([
     fn('getActualSets'),
     fn('isCancelledMatch'),
-    fn('isPredictionTableMatchActive')
+    fn('isPredictionTableMatchActive'),
+    fn('renderPredictionTableMatchHeader')
   ].join('\n'), context);
-  const active = id => context.isPredictionTableMatchActive({ id, sieger: null });
-  assert.equal(active('played'), true);
-  assert.equal(active('scheduled'), true);
-  assert.equal(active('window'), true);
-  assert.equal(active('later'), false);
-  assert.equal(active('closed'), false);
-});
-
-test('overview headers link only matches that are open, started or played', () => {
-  const header = fn('renderPredictionTableMatchHeader');
-  assert.match(header, /const inner = hasTeams && isActive\s*\?\s*`<a /);
-});
-
-test('overview group sums become active as soon as one match of the group is active', () => {
-  const table = fn('renderPredictionMatchTable');
-  assert.match(table, /groupMatches\.some\(isPredictionTableMatchActive\)/);
-  assert.match(table, /<td class="\$\{group\.totalClass\}">/);
+  const team1 = { playerIds: ['a', 'b'], spieler: ['Ada', 'Ben'] };
+  const team2 = { playerIds: ['c', 'd'], spieler: ['Chris', 'Dana'] };
+  for (const id of ['played', 'scheduled', 'window', 'started']) {
+    const header = context.renderPredictionTableMatchHeader({ id, sieger: null, team1, team2 }, false);
+    assert.match(header, /<a class="prediction-table-match-link"/, id);
+    assert.doesNotMatch(header, /is-not-open/, id);
+  }
+  for (const id of ['later', 'closed']) {
+    const header = context.renderPredictionTableMatchHeader({ id, sieger: null, team1, team2 }, false);
+    assert.doesNotMatch(header, /<a\b/, id);
+    assert.match(header, /is-not-open/, id);
+  }
+  assert.doesNotMatch(context.renderPredictionTableMatchHeader({
+    id: 'scheduled', sieger: null, team1, team2: { playerIds: [] }
+  }, false), /<a\b/);
 });
 
 test('overview groups accent shared best scores after the first confirmed result and exclude the benchmark', () => {

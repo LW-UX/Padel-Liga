@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { dispatchCourtAccessAlerts, renderCourtOutlookAlert } from "./court-access-alerts.ts";
+import { runHallCodeMail } from "./hall-code-mail.ts";
 
 type NotificationType =
   | "result_entry"
@@ -34,6 +35,7 @@ type CalendarDetails = {
   calendar_sequence: number;
   event_start: string;
   is_update: boolean;
+  duration_minutes?: number;
 };
 
 type MailContent = {
@@ -42,7 +44,6 @@ type MailContent = {
   body: string;
   afterDetails?: string;
   action: string;
-  matchName: string;
 };
 
 const CALENDAR_LOCATION = "Lucky Star Padel";
@@ -157,7 +158,8 @@ function extractMailAddress(sender: string) {
 function buildCalendar(job: NotificationJob, calendar: CalendarDetails, organizer: string, destination: string) {
   const cancelled = job.notification_type === "calendar_cancellation";
   const start = new Date(calendar.event_start);
-  const end = new Date(start.getTime() + CALENDAR_DURATION_MINUTES * 60 * 1000);
+  const durationMinutes = calendar.duration_minutes ?? CALENDAR_DURATION_MINUTES;
+  const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
   const description = [
     getEventHeading(job),
     getEventLineup(job),
@@ -230,7 +232,6 @@ function buildDestination(job: NotificationJob, siteUrl: URL) {
 }
 
 function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailContent {
-  const matchName = getEventHeading(job);
   const training = isTrainingJob(job);
   const matchTitle = job.match_label.startsWith("Partie ") ? job.match_label : `Partie „${job.match_label}“`;
   const calendarSubject = training ? "Training – PadelLiga" : `${getCalendarTitle(job)} – PadelLiga ${job.season_label}`;
@@ -248,7 +249,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
           : `Die ${matchTitle} ist terminiert. Hier sind die Details:`,
         afterDetails: calendarUpdateNotice,
         action: linksToMatchPreview(job) ? "Partie ansehen" : "Zum Konto",
-        matchName,
       };
     }
     return {
@@ -256,7 +256,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
       intro: training ? "Euer Training wurde verschoben." : "Eure Partie wurde verschoben.",
       body: "Der bisherige Termin in deinem Kalender wurde aktualisiert.",
       action: linksToMatchPreview(job) ? "Partie ansehen" : "Zum Konto",
-      matchName,
     };
   }
   if (job.notification_type === "calendar_cancellation") {
@@ -267,7 +266,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
         ? "Du kannst den Termin aus deinem Kalender entfernen."
         : "Du kannst den Termin aus deinem Kalender entfernen. Sobald ein neuer Termin feststeht, bekommst du eine neue Einladung.",
       action: training ? "Zum Konto" : "Partie neu terminieren",
-      matchName,
     };
   }
   if (job.notification_type === "result_entry") {
@@ -278,7 +276,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
         ? "Der geplante Trainingsbeginn liegt fünf Stunden zurück. Trage das Ergebnis jetzt ein, damit ein anderer Teilnehmer es bestätigen kann."
         : "Der geplante Spielbeginn liegt fünf Stunden zurück. Trage das Ergebnis jetzt ein, damit das andere Team es bestätigen kann.",
       action: "Ergebnis eintragen",
-      matchName,
     };
   }
   if (job.notification_type === "result_confirmation") {
@@ -292,7 +289,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
         ? `Der Vorschlag „${proposedResult}“ für ${matchTitle} wartet auf deine Bestätigung. Bestätige ihn oder sende eine abweichende Alternative.`
         : `Der Ergebnisvorschlag für ${matchTitle} wartet auf deine Bestätigung. Bestätige ihn oder sende eine abweichende Alternative.`,
       action: "Ergebnis prüfen",
-      matchName,
     };
   }
   return {
@@ -304,7 +300,6 @@ function getMailContent(job: NotificationJob, calendar?: CalendarDetails): MailC
         ? "Diese Partie beginnt in rund 24 Stunden und du hast noch keinen Tipp abgegeben. Bis zum Spielbeginn kannst du deinen Tipp eintragen und ändern."
         : "Diese Partie steht an und dein Tipp fehlt noch. Bis zum Spielbeginn kannst du ihn eintragen oder ändern.",
     action: "Jetzt tippen",
-    matchName,
   };
 }
 
@@ -314,10 +309,10 @@ function renderMailTeam(label: string | null) {
     .join("");
 }
 
-function renderMail(job: NotificationJob, destination: string, calendar?: CalendarDetails) {
-  const content = getMailContent(job, calendar);
-  const greeting = job.recipient_name ? `Hallo ${job.recipient_name},` : "Hallo,";
-  const matchAt = formatMatchAt(calendar?.event_start ?? job.match_at);
+function renderMailDetails(job: NotificationJob, heading: string, matchAt: string, link?: string) {
+  const headingHtml = link
+    ? `<a href="${escapeHtml(link)}" style="color:#D4F53A;">${escapeHtml(heading)}</a>`
+    : escapeHtml(heading);
   const lineupHtml = isTrainingJob(job)
     ? job.training_participants
       ? `<tr><td style="padding:2px 16px;color:#F3F4F1;font-size:15px;font-weight:bold;">${escapeHtml(job.training_participants)}</td></tr>`
@@ -333,6 +328,42 @@ function renderMail(job: NotificationJob, destination: string, calendar?: Calend
                   </table>
                 </td>
               </tr>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#141823;border:1px solid #29303F;border-radius:8px;">
+              <tr><td style="padding:14px 16px 4px;color:#D4F53A;font-size:13px;font-weight:bold;">${headingHtml}</td></tr>
+              ${lineupHtml}
+              <tr><td style="padding:4px 16px 14px;color:#A8ADB7;font-size:13px;">${escapeHtml(matchAt)}</td></tr>
+            </table>`;
+}
+
+function renderMail(job: NotificationJob, destination: string, calendar?: CalendarDetails, predictionBundle?: {
+  jobs: NotificationJob[];
+  siteUrl: URL;
+}) {
+  const bundled = predictionBundle && predictionBundle.jobs.length > 1;
+  const content = getMailContent(job, calendar);
+  if (bundled) {
+    const shortNotice = predictionBundle.jobs.some(match => match.short_notice === true);
+    content.subject = `PadelLiga: ${predictionBundle.jobs.length} offene Tipps`;
+    content.intro = shortNotice ? "jetzt schnell noch tippen!" : "Deine Tipps fehlen noch.";
+    content.body = "Für diese Partien in den nächsten 24 Stunden fehlen deine Tipps. Du kannst sie bis zum jeweiligen Spielbeginn abgeben."
+      + (shortNotice ? " Mindestens eine Partie wurde kurzfristig terminiert." : "");
+  }
+  const firstName = job.recipient_name?.trim().split(/\s+/)[0];
+  const greeting = firstName ? `Hallo ${firstName},` : "Hallo,";
+  const matches = bundled ? predictionBundle.jobs : [job];
+  const multipleSeasons = matches.some(match => match.season_id !== job.season_id);
+  const details = matches.map(match => ({
+    match,
+    heading: getEventHeading(match),
+    matchAt: formatMatchAt(calendar?.event_start ?? match.match_at),
+    link: predictionBundle && multipleSeasons ? buildDestination(match, predictionBundle.siteUrl) : undefined,
+  }));
+  const detailsHtml = details.map(({ match, heading, matchAt, link }) =>
+    renderMailDetails(match, heading, matchAt, link)
+  ).join("\n");
+  const detailsText = details.map(({ match, heading, matchAt, link }) =>
+    [heading, getEventLineup(match), matchAt, link].filter(Boolean).join("\n")
+  ).join("\n\n");
   const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#07080C;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">
   <tr>
     <td align="center">
@@ -347,11 +378,7 @@ function renderMail(job: NotificationJob, destination: string, calendar?: Calend
             <p style="margin:0 0 16px;">${escapeHtml(greeting)}</p>
             <p style="margin:0 0 8px;font-weight:bold;">${escapeHtml(content.intro)}</p>
             <p style="margin:0 0 20px;">${escapeHtml(content.body)}</p>
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#141823;border:1px solid #29303F;border-radius:8px;">
-              <tr><td style="padding:14px 16px 4px;color:#D4F53A;font-size:13px;font-weight:bold;">${escapeHtml(content.matchName)}</td></tr>
-              ${lineupHtml}
-              <tr><td style="padding:4px 16px 14px;color:#A8ADB7;font-size:13px;">${escapeHtml(matchAt)}</td></tr>
-            </table>
+            ${detailsHtml}
           </td>
         </tr>
         <tr>
@@ -375,10 +402,11 @@ function renderMail(job: NotificationJob, destination: string, calendar?: Calend
 ${content.intro}
 ${content.body}
 
-${[content.matchName, getEventLineup(job), matchAt].filter(Boolean).join("\n")}
+${detailsText}
 ${content.action}: ${destination}
 ${content.afterDetails ? `\n${content.afterDetails}` : ""}
 
+Melde dich bei Fragen gerne beim Hanako-Leben-Squad.
 Diese automatische E-Mail kannst du jederzeit in deinem PadelLiga-Konto unter „Einstellungen“ ausschalten.`;
   return { ...content, html, text };
 }
@@ -405,12 +433,20 @@ Deno.serve(async (request) => {
     global: { headers: { Authorization: `Bearer ${serviceRoleKey}` } },
   });
   const claimToken = crypto.randomUUID();
-  const { data, error } = await serviceClient.rpc("claim_due_email_notifications", {
+  const { data, error } = await serviceClient.rpc("claim_due_email_notification_deliveries", {
     p_claim_token: claimToken,
     p_limit: 25,
   });
   if (error) return jsonResponse({ error: error.message }, 500);
 
+  const siteUrl = normalizeSiteUrl(publicSiteUrl);
+  const hallCodeMails = runHallCodeMail({
+    database: serviceClient, siteUrl, serviceKey: serviceRoleKey,
+    playtomicCookie: Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), resendKey: resendApiKey, sender,
+  }).catch(() => {
+    console.error("Hallencode-Mails konnten nicht vollständig verarbeitet werden.");
+    return { unavailable: true };
+  });
   const jobs = (data || []) as NotificationJob[];
   if (jobs.some(job => job.notification_type === "prediction_reminder")) {
     const { data: reminderRows, error: reminderError } = await serviceClient.rpc(
@@ -427,7 +463,6 @@ Deno.serve(async (request) => {
       if (job.notification_type === "prediction_reminder") job.short_notice = reminderContext.get(job.job_id) ?? null;
     }
   }
-  const siteUrl = normalizeSiteUrl(publicSiteUrl);
   const calendarDetails = new Map<number, CalendarDetails>();
   if (jobs.some(isCalendarJob)) {
     const { data: calendarRows, error: calendarError } = await serviceClient.rpc(
@@ -441,11 +476,22 @@ Deno.serve(async (request) => {
   }
   let sent = 0;
   let failed = 0;
+  const deliveries = new Map<string, NotificationJob[]>();
 
   for (const job of jobs) {
+    const delivery = deliveries.get(job.idempotency_key);
+    if (delivery) delivery.push(job);
+    else deliveries.set(job.idempotency_key, [job]);
+  }
+
+  for (const delivery of deliveries.values()) {
+    // Retry scheduling can give every row the same scheduled_for. Preserve the
+    // order of the matches, and with it the mail body, on retries.
+    delivery.sort((left, right) => Date.parse(left.match_at) - Date.parse(right.match_at) || left.job_id - right.job_id);
+    const [job] = delivery;
     const destination = buildDestination(job, siteUrl);
     const calendar = calendarDetails.get(job.job_id);
-    const mail = renderMail(job, destination, calendar);
+    const mail = renderMail(job, destination, calendar, { jobs: delivery, siteUrl });
     let success = false;
     let providerMessageId: string | null = null;
     let failureMessage: string | null = null;
@@ -487,13 +533,18 @@ Deno.serve(async (request) => {
       failed += 1;
     }
 
-    const { error: completionError } = await serviceClient.rpc("complete_email_notification", {
-      p_job_id: job.job_id,
+    const completion = {
       p_claim_token: claimToken,
       p_success: success,
       p_provider_message_id: providerMessageId,
       p_error: failureMessage,
-    });
+    };
+    const { error: completionError } = delivery.length > 1
+      ? await serviceClient.rpc("complete_email_notification_delivery", {
+        ...completion,
+        p_job_ids: delivery.map(match => match.job_id),
+      })
+      : await serviceClient.rpc("complete_email_notification", { ...completion, p_job_id: job.job_id });
     if (completionError) {
       console.error(`Versandstatus für Auftrag ${job.job_id} konnte nicht gespeichert werden:`, completionError.message);
     }
@@ -540,8 +591,9 @@ Deno.serve(async (request) => {
       return { unavailable: true };
     }
   }
+  const hallCodeMail = await hallCodeMails;
   const [courtAccessAlerts, courtOutlookAlerts] = await Promise.all([
     dispatchCourtAlerts("court_access"), dispatchCourtAlerts("court_outlook"),
   ]);
-  return jsonResponse({ claimed: jobs.length, sent, failed, courtAccessAlerts, courtOutlookAlerts });
+  return jsonResponse({ claimed: jobs.length, sent, failed, hallCodeMail, courtAccessAlerts, courtOutlookAlerts });
 });

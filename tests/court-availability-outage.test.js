@@ -105,6 +105,24 @@ test('bookings without a provider court ID remain visible even when the public c
   assert.equal(api.findSelectableSlot('booking-12').bookingId, 12);
 });
 
+test('the heating notice is hidden and old and new names map to the same calendar court', async () => {
+  const { context, api, grid } = setup();
+  const renamed = 'Indoor H2 - aktuell ungeheizt';
+  context.window.PadelKonto.getCourtBookings = async () => [{ ...booking, court_resource_id: null }];
+  context.fetch = async () => Response.json({ date, opening: { from: '07:00', until: '24:00' },
+    courts: [{ id: 'hall', name: renamed, location: 'indoor' }],
+    slots: [{ id: 'live', courtId: 'hall', time: '18:00', start: `${date}T17:00:00Z`, end: `${date}T18:00:00Z` }] });
+  await api.load();
+  assert.equal(api.findSelectableSlot('booking-12').courtId, 'hall');
+  assert.doesNotMatch(grid.innerHTML, /ungeheizt|data-court-slot="live"/);
+
+  context.window.PadelKonto.getCourtBookings = async () => [{ ...booking, court_resource_id: null, court_name: renamed }];
+  context.fetch = async () => Response.json({}, { status: 502 });
+  await api.load();
+  assert.equal(api.findSelectableSlot('booking-12').courtId, booking.court_resource_id);
+  assert.doesNotMatch(grid.innerHTML, /ungeheizt/);
+});
+
 test('the calendar explains provider failures while preserving bookings and discards unknown error text', async () => {
   const { context, api, grid, element } = setup();
   const cases = [

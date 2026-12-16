@@ -371,6 +371,10 @@ html:root :is(.modal-close-button, .detail-view-close):not(:hover, :focus, :focu
   background-color: var(--surface);
 }
 
+html:root .site-search-filters .secondary-button[aria-pressed="false"]:not(:hover, :focus) {
+  background-color: var(--surface);
+}
+
 /* Auf dem Handy brauchen auch die Schnellzugriffe eine deckende Fläche. */
 @media (max-width: 768px) {
   html:root .global-action:not(.primary-button, :hover, :focus, :focus-visible),

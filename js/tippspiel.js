@@ -29,9 +29,11 @@
     bonusAnswers: new Map(),
     matchFloorPredictions: new Map(),
     leaderboard: [],
+    unrankedEntries: [],
     benchmarkLeaderboard: [],
     leaderboardReady: false,
     leaderboardError: null,
+    leaderboardRequest: null,
     seasonCompleted: null,
     saving: new Set(),
     bonusSaving: new Set(),
@@ -42,12 +44,14 @@
     sortDescending: false,
     leaderboardSortMode: 'points',
     leaderboardView: 'compact',
-    articleExpanded: false,
     tableView: 'matches',
+    tableSortMode: 'matchday',
+    tableSortDescending: false,
     tableEntries: new Map(),
     tableRequested: false,
     tableReady: false,
-    tableError: null
+    tableError: null,
+    tableRequest: null
   };
 
   const BONUS_QUESTION_PRESENTATION = Object.freeze({
@@ -109,11 +113,10 @@
   }
 
   const NO_SEASON_TIPS_TEXT = 'In dieser Saison wurden keine Tipps abgegeben.';
-  const BENCHMARK_LABEL ='Auto-Tipp: tippt automatisch nach der Elo-Prognose und zählt nicht zur offiziellen Wertung.';
 
   function renderPredictionAccountBadges(entry, { company = true } = {}) {
     if (entry?.is_benchmark) {
-      return `<span class="prediction-account-type-icon is-benchmark" role="img" aria-label="${BENCHMARK_LABEL}" title="${BENCHMARK_LABEL}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12L13 2Z"/></svg></span>`;
+      return '<button class="help-icon" type="button" aria-label="Auto-Tipp erklären" aria-describedby="prediction-table-autotip-help" aria-expanded="false" data-prediction-help>?</button>';
     }
     return renderPredictionAccountTypeIcon(entry) + (company ? renderPredictionCompanyBadge(entry) : '');
   }
@@ -237,13 +240,13 @@
   }
 
   // Passiv-Tipp aus dem durchschnittlich getippten Ergebnis der Fremdtipps für das eigene Team.
-  function getOwnMatchAutoTip(match) {
+  function getOwnMatchPassiveTip(match) {
     const authenticatedPlayerId = state.profile?.player_id;
     if (!authenticatedPlayerId) return null;
     const team = (match?.team1?.playerIds || []).includes(authenticatedPlayerId) ? 1
       : (match?.team2?.playerIds || []).includes(authenticatedPlayerId) ? 2
       : null;
-    return team ? state.matchFloorPredictions.get(match.id)?.get(team)?.prediction || null : null;
+    return team ? state.matchFloorPredictions.get(match.id)?.get(team) || null : null;
   }
 
   function getPredictionWinner(value, format) {
@@ -319,6 +322,74 @@
         matchdayMatches,
         renderMatch
       );
+    }).join('');
+  }
+
+  function groupMatchesByDate(matches, descending, { useCancelledMatchday = false } = {}) {
+    const matchdays = new Map((state.season?.matchdays || []).map(day => [day.spieltag, day]));
+    const scheduled = [];
+    const unscheduled = [];
+    for (const match of matches) {
+      const databaseMatch = state.databaseMatches.get(match.id);
+      const matchAt = databaseMatch ? databaseMatch.match_at : match.matchAt;
+      const dateTime = isCancelledMatch(match)
+        ? { date: useCancelledMatchday ? matchdays.get(match.spieltag)?.startDate : null, time: null }
+        : getBerlinMatchAtParts(matchAt);
+      if (dateTime.date) scheduled.push({ match, ...dateTime });
+      else unscheduled.push(match);
+    }
+    scheduled.sort((first, second) => first.date.localeCompare(second.date)
+      || (first.time || '24:00').localeCompare(second.time || '24:00')
+      || compareMatchesByNumber(first.match, second.match));
+    unscheduled.sort((first, second) => Number(first.spieltag ?? Infinity) - Number(second.spieltag ?? Infinity)
+      || compareMatchesByNumber(first, second));
+    if (descending) {
+      scheduled.reverse();
+      unscheduled.reverse();
+    }
+    const groups = new Map();
+    for (const { match, date } of scheduled) {
+      if (!groups.has(date)) groups.set(date, []);
+      groups.get(date).push(match);
+    }
+    if (unscheduled.length) groups.set(null, unscheduled);
+    return groups;
+  }
+
+  function renderMatchesByDate(matches, renderMatch) {
+    const getStage = match => match.stage || (match.countsForRanking === false ? 'final-four' : 'league');
+    const allMatchesCompleted = stageMatches => stageMatches.length > 0
+      && stageMatches.every(match => isCancelledMatch(match) || (match.sieger != null && getActualSets(match)));
+    const seasonMatches = state.season.matches;
+    const competition = state.season.competition;
+    const semifinals = seasonMatches.filter(match => getStage(match) === 'semifinal');
+    const finalFour = seasonMatches.filter(match => getStage(match) === 'final-four');
+    const finalFourReady = finalFour.length === 3
+      && finalFour.every(match => match.team1.playerIds.length === 2 && match.team2.playerIds.length === 2);
+    const leagueComplete = competition?.regularScheduleLocked
+      && allMatchesCompleted(seasonMatches.filter(match => getStage(match) === 'league'));
+    const inSemifinals = leagueComplete && competition?.tournamentMode === 'top8-semifinals' && semifinals.length === 2;
+    const inFinalFour = leagueComplete && finalFourReady
+      && (competition?.tournamentMode === 'direct-final-four' || (inSemifinals && allMatchesCompleted(semifinals)));
+    const leagueStages = state.season.completedAt || inFinalFour ? ['final-four', 'semifinal', 'league']
+      : inSemifinals ? ['semifinal', 'league', 'final-four'] : ['league', 'semifinal', 'final-four'];
+    const stages = competition?.tournamentMode === 'knockout-redraw' ? ['final', 'semifinal', 'quarterfinal'] : leagueStages;
+    const stageLabels = {
+      semifinal: 'Halbfinale', 'final-four': 'Final Four', quarterfinal: 'Viertelfinale', final: 'Finale'
+    };
+
+    const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    return stages.map(stage => {
+      const groups = groupMatchesByDate(matches.filter(match => getStage(match) === stage), state.sortDescending, { useCancelledMatchday: true });
+      if (stage !== 'league') {
+        const stageMatches = [...groups.values()].flat();
+        return renderMatchGroup(`<h3><span>${stageLabels[stage]} (${stageMatches.length})</span></h3>`, stageMatches, renderMatch);
+      }
+      return [...groups].map(([date, dateMatches]) => {
+        const label = date ? dateFormat.format(new Date(`${date}T12:00:00Z`)) : 'Offen';
+        const detail = date ? (dateMatches.length === 1 ? '1 Partie' : `${dateMatches.length} Partien`) : 'Ohne Termin';
+        return renderMatchGroup(`<h3><span>${escapeHtml(label)}</span><span>${detail}</span></h3>`, dateMatches, renderMatch);
+      }).join('');
     }).join('');
   }
 
@@ -458,7 +529,7 @@
     }
     if (isBonusQuestionOpen(question)) {
       return answers.length
-        ? { label: 'Gespeichert', classes: 'is-open' }
+        ? { label: 'Gespeichert', classes: 'is-saved' }
         : { label: 'Offen', classes: 'is-open' };
     }
     return { label: 'Gesperrt', classes: 'is-locked' };
@@ -523,14 +594,14 @@
     return `<section class="match-group">${label}<div class="match-list">${cards.join('')}</div></section>`;
   }
 
-  function renderSortToggle() {
-    const toggle = document.getElementById('prediction-sort-toggle');
-    if (toggle) toggle.dataset.sortDirection = state.sortDescending ? 'descending' : 'ascending';
-    document.querySelectorAll('[data-prediction-sort]').forEach(button => {
-      const isActive = button.dataset.predictionSort === state.sortMode;
+  function renderSortToggle(toggle, mode, descending) {
+    if (!toggle) return;
+    toggle.dataset.sortDirection = descending ? 'descending' : 'ascending';
+    toggle.querySelectorAll('button').forEach(button => {
+      const isActive = (button.dataset.predictionTableSort || button.dataset.predictionSort) === mode;
       button.classList.toggle('active', isActive);
       button.setAttribute('aria-pressed', String(isActive));
-      if (isActive) button.setAttribute('aria-label', `${button.textContent.trim()}, ${state.sortDescending ? 'absteigend' : 'aufsteigend'}`);
+      if (isActive) button.setAttribute('aria-label', `${button.textContent.trim()}, ${descending ? 'absteigend' : 'aufsteigend'}`);
       else button.removeAttribute('aria-label');
     });
   }
@@ -578,14 +649,19 @@
     return `<a class="prediction-match-center prediction-match-center-link${resultClass}" href="${getMatchDetailHref(match)}" data-match-statistics="${escapeHtml(match.id)}" aria-label="${escapeHtml(ariaLabel)}">${escapeHtml(label)}</a>`;
   }
 
-  function getStatusChip({ isCancelled, isOwn, isOpen, isUpcoming, isSaving, actualValue, selected, points }) {
+  function getStatusChip({ isCancelled, isOwn, isOpen, isUpcoming, isSaving, actualValue, selected, points, passivePoints }) {
     if (isCancelled) return { label: 'Ohne Wertung', classes: 'is-locked' };
-    if (isOwn) return { label: 'Eigene Partie', classes: 'is-locked is-own-match' };
-    if (isUpcoming) return { label: 'Noch nicht offen', classes: 'is-upcoming' };
-    if (isOpen) return {
-      label: isSaving ? 'Speichert …' : selected ? 'Gespeichert' : 'Offen',
-      classes: `is-open${isSaving ? ' is-saving' : ''}`
+    if (isOwn) return {
+      label: actualValue && Number.isInteger(passivePoints) ? `Eigene · +${passivePoints}` : 'Eigene Partie',
+      classes: 'is-locked is-own-match'
     };
+    if (isUpcoming) return { label: 'Noch nicht offen', classes: 'is-upcoming' };
+    if (isOpen) {
+      if (isSaving) return { label: 'Speichert …', classes: 'is-open is-saving' };
+      return selected
+        ? { label: 'Gespeichert', classes: 'is-saved' }
+        : { label: 'Offen', classes: 'is-open' };
+    }
     if (actualValue && selected) {
       if (points === 4) return { label: 'Exakt · +4', classes: 'is-locked points-4' };
       if (points === 3) return { label: 'Sieger · +3', classes: 'is-locked points-2' };
@@ -646,7 +722,8 @@
     const userId = state.session?.user?.id;
     if (!userId) return { entry: null, index: -1 };
     const index = state.leaderboard.findIndex(entry => entry.user_id === userId);
-    return { entry: index >= 0 ? state.leaderboard[index] : null, index };
+    const entry = index >= 0 ? state.leaderboard[index] : state.unrankedEntries.find(entry => entry.user_id === userId);
+    return { entry: entry || null, index };
   }
 
   function getHighestTiedPlace(leaderboard, index) {
@@ -670,122 +747,6 @@
       timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit'
     }).format(date);
     return `${day} · ${time} Uhr`;
-  }
-
-  function getTodayKey() {
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date()).map(part => [part.type, part.value]));
-    return `${parts.year}-${parts.month}-${parts.day}`;
-  }
-
-  function getCurrentOverviewArticle() {
-    const articles = Array.isArray(state.season?.articles) ? state.season.articles : [];
-    const todayKey = getTodayKey();
-    const publishedArticles = articles.filter(article => Array.isArray(article.body) && article.body.length);
-    const current = publishedArticles.find(article => {
-      if (!article.startDate && !article.endDate) return false;
-      const start = article.startDate || '0000-01-01';
-      const end = article.endDate || '9999-12-31';
-      return start <= todayKey && todayKey <= end;
-    });
-    if (current) return current;
-    return publishedArticles.reduce((latest, article) => {
-      const articleStart = article.startDate || article.endDate;
-      if (articleStart && articleStart > todayKey) return latest;
-      if (!latest) return article;
-      const articleDate = article.endDate || article.startDate || '';
-      const latestDate = latest.endDate || latest.startDate || '';
-      return articleDate >= latestDate ? article : latest;
-    }, null) || publishedArticles[0] || null;
-  }
-
-  function formatArticleMeta(meta) {
-    return String(meta || '').replace(/\s*·\s*/g, ' | ');
-  }
-
-  function renderArticleMeta(meta) {
-    const [label, ...details] = formatArticleMeta(meta).split(/\s*\|\s*/);
-    return `<div class="article-meta">
-      <span>${escapeHtml(label)}</span>
-      ${details.length ? `<span>${escapeHtml(details.join(' | '))}</span>` : ''}
-    </div>`;
-  }
-
-  function renderArticleNewspaperHeader(article) {
-    return `<header class="article-newspaper-header">
-      <div class="article-newspaper-masthead" aria-label="PadelPost"><span>Padel</span><span>Post</span></div>
-      ${renderArticleMeta(article.meta || `Spieltag ${article.spieltag}`)}
-    </header>`;
-  }
-
-  function escapeRegExp(value) {
-    return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function renderArticlePlayerLink(player, visibleName) {
-    if (!player?.id || !player?.name) return escapeHtml(visibleName || '');
-    return `<button type="button" class="player-profile-link article-player-link" data-player-profile-id="${escapeHtml(player.id)}" aria-label="Profil von ${escapeHtml(player.name)} öffnen">${escapeHtml(visibleName)}</button>`;
-  }
-
-  function linkArticlePlayerNames(html) {
-    const players = (window.PADEL_PLAYERS || []).filter(player => player?.id && player?.name);
-    if (!html || !players.length) return html || '';
-    const playersByKey = new Map(players.map(player => [player.name.replace(/\.$/, ''), player]));
-    const pattern = new RegExp(
-      `(^|[^\\p{L}])(${[...playersByKey.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')})\\.?(?![\\p{L}])`,
-      'gu'
-    );
-    return String(html).split(/(<[^>]*>)/).map(part => {
-      if (part.startsWith('<')) return part;
-      return part.replace(pattern, (match, prefix, key) => {
-        const visibleName = match.slice(prefix.length);
-        return `${prefix}${renderArticlePlayerLink(playersByKey.get(key), visibleName)}`;
-      });
-    }).join('');
-  }
-
-  function renderOverviewArticleBlock(block) {
-    if (block.type === 'h') return `<h4>${linkArticlePlayerNames(block.text)}</h4>`;
-    if (block.type === 'match') {
-      let matchup = block.text;
-      let result = block.result;
-      let resultLabel = block.resultLabel || 'Ergebnis';
-      if (!result) {
-        [matchup, result] = String(block.text || '').split(/\s*\|\s*Ergebnis:\s*/);
-        resultLabel = 'Ergebnis';
-      }
-      const match = block.matchId ? state.season?.matches?.find(item => item.id === block.matchId) : null;
-      return `<div class="article-match${match ? ' has-partie-detail' : ''}">
-        ${match ? `<button type="button" class="article-match-action" data-match-statistics="${escapeHtml(match.id)}" aria-label="Partiedetails öffnen"></button>` : ''}
-        <span>${linkArticlePlayerNames(matchup)}</span>
-        ${result ? `<span class="article-match-result">${escapeHtml(resultLabel)}: ${escapeHtml(result)}</span>` : ''}
-      </div>`;
-    }
-    if (block.type === 'quote') {
-      return `<blockquote><p>${block.text}</p><cite>${block.author}</cite></blockquote>`;
-    }
-    return `<p>${block.text}</p>`;
-  }
-
-  function renderOverviewArticleCard(article) {
-    return `<article class="article-card article-newspaper">
-      ${renderArticleNewspaperHeader(article)}
-      <h2>${article.title}</h2>
-      <div class="article-newspaper-publisher">United we Padel</div>
-      <div class="article-body">${article.body.map(renderOverviewArticleBlock).join('')}</div>
-    </article>`;
-  }
-
-  function renderOverviewArticle() {
-    const article = getCurrentOverviewArticle();
-    if (!article) return '';
-    return `<article class="widget-articles prediction-overview-block prediction-overview-article">
-      <div class="home-article-preview${state.articleExpanded ? ' expanded' : ''}" id="prediction-home-article-preview">
-        ${renderOverviewArticleCard(article)}
-      </div>
-      <button class="text-link article-readmore" type="button" data-expand-prediction-article${state.articleExpanded ? ' hidden' : ''}>Weiterlesen</button>
-    </article>`;
   }
 
   function getOpenPredictionSummary() {
@@ -824,7 +785,7 @@
       let points = getPredictionPoints(selected, actualValue, format);
       let automatic = false;
       if (points === null && isOwnMatch(match)) {
-        const autoTip = getOwnMatchAutoTip(match);
+        const autoTip = getOwnMatchPassiveTip(match)?.prediction;
         const autoPoints = autoTip ? getPredictionPoints(autoTip, actualValue, format) : null;
         if (autoPoints !== null) {
           points = autoPoints;
@@ -904,7 +865,7 @@
           ${context ? `<p>${escapeHtml(context)}</p>` : ''}
         </div>
         <div class="prediction-overview-scoreline">
-          <div><div class="stat-main">${entry ? index + 1 : '–'}</div><div class="hint">Platz</div></div>
+          <div><div class="stat-main">${index >= 0 ? index + 1 : '–'}</div><div class="hint">Platz</div></div>
           <div><div class="stat-main">${formatCount(entry?.points)}</div><div class="hint">Punkte</div></div>
           <div>
             <div class="stat-main prediction-passive-points-value">
@@ -1057,15 +1018,12 @@
       <article class="widget prediction-overview-block prediction-overview-leaders">
         <h3>Spitzenfeld</h3>
         <div class="prediction-overview-ranks">${renderOverviewRankRows()}</div>
-        <div class="home-widget-links">
-          <button class="text-link" type="button" data-tip-nav="tippuebersicht">Zur Tipprangliste</button>
-        </div>
+        <button class="text-link" type="button" data-tip-nav="tippuebersicht">Zur Tipprangliste</button>
       </article>
     `;
     const latest = state.session?.user ? renderLatestEvaluation() : renderGuestCommunity();
     const balance = state.session?.user ? renderSeasonBalance(entry) : '';
-    const article = renderOverviewArticle();
-    const leftColumn = state.session?.user ? `${action}${stand}${article}` : `${stand}${action}${article}`;
+    const leftColumn = state.session?.user ? `${action}${stand}` : `${stand}${action}`;
     const rightColumn = state.session?.user ? `${latest}${balance}${leaders}` : `${latest}${leaders}`;
     target.innerHTML = `
       <div class="prediction-overview-grid${state.session?.user ? '' : ' is-guest'}">
@@ -1104,7 +1062,7 @@
     // beziehungsweise für die eigene Partie eine automatische Gutschrift erhalten.
     const isCompletedMatch = match => !isCancelledMatch(match)
       && Boolean(getActualPredictionValue(match))
-      && Boolean(isOwnMatch(match) ? getOwnMatchAutoTip(match) : state.predictions.get(match.id));
+      && Boolean(isOwnMatch(match) ? getOwnMatchPassiveTip(match)?.prediction : state.predictions.get(match.id));
     const completedMatches = closedMatches.filter(isCompletedMatch);
     const lockedMatches = closedMatches.filter(match => !isCompletedMatch(match));
     const openBonusQuestions = bonusQuestions.filter(isBonusQuestionOpen);
@@ -1128,7 +1086,8 @@
       const actualPredictionValue = getActualPredictionValue(match);
       const points = getPredictionPoints(selected, actualPredictionValue, matchFormat);
       const isCancelled = isCancelledMatch(match);
-      const ownAutoTip = isOwn ? getOwnMatchAutoTip(match) : null;
+      const ownPassiveTip = isOwn ? getOwnMatchPassiveTip(match) : null;
+      const ownAutoTip = ownPassiveTip?.prediction;
       const metadata = [getPredictionMatchLabel(match), formatMatchDate(match)]
         .filter(Boolean).join(window.PadelMatchCourt.separator);
       const statusChip = getStatusChip({
@@ -1139,10 +1098,11 @@
         isSaving,
         actualValue: actualPredictionValue,
         selected,
-        points
+        points,
+        passivePoints: Number(ownPassiveTip?.awarded_points ?? NaN)
       });
       return `
-        <article class="prediction-match-card match-card ${actualPredictionValue || isCancelled ? 'is-played' : ''} ${matchFormat === 'single-set' ? 'is-single-set' : ''} ${selected ? 'has-prediction' : ''} ${isOpen ? '' : 'is-locked'} ${points !== null ? `points-${points}` : ''}">
+        <article class="prediction-match-card match-card ${actualPredictionValue || isCancelled ? 'is-played' : ''} ${matchFormat === 'single-set' ? 'is-single-set' : ''} ${selected ? 'has-prediction' : ''} ${isOpen ? '' : 'is-locked'} ${points !== null ? `points-${points}` : ''}" data-match-entry="${escapeHtml(match.id)}">
           <div class="prediction-match-meta">
             <span class="match-meta prediction-match-number">${escapeHtml(metadata)}</span>
           </div>
@@ -1172,13 +1132,15 @@
       `;
     };
 
-    if (state.sortMode === 'matchday') {
-      const matchdayGroups = renderMatchesByMatchday(matches, renderMatch);
+    if (state.sortMode !== 'status') {
+      const matchGroups = state.sortMode === 'date'
+        ? renderMatchesByDate(matches, renderMatch)
+        : renderMatchesByMatchday(matches, renderMatch);
       const bonusGroup = renderPredictionHtmlGroup(
         `<h3><span>Bonustipps (${bonusQuestions.length})</span></h3>`,
         bonusQuestions.map(renderBonusQuestion)
       );
-      target.innerHTML = `${matchdayGroups}${bonusGroup}`;
+      target.innerHTML = `${matchGroups}${bonusGroup}`;
       return;
     }
 
@@ -1204,10 +1166,13 @@
     ]).join('');
   }
 
+  function getScoredPredictionCount(entry) {
+    return Math.max(0, (Number(entry.scored_count) || 0) - (Number(entry.passive_count) || 0));
+  }
+
   function getPredictionLeaderboardSortValue(entry, sortMode) {
     let value;
-    if (sortMode === 'predictions') value = entry.predictions_count;
-    else if (sortMode === 'exact') value = entry.exact_count;
+    if (sortMode === 'predictions') value = getLeaderboardActiveTipPoints(entry);
     else if (sortMode === 'passive') value = entry.points == null ? null : getLeaderboardPassivePoints(entry);
     else if (sortMode === 'bonus') value = entry.bonus_points;
     else value = entry.points;
@@ -1246,23 +1211,40 @@
     </span>`;
   }
 
+  function renderPredictionRankingProgress(matches) {
+    const meta = document.getElementById('prediction-ranking-meta');
+    if (!meta || !Array.isArray(matches)) return;
+    const isCup = state.season?.competition?.tournamentMode === 'knockout-redraw';
+    const schedule = isCup ? matches : matches.filter(match =>
+      match.stage ? match.stage === 'league' : match.countsForRanking !== false);
+    const completed = schedule.filter(match => isCup ? match.winner != null
+      : match.cancelledAt || (match.winner != null && match.sets != null));
+    meta.textContent = `${completed.length}/${schedule.length}`;
+  }
+
+  function renderPredictionRankingValue(count, value, countLabel, valueLabel) {
+    const accessibleCount = count == null ? `${countLabel} unbekannt` : `${count} ${countLabel}`;
+    return `<span class="ranking-games-value prediction-ranking-value" aria-hidden="true"><small>${count ?? '–'}</small>${value}</span><span class="sr-only">${accessibleCount}, ${value} ${valueLabel}</span>`;
+  }
+
   function renderLeaderboard() {
     const body = document.getElementById('prediction-ranking-body');
     const empty = document.getElementById('prediction-ranking-empty');
     if (!body || !empty) return;
 
     const previousPositions = window.PadelTable.getRankingRowPositions(body, '.ranking-row');
+    const table = document.getElementById('prediction-ranking-table');
+    if (table) {
+      table.classList.toggle('compact', state.leaderboardView === 'compact');
+      table.classList.toggle('expanded', state.leaderboardView === 'expanded');
+      state.leaderboardSortMode = window.PadelTable.getVisibleRankingSortMode(table, 'data-prediction-ranking-sort', state.leaderboardSortMode);
+      table.dataset.rankingSort = state.leaderboardSortMode;
+    }
     const sortedEntries = insertBenchmarkRows(
       getSortedPredictionLeaderboard(),
       entry => getPredictionLeaderboardSortValue(entry, state.leaderboardSortMode)
     );
     let officialRank = 0;
-    const table = document.getElementById('prediction-ranking-table');
-    if (table) {
-      table.dataset.rankingSort = state.leaderboardSortMode;
-      table.classList.toggle('compact', state.leaderboardView === 'compact');
-      table.classList.toggle('expanded', state.leaderboardView === 'expanded');
-    }
     document.getElementById('prediction-ranking-view-toggle')?.querySelectorAll('[data-prediction-ranking-view]').forEach(button => {
       const active = button.dataset.predictionRankingView === state.leaderboardView;
       button.classList.toggle('active', active);
@@ -1275,15 +1257,14 @@
       const rankHtml = rank
         ? `<span class="rank-main">${rank}</span>${renderPredictionRankReference(rank, canonicalRank)}`
         : '';
-      const nameTitle = entry.is_benchmark ? ` title="${BENCHMARK_LABEL}"` : '';
+      const tipsRatio = `${Number(entry.exact_count) || 0}/${getScoredPredictionCount(entry)}`;
       return `
       <tr class="ranking-row ${rowClass} ${state.session?.user?.id === entry.user_id ? 'authenticated-player-highlight' : ''}" data-ranking-entry="${escapeHtml(entry.user_id)}">
         <td class="col-rank rank-position"><span class="rank-cell-inner">${rankHtml}</span></td>
-        <td class="col-name"><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry)}</span></td>
-        <td class="col-games">${Number(entry.predictions_count) || 0}</td>
-        <td class="col-wins">${Number(entry.exact_count) || 0}</td>
-        <td class="col-passive" title="Automatisch gutgeschriebene Punkte aus eigenen Partien">${getLeaderboardPassivePoints(entry)}</td>
-        <td class="col-bonus">${Number(entry.bonus_points) || 0}</td>
+        <td class="col-name"><span class="prediction-rank-account"><span class="pname">${escapeHtml(entry.display_name)}</span>${renderPredictionAccountBadges(entry)}</span></td>
+        <td class="col-games">${renderPredictionRankingValue(tipsRatio, getLeaderboardActiveTipPoints(entry), 'exakte Treffer / gewertete Tipps', 'Punkte aus Partietipps')}</td>
+        <td class="col-passive">${renderPredictionRankingValue(Number(entry.passive_count) || 0, getLeaderboardPassivePoints(entry), 'eigene Partien mit Wertung', 'passive Punkte')}</td>
+        <td class="col-bonus">${renderPredictionRankingValue(entry.bonus_prediction_count == null ? null : Number(entry.bonus_prediction_count), Number(entry.bonus_points) || 0, 'beantwortete Bonusfragen', 'Bonuspunkte')}</td>
         <td class="col-points rank-score">${Number(entry.points) || 0}</td>
       </tr>
     `;
@@ -1334,13 +1315,16 @@
     document.querySelectorAll('.widget.is-empty-season').forEach(updateEmptySeasonHeight);
   }
 
+  function getLeaderboardActiveTipPoints(entry) {
+    return ((Number(entry?.exact_count) || 0) * 4)
+      + ((Number(entry?.tendency_count) || 0) * 2)
+      + (Number(entry?.near_count) || 0);
+  }
+
   function getLeaderboardPassivePoints(entry) {
     const totalPoints = Number(entry?.points) || 0;
     const bonusPoints = Number(entry?.bonus_points) || 0;
-    const activeTipPoints = ((Number(entry?.exact_count) || 0) * 4)
-      + ((Number(entry?.tendency_count) || 0) * 2)
-      + (Number(entry?.near_count) || 0);
-    return Math.max(0, totalPoints - bonusPoints - activeTipPoints);
+    return Math.max(0, totalPoints - bonusPoints - getLeaderboardActiveTipPoints(entry));
   }
 
   function isPredictionTableVisible() {
@@ -1463,8 +1447,7 @@
   function renderPredictionTableAccountCell(entry) {
     const rank = entry.is_benchmark ? null : state.leaderboard.indexOf(entry) + 1;
     const rankClass = rank ? `r${Math.min(rank, 4)}` : 'is-benchmark';
-    const nameTitle = entry.is_benchmark ? ` title="${BENCHMARK_LABEL}"` : '';
-    return `<th scope="row" class="prediction-table-account ${rankClass}"><span class="prediction-table-account-inner"><span class="prediction-table-rank rank-position">${rank || ''}</span><span class="prediction-rank-account"${nameTitle}><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry, { company: false })}</span></span></th>`;
+    return `<th scope="row" class="prediction-table-account ${rankClass}"><span class="prediction-table-account-inner"><span class="prediction-table-rank rank-position">${rank || ''}</span><span class="prediction-rank-account"><span class="pname">${escapeHtml(entry.display_name)}</span><span class="pname-short" title="${escapeHtml(entry.display_name)}">${escapeHtml(getPredictionAccountShortLabel(entry))}</span>${renderPredictionAccountBadges(entry, { company: false })}</span></span></th>`;
   }
 
   function getPredictionTableRowClass(entry) {
@@ -1524,38 +1507,51 @@
   function renderPredictionMatchTable(entries) {
     const matches = getPredictionTableMatches();
     // Eine Gruppensumme ist aktiv, sobald eine ihrer Partien aktiv ist, etwa durch eine Vorterminierung.
-    const groups = [...new Set(matches.map(match => match.spieltag))].map(spieltag => {
+    const matchdayGroups = () => [...new Set(matches.map(match => match.spieltag))].map(spieltag => {
       const groupMatches = matches.filter(match => match.spieltag === spieltag);
       return {
-        spieltag,
+        label: (state.season?.matchdays || []).find(day => day.spieltag === spieltag)?.title
+          || (spieltag == null ? 'Weitere' : `Spieltag ${spieltag}`),
         matches: groupMatches,
         bestPoints: getPredictionTableGroupBestPoints(entries, groupMatches),
         totalClass: groupMatches.some(isPredictionTableMatchActive) ? 'prediction-table-group-total' : 'prediction-table-group-total is-not-open'
       };
     });
+    const groups = state.tableSortMode === 'date'
+      ? [...groupMatchesByDate(matches, state.tableSortDescending)].map(([date, dateMatches]) => ({
+        label: date ? `${date.slice(8, 10)}.${date.slice(5, 7)}.` : 'Ohne Termin',
+        matches: dateMatches
+      }))
+      : matchdayGroups();
+    if (state.tableSortMode === 'matchday' && state.tableSortDescending) {
+      groups.reverse();
+      groups.forEach(group => group.matches.reverse());
+    }
     const focusMatchId = getLastConfirmedMatchId(matches);
-    const getGroupLabel = spieltag => (state.season?.matchdays || []).find(day => day.spieltag === spieltag)?.title
-      || (spieltag === null || spieltag === undefined ? 'Weitere' : `Spieltag ${spieltag}`);
     const head = `<thead>
       <tr class="prediction-table-groups">
         <th scope="col" rowspan="2" class="prediction-table-account">Name</th>
-        ${groups.map(group => `<th scope="colgroup" colspan="${group.matches.length + 1}" class="prediction-table-group">${escapeHtml(getGroupLabel(group.spieltag))}</th>`).join('')}
+        ${groups.map(group => `<th scope="colgroup" colspan="${group.matches.length + (group.totalClass ? 1 : 0)}" class="prediction-table-group">${escapeHtml(group.label)}</th>`).join('')}
         <th scope="col" rowspan="2" class="prediction-table-bonus-total">Bonus</th>
         <th scope="col" rowspan="2" class="prediction-table-total" aria-label="Gesamt"><span class="prediction-table-label-full">Gesamt</span><span class="prediction-table-label-short" aria-hidden="true">Ω</span></th>
       </tr>
       <tr class="prediction-table-matches">
-        ${groups.map(group => `${group.matches.map(match => renderPredictionTableMatchHeader(match, match.id === focusMatchId)).join('')}<th scope="col" class="${group.totalClass}" title="Punkte ${escapeHtml(getGroupLabel(group.spieltag))}">Σ</th>`).join('')}
+        ${groups.map(group => {
+          const headers = group.matches.map(match => renderPredictionTableMatchHeader(match, match.id === focusMatchId)).join('');
+          return group.totalClass ? `${headers}<th scope="col" class="${group.totalClass}" title="Punkte ${escapeHtml(group.label)}">Σ</th>` : headers;
+        }).join('')}
       </tr>
     </thead>`;
     const body = entries.map(entry => {
       const isOwnRow = state.session?.user?.id === entry.user_id;
       const accountPlayerId = getPredictionAccountPlayerId(entry, isOwnRow);
       const cells = groups.map(group => {
-        const groupPoints = getPredictionTableGroupPoints(entry, group.matches);
         const matchCells = group.matches.map(match => {
           const tableEntry = getPredictionTableEntry(entry.user_id, 'match', match.id);
           return renderPredictionTableMatchCell(tableEntry, match, isOwnRow, accountPlayerId);
         }).join('');
+        if (!group.totalClass) return matchCells;
+        const groupPoints = getPredictionTableGroupPoints(entry, group.matches);
         const isBest = !entry.is_benchmark && group.bestPoints !== null && groupPoints === group.bestPoints;
         return `${matchCells}<td class="${group.totalClass}"><span class="prediction-table-group-score${isBest ? ' is-best' : ''}">${groupPoints}</span></td>`;
       }).join('');
@@ -1641,6 +1637,9 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
+    const sortToggle = document.getElementById('prediction-table-sort-toggle');
+    if (sortToggle) sortToggle.hidden = state.tableView !== 'matches';
+    renderSortToggle(sortToggle, state.tableSortMode, state.tableSortDescending);
   }
 
   // Ordnet einer Körperspalte den untersten Kopf zu; Gruppenköpfe überspannen mehrere Spalten.
@@ -1727,6 +1726,8 @@
   }
 
   async function loadPredictionTable() {
+    const request = Symbol();
+    state.tableRequest = request;
     const seasonId = state.season?.databaseId || state.season?.id;
     const legacySeasonId = LEGACY_DATABASE_SEASON_IDS[seasonId];
     try {
@@ -1737,6 +1738,7 @@
         rows = data || [];
         if (rows.length) break;
       }
+      if (request !== state.tableRequest) return;
       const entries = new Map();
       rows.forEach(row => {
         if (!entries.has(row.user_id)) entries.set(row.user_id, new Map());
@@ -1746,6 +1748,7 @@
       state.tableReady = true;
       state.tableError = null;
     } catch (error) {
+      if (request !== state.tableRequest) return;
       state.tableError = error.message || 'Unbekannter Fehler';
       console.warn('Tippübersicht nicht verfügbar:', state.tableError);
     }
@@ -1754,7 +1757,7 @@
   function onSectionShown(sectionId) {
     updateEmptySeasonHeights();
     if (sectionId !== 'tipptabelle') return;
-    if (state.tableRequested) {
+    if (state.tableRequested && !state.tableError) {
       renderPredictionTable();
       return;
     }
@@ -1814,6 +1817,8 @@
   }
 
   async function loadLeaderboard(seasonId, legacySeasonId) {
+    const request = Symbol();
+    state.leaderboardRequest = request;
     try {
       const { data, error } = await state.client.rpc('get_prediction_leaderboard', { p_season_id: seasonId });
       if (error) throw error;
@@ -1823,17 +1828,20 @@
         if (fallback.error) throw fallback.error;
         leaderboard = fallback.data || [];
       }
-      // Benchmark-Konten zählen für keine Platzierung, kein Spitzenfeld und keine Abstände.
-      state.leaderboard = leaderboard.filter(entry => !entry.is_benchmark);
+      if (request !== state.leaderboardRequest) return;
+      const accounts = leaderboard.filter(entry => !entry.is_benchmark);
+      state.leaderboard = accounts.filter(entry => Number(entry.predictions_count) > 0);
+      state.unrankedEntries = accounts.filter(entry => !Number(entry.predictions_count));
       state.benchmarkLeaderboard = leaderboard.filter(entry => entry.is_benchmark);
       state.leaderboardReady = true;
       state.leaderboardError = null;
     } catch (error) {
+      if (request !== state.leaderboardRequest) return;
       state.leaderboardError = error.message || 'Unbekannter Fehler';
       throw error;
     } finally {
       // Die zuerst sichtbare Rangliste wartet weder auf Partien noch auf Kontodaten.
-      renderLeaderboard();
+      if (request === state.leaderboardRequest) renderLeaderboard();
     }
   }
 
@@ -1864,6 +1872,7 @@
           const { data, error } = await state.client.rpc('get_public_season', { p_season_id: candidateId });
           if (!error && Array.isArray(data?.participants)) {
             state.seasonCompleted = Boolean(data.completedAt);
+            renderPredictionRankingProgress(data.matches);
             return data.participants;
           }
         }
@@ -1918,7 +1927,10 @@
       window.PadelKonto?.setMessage?.(error.message, 'error');
       window.PadelKonto?.openDialog?.();
     } else {
-      await loadPublicData();
+      await Promise.all([
+        loadPublicData(),
+        state.tableRequested ? loadPredictionTable() : null
+      ]);
     }
     render();
   }
@@ -1954,7 +1966,8 @@
       const legacySeasonId = LEGACY_DATABASE_SEASON_IDS[seasonId];
       await Promise.all([
         loadBonusPredictions(),
-        loadLeaderboard(seasonId, legacySeasonId)
+        loadLeaderboard(seasonId, legacySeasonId),
+        state.tableRequested ? loadPredictionTable() : null
       ]);
     }
     render();
@@ -2075,13 +2088,6 @@
 
   function bindEvents() {
     document.addEventListener('click', event => {
-      const articleControl = event.target.closest('[data-expand-prediction-article]');
-      if (!articleControl) return;
-      state.articleExpanded = true;
-      document.getElementById('prediction-home-article-preview')?.classList.add('expanded');
-      articleControl.hidden = true;
-    });
-    document.addEventListener('click', event => {
       if (!event.target.closest('[data-bonus-picker]')) closeBonusPlayerPickers();
       const rankingSortButton = event.target.closest('[data-prediction-ranking-sort]');
       if (rankingSortButton) {
@@ -2116,13 +2122,24 @@
         renderPredictionTable();
         return;
       }
+      const tableSortButton = event.target.closest('[data-prediction-table-sort]');
+      if (tableSortButton) {
+        const nextMode = tableSortButton.dataset.predictionTableSort;
+        state.tableSortDescending = nextMode === state.tableSortMode && !state.tableSortDescending;
+        state.tableSortMode = nextMode;
+        renderPredictionTable();
+        return;
+      }
       const sortButton = event.target.closest('[data-prediction-sort]');
       if (!sortButton) return;
       // Ein erneuter Klick dreht die Richtung um, ein Wechsel beginnt wieder aufsteigend.
       state.sortDescending = sortButton.dataset.predictionSort === state.sortMode && !state.sortDescending;
       state.sortMode = sortButton.dataset.predictionSort;
-      renderSortToggle();
+      renderSortToggle(document.getElementById('prediction-sort-toggle'), state.sortMode, state.sortDescending);
+      const target = document.getElementById('prediction-matches');
+      const previousPositions = window.PadelTable.getRankingRowPositions(target, '.prediction-match-card', 'matchEntry');
       renderMatches();
+      window.PadelTable.animateRankingRows(target, '.prediction-match-card', previousPositions, 'matchEntry');
     });
     document.addEventListener('click', event => {
       const ownTipHelp = event.target.closest('[data-own-tip-help]');
@@ -2183,6 +2200,7 @@
 
   async function init(season, { accountReady } = {}) {
     state.season = season;
+    renderPredictionRankingProgress(season?.matches);
     state.tableRequested = isPredictionTableVisible();
     state.leaderboardSortMode = 'points';
     state.seasonParticipants = Array.isArray(season?.participants) ? season.participants : [];
@@ -2214,6 +2232,7 @@
 
   function setSeasonData(season) {
     state.season = season;
+    renderPredictionRankingProgress(season?.matches);
     state.leaderboardSortMode = 'points';
     state.seasonParticipants = Array.isArray(season?.participants) ? season.participants : [];
     applyPlayerElos(season?.participants || []);
@@ -2221,5 +2240,6 @@
   }
 
   window.addEventListener('resize', updateEmptySeasonHeights);
+  window.matchMedia('(max-width: 768px)').addEventListener?.('change', renderLeaderboard);
   window.PadelTippspiel = { init, refresh, render, setSeasonData, onSectionShown };
 })();

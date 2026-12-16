@@ -1,6 +1,4 @@
 (function () {
-  let selectedSeasonData = null;
-
   function getAllSeasonOptions() {
     return Array.isArray(window.PADEL_SEASONS) ? window.PADEL_SEASONS : [];
   }
@@ -15,10 +13,6 @@
     return getAllSeasonOptions().find(option => option.id === requested)
       || options.find(option => option.default)
       || options[0];
-  }
-
-  function normalizeLegacySeasonUrl() {
-    window.PadelSeasonRouting.normalizeCurrentUrl('tipp');
   }
 
   function loadScript(src) {
@@ -126,21 +120,146 @@
   }
 
   function showSection(id) {
+    closePredictionTableHelp();
     // Wie auf der Ligaseite bleibt eine bereits oben angeheftete Navigation stehen.
     const navigation = document.querySelector('nav.site-nav');
     const navigationPinned = Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
     if (id !== 'tippen' && ligaDetailFrame.element) closeLigaDetail();
     document.querySelectorAll('main > .section').forEach(section => section.classList.toggle('active', section.id === id));
-    document.querySelectorAll('nav.site-nav button').forEach(button => button.classList.toggle('active', button.dataset.tipNav === id));
+    document.querySelectorAll('nav.site-nav a[data-section]').forEach(link => {
+      const active = link.dataset.section === id;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
     if (navigationPinned) window.scrollTo({ top: document.querySelector('.site-header')?.offsetHeight || 0, behavior: 'instant' });
     window.PadelTippspiel?.onSectionShown?.(id);
   }
 
-  function bindNavigation() {
+  function bindPredictionTableHelp() {
+    const helpSelector = '[data-prediction-help]';
+    let active = null;
+    let pinned = false;
+
+    function close() {
+      if (!active) return;
+      active.tooltip.hidden = true;
+      active.button.setAttribute('aria-expanded', 'false');
+      active = null;
+      pinned = false;
+    }
+
+    function position() {
+      if (!active) return;
+      const { button, tooltip, wrap } = active;
+      const anchor = button.getBoundingClientRect();
+      const bounds = wrap.getBoundingClientRect();
+      const margin = 12;
+      const width = document.documentElement.clientWidth;
+      if (!anchor.width || anchor.right <= bounds.left || anchor.left >= bounds.right
+        || anchor.bottom <= 0 || anchor.top >= window.innerHeight) {
+        close();
+        return;
+      }
+      tooltip.style.left = `${Math.max(margin, Math.min(anchor.right - tooltip.offsetWidth, width - tooltip.offsetWidth - margin))}px`;
+      const bottom = anchor.bottom + 8;
+      const top = bottom + tooltip.offsetHeight <= window.innerHeight - margin
+        ? bottom : Math.max(margin, anchor.top - tooltip.offsetHeight - 8);
+      tooltip.style.top = `${top}px`;
+    }
+
+    function show(button) {
+      if (active?.button !== button) {
+        const tooltip = document.getElementById(button.getAttribute('aria-describedby'));
+        const wrap = button.closest('.ranking-wrap, .prediction-table-wrap');
+        if (!tooltip || !wrap) return;
+        close();
+        active = { button, tooltip, wrap };
+        tooltip.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+      }
+      position();
+    }
+
+    // Beide Tabellen bauen ihre Zeilen beim Sortieren und Ansichtswechsel neu auf.
+    document.addEventListener('pointerover', event => {
+      const button = event.target.closest(helpSelector);
+      if (button && event.pointerType === 'mouse' && !button.contains(event.relatedTarget)) show(button);
+    });
+    document.addEventListener('pointerout', event => {
+      const button = event.target.closest(helpSelector);
+      if (button && active?.button === button && !pinned && !button.contains(event.relatedTarget)
+        && !button.matches(':focus-visible')) close();
+    });
+    document.addEventListener('focusin', event => {
+      const button = event.target.closest(helpSelector);
+      if (button?.matches(':focus-visible')) show(button);
+    });
+    document.addEventListener('focusout', event => {
+      if (active?.button === event.target) close();
+    });
     document.addEventListener('click', event => {
-      const control = event.target.closest('[data-tip-nav]');
-      if (!control) return;
-      showSection(control.dataset.tipNav);
+      const button = event.target.closest(helpSelector);
+      if (!button || (active?.button === button && pinned)) close();
+      else {
+        show(button);
+        pinned = active?.button === button;
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') close();
+    });
+    const rowObserver = new MutationObserver(() => {
+      if (active && !active.button.isConnected) close();
+    });
+    document.querySelectorAll('#prediction-ranking-body, #prediction-table').forEach(table => {
+      rowObserver.observe(table, { childList: true });
+    });
+    window.addEventListener('scroll', position, { capture: true, passive: true });
+    window.addEventListener('resize', position);
+    return close;
+  }
+
+  function bindNavigation(selected) {
+    const routing = window.PadelSeasonRouting;
+    const sectionUrl = (id, options) => routing.getSectionUrl(selected.id, id, { area: 'tipp', ...options });
+    const links = document.querySelectorAll('nav.site-nav a[data-section]');
+    links.forEach(link => { link.href = sectionUrl(link.dataset.section).href; });
+    document.querySelector('a[data-tip-nav="tippstart"]').href = sectionUrl('tippstart').href;
+
+    function navigate(id) {
+      const current = document.querySelector('main > .section.active')?.id;
+      if (current !== id) {
+        const url = sectionUrl(id, { preserveSearch: true });
+        if (url.protocol === 'file:') {
+          window.location.assign(url);
+          return;
+        }
+        routing.ensureDocumentBase(url);
+        window.history.replaceState({ ...window.history.state, sectionScrollY: window.scrollY }, '', window.location.href);
+        window.history.pushState(null, '', url.href);
+      }
+      showSection(id);
+    }
+
+    document.addEventListener('click', event => {
+      const control = event.target.closest('nav.site-nav a[data-section], [data-tip-nav]');
+      if (!control || event.defaultPrevented || event.button !== 0
+        || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const id = control.dataset.section || control.dataset.tipNav;
+      if (!document.getElementById(id)) return;
+      event.preventDefault();
+      navigate(id);
+    });
+    window.addEventListener('popstate', () => {
+      const state = window.history.state;
+      if (state?.mobileDialogPage) return;
+      const id = routing.getRequestedSection('tipp');
+      if (id !== document.querySelector('main > .section.active')?.id) showSection(id);
+      if (Number.isFinite(state?.sectionScrollY)) {
+        const scrollY = state.sectionScrollY;
+        requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'instant' }));
+      }
     });
     // Mobil per horizontalem Wischen zwischen den Bereichen wechseln, wie auf der Ligaseite.
     const mobileViewportQuery = window.matchMedia('(max-width: 768px)');
@@ -149,14 +268,12 @@
       onSwipe: step => {
         const sections = [
           'tippstart',
-          ...[...document.querySelectorAll('nav.site-nav button[data-tip-nav]')]
-            .filter(button => !button.hidden)
-            .map(button => button.dataset.tipNav)
+          ...[...links].filter(link => !link.hidden).map(link => link.dataset.section)
         ];
         const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
         const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
         if (!targetId) return;
-        showSection(targetId);
+        navigate(targetId);
         window.PadelSwipeGesture.animateIn(document.getElementById(targetId), step);
       }
     });
@@ -165,6 +282,8 @@
   // Spielerprofile und Partiedetails erscheinen über der Tippseite; dafür wird die Liga im Detailmodus eingebettet.
   // Die Tippliste nutzt dieselbe Aufteilung wie die Partienliste der Liga.
   const panelLayout = window.PadelLigaPanelLayout;
+  const matchPresentationStore = panelLayout.createPresentationPreference('padel-liga-match-statistics-presentation');
+  const profilePresentationStore = panelLayout.createPresentationPreference('padel-liga-player-profile-presentation');
   const ligaDetailFrame = {
     element: null,
     ready: false,
@@ -207,9 +326,6 @@
     const frame = ligaDetailFrame.element;
     if (!frame) return;
     const presentation = nextPresentation === 'panel' && canUseDetailPanel() ? 'panel' : 'modal';
-    const host = document.getElementById('prediction-statistics-panel-host');
-    const target = presentation === 'panel' ? host : document.body;
-    if (target && frame.parentElement !== target) target.append(frame);
     frame.dataset.presentation = presentation;
     document.body.classList.toggle('match-statistics-panel-open', presentation === 'panel');
     if (presentation === 'panel') {
@@ -252,7 +368,7 @@
       : (activeMatchId
           ? document.querySelector(`#prediction-matches [data-match-statistics="${CSS.escape(activeMatchId)}"]`)
           : null)
-        || document.querySelector('#prediction-sort-toggle .active, [data-tip-nav="tippen"]');
+        || document.querySelector('#prediction-sort-toggle .active, nav.site-nav [data-section="tippen"]');
     focusTarget?.focus?.({ preventScroll: true });
     if (forecastChanged) void window.PadelTippspiel?.refresh();
   }
@@ -269,13 +385,11 @@
 
   function postLigaDetail(detail) {
     const frame = ligaDetailFrame.element;
-    frame.hidden = false;
-    if (!ligaDetailFrame.ready) frame.classList.add('is-loading');
     frame.contentWindow.postMessage({
       type: 'padel:open-detail',
       ...detail,
       sequence: detail.matchId ? getPredictionMatchSequence() : undefined,
-      panelAvailable: canUseDetailPanel()
+      panelAvailable: ligaDetailFrame.panelEligible ? canUseDetailPanel() : null
     }, detailMessageTargetOrigin());
   }
 
@@ -289,34 +403,26 @@
       && document.getElementById('tippen')?.classList.contains('active')
     );
     if (detail.matchId) ligaDetailFrame.activeMatchId = detail.matchId;
-    detail = {
-      ...detail,
-      sequence: detail.matchId ? getPredictionMatchSequence() : undefined,
-      panelAvailable: canUseDetailPanel()
-    };
     if (ligaDetailFrame.element) {
-      const currentPresentation = ligaDetailFrame.element.dataset.presentation;
-      applyLigaDetailFramePresentation(currentPresentation === 'panel' && detail.panelAvailable ? 'panel' : 'modal');
+      applyLigaDetailFramePresentation(ligaDetailFrame.element.dataset.presentation);
       if (ligaDetailFrame.ready) postLigaDetail(detail);
       else ligaDetailFrame.pendingDetail = detail;
       return;
     }
     const seasonId = getSelectedSeason()?.id || '';
-    const match = detail.matchId ? selectedSeasonData?.matches?.find(item => item.id === detail.matchId) : null;
-    const url = match
-      ? window.PadelSeasonRouting.getMatchUrl(seasonId, match)
-      : window.PadelSeasonRouting.getSeasonUrl(seasonId, 'league');
+    const url = window.PadelSeasonRouting.getSeasonUrl(seasonId, 'league');
     url.searchParams.set('einbettung', 'detail');
-    if (detail.playerId) url.searchParams.set('spielerprofil', detail.playerId);
-    else if (!match) url.searchParams.set('partie', detail.matchId);
     const element = document.createElement('iframe');
     element.className = 'liga-detail-frame is-loading';
     element.title = detail.playerId ? 'Spielerprofil' : 'Partiedetails';
     element.src = url.href;
     ligaDetailFrame.element = element;
     ligaDetailFrame.pendingDetail = detail;
-    applyLigaDetailFramePresentation(detail.panelAvailable ? 'panel' : 'modal');
-    updatePredictionDetailHighlights();
+    const preference = detail.matchId ? matchPresentationStore.get() : profilePresentationStore.get();
+    applyLigaDetailFramePresentation(preference || 'panel');
+    // Ein Umhängen des iframes würde die eingebettete Seite neu laden.
+    const host = ligaDetailFrame.panelEligible ? document.getElementById('prediction-statistics-panel-host') : document.body;
+    host.append(element);
     window.PadelMobileDialogPages?.sync();
   }
 
@@ -353,17 +459,15 @@
         return;
       }
       if (type === 'padel:detail-presentation') {
-        if (ligaDetailFrame.pendingDetail) return;
         if (event.data.view) ligaDetailFrame.activeView = event.data.view;
         applyLigaDetailFramePresentation(event.data.presentation);
         return;
       }
-      if (type !== 'padel:detail-opened' && type !== 'padel:detail-closed') return;
-      ligaDetailFrame.ready = true;
-      const pendingDetail = ligaDetailFrame.pendingDetail;
-      ligaDetailFrame.pendingDetail = null;
-      if (pendingDetail) {
-        postLigaDetail(pendingDetail);
+      if (type === 'padel:detail-ready') {
+        ligaDetailFrame.ready = true;
+        const pendingDetail = ligaDetailFrame.pendingDetail;
+        ligaDetailFrame.pendingDetail = null;
+        if (pendingDetail) postLigaDetail(pendingDetail);
         return;
       }
       if (type === 'padel:detail-opened') {
@@ -371,7 +475,7 @@
         if (frame.dataset.presentation === 'modal') frame.focus();
         return;
       }
-      disposeLigaDetailFrame();
+      if (type === 'padel:detail-closed') disposeLigaDetailFrame();
     });
     const predictionMatches = document.getElementById('prediction-matches');
     let sequenceUpdateFrame = 0;
@@ -417,24 +521,20 @@
 
   async function init() {
     try {
-      normalizeLegacySeasonUrl();
+      window.PadelSeasonRouting.normalizeCurrentUrl('tipp');
       const selected = getSelectedSeason();
       if (!selected) throw new Error('Keine Saison vorhanden.');
       renderSeasonPicker(selected);
-      bindNavigation();
-      const requestedSection = window.location.hash.slice(1);
-      if (['tippstart', 'tippuebersicht', 'tipptabelle', 'tippen', 'tippinfos'].includes(requestedSection)) {
-        showSection(requestedSection);
-      }
+      bindNavigation(selected);
+      showSection(window.PadelSeasonRouting.getRequestedSection('tipp'));
       window.PADEL_SEASON = null;
       const accountReady = window.PadelKonto.init();
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-11-27-standalone-text-links')
+        loadScript('../js/tippspiel.js?v=2026-12-14-tip-overview-refresh')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
-      selectedSeasonData = season;
       document.querySelectorAll('[data-season-label]').forEach(node => { node.textContent = season.label; });
       renderBonusSeasonInfo(season);
       if (!window.PadelTippspiel?.init) throw new Error('Das Tippspiel-Modul ist nicht verfügbar.');
@@ -446,5 +546,6 @@
   }
 
   bindLigaDetails();
+  const closePredictionTableHelp = bindPredictionTableHelp();
   init();
 })();

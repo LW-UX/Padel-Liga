@@ -19,7 +19,7 @@ Kontositzungen werden abgewiesen.
 Zusätzlich verschickt die Function einmalige Betriebswarnungen für Hallencodes
 und Outlook-Abrufe an bestätigte Admins. Die Migrationen
 `20261107000000_court_access_health_alerts.sql` und
-`20261127161000_court_outlook_alerts.sql` stellen die privaten Warteschlangen bereit.
+`20261215101000_court_outlook_alerts.sql` stellen die privaten Warteschlangen bereit.
 Der Versand ist unabhängig von den persönlichen Partie- und Tipp-Mail-Einstellungen.
 Die Versandfunktion ruft für Betriebswarnungen keine Kalender oder Hallencodes ab.
 
@@ -39,6 +39,10 @@ Secret Key des Projekts liest der Aufruf aus dem Vault-Eintrag
 inzwischen fälligen Aufträge, verwirft fachlich überholte Aufträge und versendet
 bis zu 25 Nachrichten. Fehlgeschlagene Aufträge werden mit Abstand erneut
 versucht; eindeutige Versandkennungen schützen vor Doppelzustellung.
+
+Fällige Tipp-Erinnerungen werden pro Konto in einer Mail gebündelt. Die
+Migration `20261130120000_bundle_prediction_reminders.sql` muss vor der
+Edge Function bereitgestellt werden.
 
 Vor der Aktivierung müssen die Migrationen
 `20261029120000_account_email_notifications.sql`,

@@ -29,9 +29,41 @@ test('auto-tip rows sit behind ties at their points position without taking a ra
   assert.deepEqual(Array.from(context.insertBenchmarkRows([], entry => entry.points), row => row.entry.user_id), ['b']);
 });
 
-test('the official leaderboard excludes auto-tip while the full tipping tables include it', () => {
-  assert.match(source, /state\.leaderboard = leaderboard\.filter\(entry => !entry\.is_benchmark\)/);
-  assert.match(source, /state\.benchmarkLeaderboard = leaderboard\.filter\(entry => entry\.is_benchmark\)/);
+test('only submitted tips earn a rank, while passive points remain in the personal stand', async () => {
+  const passive = { user_id: 'passive', predictions_count: 0, passive_count: 1, points: 4 };
+  const bonus = { user_id: 'bonus', predictions_count: '1', bonus_prediction_count: 1, points: 0 };
+  const unscored = { user_id: 'unscored', predictions_count: 1, scored_count: 0, points: 0 };
+  const benchmark = { user_id: 'benchmark', is_benchmark: true, predictions_count: 1, points: 4 };
+  const state = {
+    session: { user: { id: passive.user_id } },
+    client: { rpc: async () => ({ data: [passive, benchmark, bonus, unscored] }) }
+  };
+  const context = vm.createContext({
+    state,
+    window: {},
+    renderLeaderboard() {},
+    escapeHtml: String,
+    getPersonalContributions: () => [{ automatic: true, points: 4 }]
+  });
+  const loadLeaderboard = source.match(/  async function loadLeaderboard\([^]*?\n  }/)[0];
+  vm.runInContext([
+    loadLeaderboard, fn('getOwnLeaderboardPosition'), fn('renderPersonalStand'), fn('getHighestTiedPlace'), fn('formatCount')
+  ].join('\n'), context);
+
+  await context.loadLeaderboard('winter');
+  assert.deepEqual(Array.from(state.leaderboard), [bonus, unscored]);
+  assert.deepEqual(Array.from(state.benchmarkLeaderboard), [benchmark]);
+  const { entry, index } = context.getOwnLeaderboardPosition();
+  assert.equal(entry, passive);
+  assert.equal(index, -1);
+  const stand = context.renderPersonalStand(entry, index);
+  assert.match(stand, /class="stat-main">–<\/div><div class="hint">Platz/);
+  assert.match(stand, /class="stat-main">4<\/div><div class="hint">Punkte/);
+
+  passive.predictions_count = 1;
+  await context.loadLeaderboard('winter');
+  assert.deepEqual(Array.from(state.leaderboard), [passive, bonus, unscored]);
+  assert.equal(context.getOwnLeaderboardPosition().index, 0);
   assert.match(source, /const rank = entry\.is_benchmark \? null : \+\+officialRank/);
   assert.match(source, /const entries = insertBenchmarkRows\(/);
 });

@@ -88,25 +88,35 @@ test('Nur echte Leseversuche melden feste Fehlerklassen an die geschützte Stör
   }
 });
 
-function ui({ open = true, hidden = false, invoke } = {}) {
+function ui({ hidden = false, invoke, surface = 'home-poster' } = {}) {
   const source = fs.readFileSync(require.resolve('../js/account.js'), 'utf8');
-  const target = { textContent: '', hidden: true, isConnected: true,
-    dataset: { hallCodeMatch: 'm1', hallCodeUntil: String(Date.parse(subject.endsAt)) } };
-  const dialog = { open };
+  const target = {
+    innerHTML: '', hidden: true, isConnected: true,
+    closest: () => ({ getClientRects: () => [{}] }),
+    get textContent() { return this.innerHTML.replace(/<[^>]*>/g, ''); },
+    set textContent(value) { this.innerHTML = value; },
+    querySelector(selector) {
+      assert.equal(selector, '[data-hall-code-value]');
+      const code = this.innerHTML.match(/<span data-hall-code-value>([^<]+)<\/span>/)?.[1];
+      return code ? { textContent: code } : null;
+    },
+    dataset: { hallCodeSurface: surface, hallCodeMatch: 'm1', hallCodeUntil: String(Date.parse(subject.endsAt)) }
+  };
   const context = { Date, state: { session: { user: { id: 'actor' } }, client: {
     functions: { invoke: invoke || (async () => ({ data: { state: 'available', code: '1234#', endsAt: subject.endsAt } })) }
-  } }, document: { hidden, getElementById: () => dialog, querySelectorAll: () => [target] },
+  } }, document: { hidden, getElementById: id => id === 'auth-dialog' ? { open: true } : { hidden: false }, querySelectorAll: () => [target] },
   window: { clearTimeout: () => {}, setTimeout: () => 1 }, hallCodeRun: 0, hallCodeTimer: null,
-  hallCodeCacheUser: null, hallCodeCache: new Map(), hallCodeRequests: new Map() };
+  hallCodeCacheUser: null, hallCodeTooltipId: 0, hallCodeCache: new Map(), hallCodeRequests: new Map() };
   vm.createContext(context);
-  vm.runInContext(source.slice(source.indexOf('  function clearHallAccessCodes()'), source.indexOf('  function getProfileDisplayName()')), context);
-  return { context, target, dialog };
+  vm.runInContext(source.slice(source.indexOf('  function hideHallCode('), source.indexOf('  function getProfileDisplayName()')), context);
+  return { context, target };
 }
 
-test('Kontoanzeige entfernt Codes beim Schließen, Verbergen und Buchungsende', async () => {
+test('Startseitenanzeige entfernt Codes beim Verbergen und Ablauf', async () => {
   const { context, target } = ui();
   await context.loadHallAccessCodes();
-  assert.equal(target.textContent, 'Hallencode: 1234#');
+  assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span><button/);
+  assert.match(target.innerHTML, /popover[\s\S]*Display rot[\s\S]*1–2 Sekunden[\s\S]*kräftiger/);
   context.document.hidden = true;
   await context.loadHallAccessCodes();
   assert.equal(target.textContent, '');
@@ -114,6 +124,29 @@ test('Kontoanzeige entfernt Codes beim Schließen, Verbergen und Buchungsende', 
   target.dataset.hallCodeUntil = '1';
   await context.loadHallAccessCodes();
   assert.equal(target.hidden, true);
+});
+
+test('Hallencodes im Konto werden erst bei geöffneter Partiekarte geladen und enden zum Spielbeginn', async () => {
+  const requests = [];
+  const { context, target } = ui({ surface: 'account-match', invoke: async (_name, { body }) => {
+    requests.push({ ...body });
+    return { data: { state: 'available', code: '1234#', endsAt: subject.endsAt, refreshAt } };
+  } });
+  const dialog = { open: false };
+  target.dataset.hallCodeUntil = String(Date.parse(subject.startsAt));
+  target.dataset.hallCodeBooking = '1';
+  context.document.getElementById = () => dialog;
+  await context.loadHallAccessCodes();
+  assert.equal(target.hidden, true);
+  assert.deepEqual(requests, []);
+  dialog.open = true;
+  await context.loadHallAccessCodes();
+  assert.match(target.innerHTML, /data-hall-code-value>1234#/);
+  assert.deepEqual(requests, [{ matchId: 'm1' }]);
+  target.dataset.hallCodeUntil = '1';
+  await context.loadHallAccessCodes();
+  assert.equal(target.hidden, true);
+  assert.equal(target.textContent, '');
 });
 
 test('Antworten einer vorherigen Kontositzung erscheinen nicht nach einem Kontowechsel', async () => {
@@ -229,36 +262,27 @@ test('Trainings mit Hallenbuchung verwenden eine eigene Kennung, nicht die match
   }
 });
 
-test('Spieltagscontainer lädt den Code, obwohl das Codefeld anfangs verborgen ist', async () => {
-  const { context, target } = ui({ open: false });
+test('sichtbare Spieltagsplakate laden den richtigen Hallencode für Partie und Training', async () => {
+  const requests = [];
+  const { context, target } = ui({ invoke: async (_name, { body }) => {
+    requests.push({ ...body });
+    return { data: { state: 'available', code: body.matchId === 'm1' ? '1234#' : '5678#', endsAt: subject.endsAt, refreshAt } };
+  } });
   const card = { getClientRects: () => [{}] };
-  target.dataset.hallCodeSurface = 'home';
-  // Ein verborgenes Element hat keine Rechtecke; maßgeblich ist die sichtbare Karte.
-  target.getClientRects = () => (target.hidden ? [] : [{}]);
-  target.closest = () => card;
-  context.document.getElementById = id => (id === 'home-matchday' ? { hidden: false } : { open: false });
+  target.closest = selector => selector === '.home-match-poster' ? card : null;
+  const second = Object.defineProperties({}, Object.getOwnPropertyDescriptors(target));
+  second.dataset = { ...target.dataset, hallCodeMatch: undefined, hallCodeTraining: '7' };
+  context.document.getElementById = id => id === 'home-match-posters' ? { hidden: false } : { open: false };
+  context.document.querySelectorAll = () => [target, second];
   await context.loadHallAccessCodes();
-  assert.equal(target.hidden, false);
-  assert.equal(target.innerHTML, '<span class="hall-code-label">Code: </span>1234#');
-  card.getClientRects = () => [];
-  context.hallCodeCache.clear();
-  target.hidden = true;
-  target.textContent = '';
+  assert.deepEqual(requests, [{ matchId: 'm1' }, { trainingId: '7' }]);
+  assert.match(target.innerHTML, /Code: <span data-hall-code-value>1234#<\/span>.*popovertarget="hall-code-tooltip-1"/);
+  assert.match(second.innerHTML, /Code: <span data-hall-code-value>5678#<\/span>.*popovertarget="hall-code-tooltip-2"/);
+
+  context.state.session = null;
   await context.loadHallAccessCodes();
   assert.equal(target.textContent, '');
-});
-
-test('Kontoanzeige fragt Trainingscodes über trainingId an', async () => {
-  const bodies = [];
-  const { context, target } = ui({ invoke: async (_name, { body }) => {
-    bodies.push(body);
-    return { data: { state: 'available', code: '1234#', endsAt: subject.endsAt, refreshAt } };
-  } });
-  delete target.dataset.hallCodeMatch;
-  target.dataset.hallCodeTraining = '7';
-  await context.loadHallAccessCodes();
-  assert.equal(target.textContent, 'Hallencode: 1234#');
-  assert.deepEqual(JSON.parse(JSON.stringify(bodies)), [{ trainingId: 7 }]);
+  assert.equal(second.textContent, '');
 });
 
 test('PostgreSQL gibt Trainingscodes nur Teilnehmern und Admins bis zur Ergebniseintragung', {
@@ -301,5 +325,89 @@ test('PostgreSQL gibt Trainingscodes nur Teilnehmern und Admins bis zur Ergebnis
     assert.equal(await read(actors[0]), null, 'eingetragenes Ergebnis beendet die Codeanzeige');
     await db.exec("update public.training_sessions set status = 'scheduled', display_time = '12:15'");
     assert.equal(await read(actors[0]), null, 'abweichender Termin gibt keinen Code aus');
+  } finally { await db.close(); }
+});
+
+test('PostgreSQL gibt Hallencodes für heutige offene Partien auch Tippern bis zum Ablauf des Codezeitfensters', {
+  skip: !process.env.PADEL_PGLITE_MODULE && 'Requires local PGlite'
+}, async () => {
+  const { PGlite } = await import(pathToFileURL(process.env.PADEL_PGLITE_MODULE).href);
+  const db = new PGlite();
+  try {
+    await db.exec(fs.readFileSync(require.resolve('./fixtures/court-booking-schema.sql'), 'utf8'));
+    await db.exec(`
+      alter table public.seasons add column tournament_mode text not null default 'none';
+      create table public.training_sessions (id bigint primary key, played_on date, display_time time, player_ids text[], created_by uuid, status text);
+      create function private.training_session_at(day date, start_time time) returns timestamptz
+        language sql as $$ select (day + start_time) at time zone 'Europe/Berlin' $$;
+    `);
+    for (const file of ['20261106190000_court_booking_workflow.sql', '20261106230000_court_access_code_subject.sql',
+      '20261111140000_training_court_bookings.sql', '20261202170000_shared_matchday_hall_codes.sql',
+      '20261203210000_matchday_hall_code_75_minutes.sql', '20261209110000_lucky_star_court_names.sql',
+      '20261209235000_account_match_hall_codes.sql']) {
+      await db.exec(fs.readFileSync(require.resolve(`../supabase/migrations/${file}`), 'utf8'));
+    }
+    const viewer = '00000000-0000-0000-0000-000000000001';
+    await db.exec(`
+      begin;
+      insert into public.profiles values ('${viewer}', null, 'tipper');
+      insert into public.seasons (id) values ('winter');
+      insert into public.matches (id, season_id, match_at) values ('m1', 'winter', now());
+      insert into public.match_players values ('m1','p1',1), ('m1','p2',1), ('m1','p3',2), ('m1','p4',2);
+      set request.jwt.claim.role = 'service_role';
+      select public.record_court_booking('${subject.providerId}', null, 'CUPRA Indoor H1 - aktuell ungeheizt',
+        'Testgruppe', now(), now() + interval '90 minutes', false, now());
+      update private.court_bookings set match_id = 'm1' where provider_booking_id = '${subject.providerId}';
+    `);
+    const read = async (id = viewer) => (await db.query("select public.get_court_access_code_subject('m1', $1) as value", [id])).rows[0].value;
+    const booking = await read();
+    assert.equal(booking.courtNumber, 'H1');
+    assert.equal(Date.parse(booking.endsAt) - Date.parse(booking.startsAt), 75 * 60_000);
+    await db.exec("update private.court_bookings set ends_at = now() + interval '60 minutes'");
+    const shorterBooking = await read();
+    assert.equal(Date.parse(shorterBooking.endsAt) - Date.parse(shorterBooking.startsAt), 75 * 60_000);
+    assert.equal(await read('00000000-0000-0000-0000-000000000002'), null);
+    const [participant, outsider, admin] = [2, 3, 4].map(number => `00000000-0000-0000-0000-00000000000${number}`);
+    await db.exec(`
+      insert into public.profiles values ('${participant}', 'p1', 'player'),
+        ('${outsider}', 'unrelated', 'player'), ('${admin}', null, 'admin');
+      update private.court_bookings set starts_at = now() + interval '1 day', ends_at = now() + interval '25 hours';
+      update public.matches set match_at = now() + interval '1 day';
+    `);
+    assert.equal((await read(participant)).courtNumber, 'H1');
+    assert.equal((await read(admin)).courtNumber, 'H1');
+    assert.equal(await read(outsider), null);
+    assert.equal(await read(), null);
+    await db.exec(`
+      update private.court_bookings set starts_at = now(), ends_at = now() + interval '60 minutes';
+      update public.matches set match_at = now();
+    `);
+    await db.exec("set request.jwt.claim.role = 'authenticated'");
+    assert.equal(await read(), null);
+    await db.exec("set request.jwt.claim.role = 'service_role'; insert into public.result_proposals values ('m1', 'pending')");
+    assert.equal(await read(), null);
+    await db.exec("delete from public.result_proposals; update private.court_bookings set court_name = 'Court 1'");
+    assert.equal(await read(), null);
+    await db.exec(`
+      update private.court_bookings set court_name = 'CUPRA Indoor H1', starts_at = now() - interval '75 minutes',
+        ends_at = now() + interval '15 minutes';
+      update public.matches set match_at = now() - interval '75 minutes';
+    `);
+    assert.equal(await read(), null);
+    await db.exec(`
+      update public.profiles set app_role = 'admin' where id = '${viewer}';
+      insert into public.training_sessions (id, played_on, display_time, status)
+      select 7, local_start::date, local_start::time, 'scheduled'
+      from (select (now() - interval '65 minutes') at time zone 'Europe/Berlin' as local_start) as start;
+      update private.court_bookings set match_id = null, training_session_id = 7,
+        starts_at = now() - interval '65 minutes', ends_at = now() - interval '5 minutes';
+      insert into private.court_access_codes (booking_id, code, phase) values (1, '1234#', 1);
+    `);
+    const cached = (await db.query(
+      "select public.claim_court_access_code_read('training:7', $1, '00000000-0000-0000-0000-000000000010') as value",
+      [viewer])).rows[0].value;
+    assert.equal(cached.state, 'available');
+    assert.equal(cached.code, '1234#');
+    assert.equal(Date.parse(cached.endsAt), Date.parse(booking.startsAt) + 10 * 60_000);
   } finally { await db.close(); }
 });

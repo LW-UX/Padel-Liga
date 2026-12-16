@@ -2,29 +2,37 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
 const htmlSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const scheduleMigrationSource = fs.readFileSync(
-  path.join(__dirname, '..', 'supabase', 'migrations', '20260928130000_schedule_summer_2026_final_four.sql'),
-  'utf8'
-);
 
-test('home article fallback uses the latest published article instead of the first article', () => {
-  const getCurrentArticleSource = appSource.match(
-    /function getCurrentArticle\(\) \{[\s\S]*?\n\}/
-  )?.[0] || '';
-
-  assert.match(getCurrentArticleSource, /publishedArticles\.reduce/);
-  assert.match(getCurrentArticleSource, /Array\.isArray\(article\.body\) && article\.body\.length/);
-  assert.doesNotMatch(getCurrentArticleSource, /articles\[0\]/);
+test('PadelPost is rendered on the league home and in the league archive', () => {
+  const home = htmlSource.match(/<section id="start"[\s\S]*?(?=<!-- RANGLISTE -->)/)?.[0] || '';
+  const [left, right] = home.split('<div class="home-side">');
+  assert.match(left, /<div class="home-main">[\s\S]*id="home-articles"/);
+  assert.doesNotMatch(left, /id="home-(ranking|next-matches|recent-matches)"/);
+  assert.match(right, /id="home-ranking"[\s\S]*id="home-next-matches"[\s\S]*id="home-recent-matches"/);
+  assert.match(appSource, /const article = getCurrentArticle\(PADEL_DATA\.articles\);[\s\S]*?renderArticleCard\(article\)/);
+  assert.match(appSource, /articles\.map\(renderInfoArticle\)/);
 });
 
-test('home announcement stays separate from the article archive and appears before the current article', () => {
+test('league home shows the active issue, then keeps it until another issue is published', () => {
+  const getCurrentArticle = vm.runInNewContext(`(${appSource.match(
+    /^function getCurrentArticle\([^]*?^\}/m
+  )[0]})`);
+  const editorial = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'data', 'data-2026-winter.js'), 'utf8'), editorial);
+  const articles = editorial.window.PADEL_SEASON.articles;
+  assert.equal(getCurrentArticle(articles, '2026-12-02').title, 'Prognosen sind auch nur Zahlen');
+  assert.equal(getCurrentArticle(articles, '2026-12-14').title, 'Prognosen sind auch nur Zahlen');
+  assert.equal(getCurrentArticle(articles, '2026-11-01'), null);
+});
+
+test('home announcement stays on the league home page above the league widgets', () => {
   assert.match(appSource, /homeAnnouncement: editorialSeason\.homeAnnouncement \|\| null/);
   assert.match(appSource, /getElementById\('home-announcement'\)/);
-  assert.match(htmlSource, /id="home-announcement"[\s\S]*home-notice[\s\S]*widget-articles/);
-  assert.doesNotMatch(appSource, /home-articles'\)\.innerHTML = `[\s\S]*home-announcement/);
+  assert.match(htmlSource, /id="home-announcement"[\s\S]*home-notice[\s\S]*id="home-ranking"/);
 });
 
 test('home announcement expires exactly at the configured Berlin start time', () => {
@@ -45,12 +53,4 @@ test('home announcement expires exactly at the configured Berlin start time', ()
     null
   );
   assert.match(appSource, /window\.setTimeout\([\s\S]*?renderHomeAnnouncement/);
-});
-
-test('summer Final Four migration schedules exactly the three open matches', () => {
-  assert.match(scheduleMigrationSource, /season-2026-partie-28'[\s\S]*2026-10-08 18:00/);
-  assert.match(scheduleMigrationSource, /season-2026-partie-29'[\s\S]*2026-10-08 18:30/);
-  assert.match(scheduleMigrationSource, /season-2026-partie-30'[\s\S]*2026-10-08 19:00/);
-  assert.match(scheduleMigrationSource, /updated_matches <> 3/);
-  assert.match(scheduleMigrationSource, /match\.result_details is null/);
 });

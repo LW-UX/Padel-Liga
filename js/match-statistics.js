@@ -206,6 +206,12 @@
         : `Team ${resultTeam} bestätigt Favoritenrolle bei zuvor ${Math.round(resultProbability * 100)} % Gewinnchance.`;
       facts.push(`<p class="match-statistics-context-fact">${resultText}</p>`);
     }
+    const record = data.availability === 'analysis' ? data.seasonRecord : null;
+    if (record && Number(record.margin) > 0) {
+      const others = Number(record.ties) - 1;
+      const shared = others > 0 ? `, gleichauf mit ${others === 1 ? 'einer weiteren Partie' : `${others} weiteren Partien`}` : '';
+      facts.push(`<p class="match-statistics-context-fact">${esc(`Saisonrekord · Höchster Sieg der Saison ${record.season}${shared} (${record.margin} Spiele Differenz)`)}</p>`);
+    }
     const loneTipper = data.availability === 'analysis' ? String(forecast?.loneWinnerTipper || '').trim() : '';
     if (loneTipper) facts.push(`<p class="match-statistics-context-fact">Nur ${esc(loneTipper)} hat auf das Siegerteam getippt.</p>`);
     return facts;
@@ -227,6 +233,51 @@
   };
   function relationshipRecord(relationship) {
     return `<span class="match-statistics-relationship-record">(${number(relationship.wins)} von ${number(relationship.matches)})</span>`;
+  }
+  const resultForTeam = (result, team) => Number(team) === 2 ? String(result || '').replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1') : String(result || '');
+  // Höchster bisheriger Sieg, bei dem ein anderer Beteiligter in derselben Rolle wie heute dabei war.
+  function scoreRecordFacts(data, selectedPlayerId) {
+    const players = data.players || [];
+    const groups = new Map();
+    (data.scoreRecords || []).forEach(record => {
+      const key = `${record.playerId}:${record.matchId}:${record.role}`;
+      const group = groups.get(key) || { ...record, others: [] };
+      if (!group.others.some(other => other.otherId === record.otherId)) group.others.push(record);
+      groups.set(key, group);
+    });
+    const done = new Set();
+    return [...groups.values()].flatMap(record => {
+      const key = `${record.playerId}:${record.matchId}:${record.role}`;
+      if (done.has(key)) return [];
+      done.add(key);
+      const player = players.find(candidate => candidate.playerId === record.playerId) || { playerId: record.playerId };
+      const link = id => {
+        const other = players.find(candidate => candidate.playerId === id);
+        return relationshipPlayerLink(id, other?.displayName || record.others.find(entry => entry.otherId === id)?.otherName || id, selectedPlayerId);
+      };
+      const finalFour = record.stage === 'final-four';
+      const detail = finalFour
+        ? `data-live-open-match="${esc(record.matchId)}" data-live-season-id="${esc(record.seasonId || '')}"`
+        : `data-match-statistics="${esc(record.matchId)}"`;
+      const result = `<button type="button" class="text-link inline-link match-statistics-record-link" ${detail}>${esc(resultForTeam(record.result, record.team))}</button>`;
+      const origin = `(${esc(record.season || '')}${finalFour ? ', Final Four' : ''})`;
+      // Feierten beide Partner ihren höchsten Sieg gemeinsam, steht das in einem Satz.
+      const partnerKey = record.role === 'partner' ? `${record.others[0].otherId}:${record.matchId}:partner` : '';
+      const mutual = partnerKey && groups.get(partnerKey)?.others.some(other => other.otherId === record.playerId);
+      if (mutual) {
+        done.add(partnerKey);
+        const bothSingle = Number(record.ties) === 1 && Number(groups.get(partnerKey).ties) === 1;
+        const object = bothSingle ? 'ihren höchsten Pflichtspielsieg' : 'einen ihrer höchsten Pflichtspielsiege';
+        return [`<p class="match-statistics-context-fact match-statistics-record">${link(record.playerId)} und ${link(record.others[0].otherId)} feierten zusammen ${object}: ${result} ${origin}.</p>`];
+      }
+      const female = playerEmoji(player) === '👩';
+      const object = Number(record.ties) > 1
+        ? `einen ${female ? 'ihrer' : 'seiner'} höchsten Pflichtspielsiege`
+        : `${female ? 'ihren' : 'seinen'} höchsten Pflichtspielsieg`;
+      const others = record.others.map(other => link(other.otherId)).join(' und ');
+      const preposition = record.role === 'partner' ? 'Mit' : 'Gegen';
+      return [`<p class="match-statistics-context-fact match-statistics-record">${preposition} ${others} feierte ${link(record.playerId)} ${object}: ${result} ${origin}.</p>`];
+    });
   }
   function renderContext(data, selectedPlayerId, forecast = null) {
     const seen = new Set();
@@ -272,6 +323,7 @@
       });
       facts.push(`<p class="match-statistics-context-fact match-statistics-relationship">${subject} ${joinRelationshipClauses(texts)}.</p>`);
     });
+    facts.push(...scoreRecordFacts(data, selectedPlayerId));
     return facts.length
       ? `<section class="widget match-statistics-context" aria-label="Einordnung der Partie">${facts.join('')}</section>`
       : '';
@@ -606,8 +658,15 @@
         && other.otherId === impact.otherId && other.relationship === impact.relationship && Boolean(other.onWin) !== Boolean(impact.onWin));
       return bothOutcomes ? '' : relationshipChangeText(impact, data, condition);
     }
+    // Ein Elo-Meilenstein ist immer auch ein neuer Höchstwert und ersetzt dessen Fakt.
+    if (impact.kind === 'eloPeak' || impact.kind === 'eloPeakPossible') {
+      const milestone = impact.kind === 'eloPeak' ? 'eloMilestone' : 'eloMilestonePossible';
+      if ((data.impacts || []).some(other => other.kind === milestone && other.playerId === impact.playerId)) return '';
+    }
     if ((impact.kind === 'leaderPossible' || impact.kind === 'qualificationPossible') && !impact.onWin) return '';
     if ((impact.kind === 'leaderLossPossible' || impact.kind === 'qualificationLossPossible') && impact.onWin) return '';
+    const otherName = (data.players || []).find(player => player.playerId === impact.otherId)?.displayName || impact.otherName;
+    const curseTrainings = Number(impact.trainings) > 0 ? `, ${impact.trainings} davon im Training` : '';
     const texts = {
       leaderPossible: `Kann ${condition} die Tabellenführung übernehmen.`,
       leaderLossPossible: `Kann ${condition} die Tabellenführung verlieren.`,
@@ -622,7 +681,18 @@
         ? impact.outcome === 'win' ? `Kann die Siegesserie von ${impact.length} Partien ausbauen.` : `Kann die Niederlagenserie von ${impact.length} Partien beenden.`
         : impact.outcome === 'win' ? 'Kann eine Siegesserie von drei Partien erreichen.' : 'Kann eine Niederlagenserie von drei Partien verhindern.',
       eloPeakPossible: 'Kann einen neuen Elo-Höchstwert erreichen.',
-      eloPeak: 'Erreicht einen neuen Elo-Höchstwert.'
+      eloPeak: 'Erreicht einen neuen Elo-Höchstwert.',
+      scoreRecordWin: `Feiert den bisher höchsten Pflichtspielsieg: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLoss: `Kassiert die bisher höchste Pflichtspielniederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordWinEqualed: `Stellt den Rekord für den höchsten Pflichtspielsieg ein: ${resultForTeam(impact.result, impact.team)}.`,
+      scoreRecordLossEqualed: `Kassiert erneut die bisher höchste Pflichtspielniederlage: ${resultForTeam(impact.result, impact.team)}.`,
+      curseBroken: `Bricht den Fluch gegen ${otherName}: erster Sieg nach ${impact.losses} Niederlagen in Folge${curseTrainings}.`,
+      curseBreakPossible: `Kann den Fluch gegen ${otherName} brechen: zuletzt ${impact.losses} Niederlagen in Folge${curseTrainings}.`,
+      winJubileePossible: `Kann den ${impact.number}. Pflichtspielsieg feiern.`,
+      winJubilee: `Feiert den ${impact.number}. Pflichtspielsieg.`,
+      eloMilestonePossible: impact.certain ? `Überschreitet mit einem Sieg erstmals ${impact.threshold} Elo.` : `Kann mit einem deutlichen Sieg erstmals ${impact.threshold} Elo überschreiten.`,
+      eloMilestone: `Überschreitet erstmals ${impact.threshold} Elo.`,
+      firstWin: Number(impact.previous) > 0 ? 'Feiert den ersten Pflichtspielsieg.' : 'Gewinnt gleich das erste Pflichtspiel.'
     };
     return texts[impact.kind] || '';
   }
@@ -1077,10 +1147,11 @@
       : null;
     if (openingFresh) {
       presentationPreference = standaloneProfileContext?.presentationPreference
-        || presentationStore.get();
+        || presentationStore.get()
+        || (isDetailEmbed ? 'panel' : null);
       const contextTrigger = trigger || returnContext?.trigger;
       panelContextActive = isDetailEmbed
-        ? Boolean(standaloneProfileContext?.panelAvailable ?? panelAvailable)
+        ? (standaloneProfileContext?.panelAvailable ?? panelAvailable) !== null
         : Boolean(
             standaloneProfileContext?.origin === 'match-list'
             || (!direct && contextTrigger?.closest('#partien') && document.getElementById('partien')?.classList.contains('active'))

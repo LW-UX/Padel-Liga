@@ -10,7 +10,7 @@
       padding: 0.45rem 0.9rem;
       white-space: nowrap;
     }
-    .auth-button.is-authenticated {
+    .auth-button:is(.is-auth-pending, .is-authenticated) {
       width: 38px;
       min-width: 38px;
       padding: 0;
@@ -360,7 +360,7 @@
     }
     .account-branding-check:checked { border-color: var(--accent); background: var(--accent); }
     .account-branding-check:checked::after { opacity: 1; }
-    .account-settings-mail { display: grid; }
+    .account-settings-group { display: grid; }
     .account-setting-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -529,15 +529,63 @@
       opacity: 0;
       transform: scaleY(0);
     }
-    .account-section-heading .sh-title-with-help { position: relative; }
-    .account-section-heading .account-games-help.th-help-wrap { position: static; }
-    .account-section-heading .account-games-help.th-help-wrap .help-tooltip {
-      top: calc(100% + 8px);
-      right: auto;
-      left: 0;
+    .account-booking-help-panel.help-tooltip {
+      position: fixed;
+      inset: auto;
       width: min(340px, calc(100vw - 48px));
+      max-height: calc(100dvh - 24px);
+      margin: 0;
       transform: none;
     }
+    .account-booking-help-panel:popover-open {
+      opacity: 1;
+      pointer-events: auto;
+      overflow: auto;
+    }
+    @media (hover: hover) {
+      .account-booking-help:hover > .account-booking-help-panel:not(:popover-open) {
+        display: block;
+        opacity: 1;
+        pointer-events: auto;
+        overflow: visible;
+      }
+      .account-booking-help-panel:not(:popover-open)::before,
+      .account-booking-help-panel:not(:popover-open)::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 8px;
+      }
+      .account-booking-help-panel:not(:popover-open)::before { bottom: 100%; }
+      .account-booking-help-panel:not(:popover-open)::after { top: 100%; }
+    }
+    .booking-email {
+      display: inline-flex;
+      align-items: center;
+      max-width: 100%;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      user-select: text;
+    }
+    .booking-email-copy {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 24px;
+      height: 1em;
+      border: 0;
+      border-radius: var(--control-radius);
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      cursor: var(--cursor-pointer);
+    }
+    .booking-email-copy:hover { background: var(--surface2); color: var(--accent); }
+    .account-booking-help > .help-icon:focus-visible,
+    .booking-email-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .booking-email-copy svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.75; }
+    .booking-email-status { color: var(--text); }
     [data-account-result-scope-toggle] { justify-self: start; }
     .account-task-list { display: grid; gap: 1rem; }
     #result-task-list { gap: var(--section-gap); }
@@ -545,7 +593,25 @@
       display: grid;
       margin: 2rem 0 0;
     }
-    .match-group[data-training-form-group] { margin-bottom: 0; }
+    [data-training-form-group] { display: grid; grid-template-rows: 1fr; }
+    [data-training-form-group][inert] { grid-template-rows: 0fr; visibility: hidden; }
+    [data-training-form-group] > .match-group { min-block-size: 0; margin-bottom: 0; }
+    [data-training-form-group][inert] > .match-group { overflow: clip; }
+    #training-form { margin-block-end: 1rem; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-training-form-group] {
+        --training-form-motion-duration: 260ms;
+        transition: grid-template-rows var(--training-form-motion-duration) ease,
+          visibility var(--training-form-motion-duration);
+      }
+      [data-training-form-group] > .match-group {
+        transition: overflow var(--training-form-motion-duration) step-end allow-discrete;
+      }
+      [data-training-form-group][inert] > .match-group { transition: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .training-toggle-icon-vertical { transition: none; }
+    }
     .result-task-wrap { display: grid; gap: 6px; }
     .account-task-card {
       display: grid;
@@ -584,7 +650,7 @@
     }
     .result-card-resources:not(:has(> :not([hidden]))) { display: none; }
     .result-card-resources > .racket-status { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-    .hall-code {
+    .hall-code, .court-booking-missing {
       margin-left: auto;
       min-width: 0;
       max-width: 100%;
@@ -593,25 +659,21 @@
       font: var(--text-sm) var(--font-body);
       letter-spacing: 0.02rem;
     }
-    .hall-code:not([data-hall-code-surface="home"])[data-hall-code-state="available"] {
+    .hall-code[data-hall-code-state="available"] {
       white-space: nowrap;
     }
-    .hall-code[data-hall-code-surface="home"] {
-      position: absolute;
-      top: 1rem;
-      right: 1rem;
-      z-index: 1;
+    .hall-code-login { margin: 0; padding: 0; }
+    .hall-code-help { margin-inline-start: 0.4rem; vertical-align: middle; }
+    .hall-code-help:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .hall-code-tooltip.help-tooltip {
+      position: fixed;
+      inset: auto;
+      width: min(260px, calc(100vw - 24px));
+      margin: 0;
     }
-    .hall-code[data-hall-code-surface="home"][data-hall-code-state="available"] {
-      padding: 0.2rem 0.45rem;
-      border: 1px solid var(--accent);
-      border-radius: var(--radius-full);
-      background: var(--surface);
-      color: var(--text);
-      font: 600 var(--text-sm) var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0;
-      white-space: nowrap;
+    .hall-code-tooltip:popover-open { opacity: 1; pointer-events: auto; }
+    @media (hover: hover) {
+      .hall-code-help:hover + .hall-code-tooltip { display: block; opacity: 1; }
     }
     .racket-check, .racket-status { color: var(--muted); font: var(--text-sm) var(--font-body); letter-spacing: 0.02rem; white-space: pre-line; }
     .racket-check.is-free { color: var(--positiv); }
@@ -663,8 +725,10 @@
     .result-entry-timing { display: grid; grid-template-columns: minmax(150px, 200px) minmax(120px, 160px); gap: 8px; }
     :where(.match-schedule-form, .result-entry-form) .result-entry-timing { grid-template-columns: minmax(150px, 200px) minmax(200px, 220px); }
     .match-schedule-form { display: grid; gap: 8px; }
+    .training-form-actions,
     .match-schedule-actions,
     .scheduled-result-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .training-form-actions,
     .match-schedule-actions { flex-wrap: wrap; }
     .result-entry-form label,
     .match-schedule-form label,
@@ -931,11 +995,12 @@
     }
     .training-form > .secondary-button,
     .training-result-fields > .secondary-button { width: max-content; }
-    .training-form .primary-button { width: max-content; margin-left: auto; }
+    .training-form > .primary-button { width: max-content; margin-left: auto; }
     .training-form[hidden] { display: none; }
     .training-result-fields { display: grid; gap: 10px; }
     .training-result-fields[hidden] { display: none; }
-    .training-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .training-form-actions { align-items: center; }
+    .training-form-actions > [data-training-delete] { margin-right: auto; }
     .training-alternative-form {
       border: 0;
       border-top: 1px solid var(--border);
@@ -1223,7 +1288,12 @@
       .training-round-head .training-picker { width: 80%; }
       .training-form-meta :is(label, .schedule-time-label) { display: grid; gap: 4px; }
       .training-picker-toggle { min-width: 0; }
-      .training-form-actions { align-items: stretch; flex-direction: column-reverse; }
-      .training-form-actions .primary-button,
-      .training-form-actions .secondary-button { width: 100%; margin: 0; }
+      .training-form-actions:not(:has(> [data-court-training-open]:not([hidden]))) {
+        align-items: stretch;
+        flex-flow: column-reverse nowrap;
+      }
+      .training-form-actions:not(:has(> [data-court-training-open]:not([hidden]))) > button {
+        width: 100%;
+        margin: 0;
+      }
     }
