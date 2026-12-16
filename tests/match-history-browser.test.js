@@ -9,7 +9,7 @@ test('league history tabs, admin entry and saving work on desktop and mobile', {
  const {chromium} = await import(pathToFileURL(process.env.PADEL_PLAYWRIGHT_MODULE).href);
  const root = path.resolve(__dirname,'..');
  const data=fixture('analysis');data.matchId='m';data.result='6:0, 0:6 – 10:0';data.historyVersion=0;
- const scripts=['elo-forecast','table-core','preview-window','player-images','match-history','panel-layout','match-court','match-statistics'];
+ const scripts=['elo-forecast','table-core','preview-window','player-images','match-history','panel-layout','match-court','match-hints','match-statistics'];
  let html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
  html=html.replace('</head>',`<script>
   window.testData=${JSON.stringify(data)};window.savedHistory=null;
@@ -55,7 +55,8 @@ test('league history tabs, admin entry and saving work on desktop and mobile', {
    assert.equal(saved.p_expected_version,0);assert.equal(saved.p_sections[2].winners.length,10);
    assert.equal(saved.p_sections[0].servers[0],'greta_p');
    assert.equal(await page.locator('.match-history-set').count(),3);
-   assert.equal(await page.locator('.match-history-set').last().locator('h3').textContent(),'Match-Tiebreak · 10:0');
+   assert.equal(await page.locator('.match-history-set').last().locator('h3').textContent(),'Match-Tiebreak');
+   assert.equal(await page.locator('.match-history-set--match-tiebreak .score--game').textContent(),'10:0');
    await page.locator('.match-statistics-tabs').scrollIntoViewIfNeeded();
    const overflow=await page.locator('#detail-view-dialog').evaluate(el=>el.scrollWidth>el.clientWidth+1);
    assert.equal(overflow,false);

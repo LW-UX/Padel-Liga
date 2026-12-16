@@ -371,3 +371,20 @@ test('draw factor compares the whole own team including the player with the oppo
   // Ein ausgeglichenes Los darf für den stärksten Spieler kein Pech ergeben.
   assert.deepEqual(JSON.parse(JSON.stringify(context.result)), { teamAverage: 10.5, opponentAverage: 10.5, diff: 0 });
 });
+
+test('draw luck uses start elo, current elo or the frozen end elo of a completed season', () => {
+  const source = app.match(/function getDrawLuckPlayerElo\(player[\s\S]*?(?=\nfunction getPlayerDrawLuckElo)/)?.[0];
+  assert.ok(source, 'draw-luck elo helper should be present');
+  const player = { startElo: 500, currentElo: 640, endElo: 580 };
+  const context = { getLatestPlayerEloValue: entry => entry.currentElo, player, result: null };
+  vm.createContext(context);
+  vm.runInContext(`${source}
+    result = [
+      getDrawLuckPlayerElo(player, 'start', {}),
+      getDrawLuckPlayerElo(player, 'current', {}),
+      getDrawLuckPlayerElo(player, 'current', { completedAt: '2026-09-01T00:00:00Z' }),
+      getDrawLuckPlayerElo({ ...player, endElo: null }, 'current', { completedAt: '2026-09-01T00:00:00Z' })
+    ];`, context);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(context.result)), [500, 640, 580, 640]);
+});

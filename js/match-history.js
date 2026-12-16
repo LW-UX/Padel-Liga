@@ -30,7 +30,8 @@
     if (!Array.isArray(history) || history.length !== expected.length) throw new Error('Der Verlauf muss alle Sätze enthalten.');
     history.forEach((part, index) => {
       const set = expected[index];
-      validateSequence(part.winners, set.score, set.target, complete);
+      // Der Punkteverlauf eines Match-Tiebreaks ist optional; ist er erfasst, muss er vollständig passen.
+      if (!(set.target && Array.isArray(part.winners) && !part.winners.length)) validateSequence(part.winners, set.score, set.target, complete);
       if (!Array.isArray(part.servers) || part.servers.length !== part.winners.length) throw new Error('Ungültige Aufschlägerzuordnung.');
       part.servers.forEach((id, game) => {
         if (id !== null && (!players.some(player => player.playerId === id) || set.target || (set.tiebreak && game === 12))) throw new Error('Ungültiger Aufschläger.');
@@ -61,11 +62,24 @@
         </div>${pointMode ? '<span class="sr-only">Punktstand</span>' : ''}</article>`;
     }).join('')}</div>`;
   }
+  // Match-Tiebreak: einmal groß der Endstand, darunter der optionale Punkteverlauf in einer Zeile.
+  function renderMatchTiebreak(set, winners) {
+    const score = [0, 0];
+    const line = winners.slice(0, -1).map(winner => { score[winner - 1]++; return score.join(':'); }).join(' · ');
+    return `<div class="live-ticker-history"><article class="live-ticker-game"><div class="live-ticker-game-line">
+        <div class="live-ticker-game-server live-ticker-game-server-1"></div>
+        <div class="score score--game">${set.score.join(':')}</div>
+        <div class="live-ticker-game-server live-ticker-game-server-2"></div>
+        </div>${line ? `<div class="live-ticker-game-points"><span class="sr-only">Punkteverlauf </span>${line}</div>` : ''}</article></div>`;
+  }
   function render(data) {
     const history = data.matchHistory?.sections;
     if (!history) return '<section class="widget match-statistics-section"><p class="hint">Für diese Partie wurde noch kein Spielverlauf eingetragen.</p></section>';
     return sections(data.result).map((set, index) => {
       const part = history[index];
+      if (set.target) return `<section class="widget match-statistics-section match-history-set match-history-set--match-tiebreak"><h3>${set.title}</h3>
+        ${renderMatchTiebreak(set, part.winners || [])}
+      </section>`;
       return `<section class="widget match-statistics-section match-history-set${set.target ? ' match-history-set--match-tiebreak' : ''}"><h3>${set.title} · ${set.score.join(':')}</h3>
         ${renderRows(part.winners, part.servers, data.players || [], Boolean(set.target))}
         ${set.tiebreak ? `<p class="hint match-history-tiebreak">Satz-Tiebreak · ${set.tiebreak.join(':')}</p>${part.points.length ? renderRows(part.points, [], [], true) : ''}` : ''}
@@ -98,7 +112,7 @@
       const statusText = status.invalidAt >= 0
         ? `Ab ${unit} ${status.invalidAt + 1} passt der Verlauf nicht zum Ergebnis ${expected.join(':')}.`
         : status.complete ? `Passt zum Ergebnis ${expected.join(':')}.`
-          : points && !winners.length ? 'Optional. Noch keine Punkte erfasst.'
+          : (points || set.target) && !winners.length ? 'Optional. Noch keine Punkte erfasst.'
             : `Erfasst ${status.score.join(':')} von ${expected.join(':')}.`;
       const running = [0, 0];
       const rows = winners.map((winner, game) => {
@@ -117,7 +131,7 @@
       }).join('');
       const blocked = status.complete || status.invalidAt >= 0 || ended(status.score, target);
       return `<div class="match-history-controls">
-        <p class="match-history-controls-title">${points ? 'Punkte im Satz-Tiebreak (optional)' : set.target ? 'Punktgewinne' : 'Spielgewinne'}</p>
+        <p class="match-history-controls-title">${points ? 'Punkte im Satz-Tiebreak (optional)' : set.target ? 'Punktgewinne (optional)' : 'Spielgewinne'}</p>
         ${rows ? `<ol class="match-history-rows">${rows}</ol>` : ''}
         <p class="hint match-history-status${status.invalidAt >= 0 ? ' is-invalid' : status.complete ? ' is-complete' : ''}">${statusText}</p>
         <div class="match-history-actions">${[1, 2].map(team => `<button type="button" class="secondary-button" data-history-add="${team}" data-history-set="${index}" data-history-points="${points}"${disabled}${blocked || status.score[team - 1] >= expected[team - 1] ? ' disabled' : ''}>Team ${team} + ${unit}</button>`).join('')}</div>
@@ -125,7 +139,7 @@
     };
     return `<section class="widget match-statistics-section match-history-editor"><h3>${data.matchHistory?.sections ? 'Spielverlauf bearbeiten' : 'Spielverlauf nachtragen'}</h3>
       <p class="hint">Team 1: ${esc(names(1))}<br>Team 2: ${esc(names(2))}</p>
-      <p class="hint">Trage die Spiele in ihrer Reihenfolge ein. In jeder Zeile lassen sich Gewinner und Aufschläger ändern oder das Spiel löschen. Aufschläger und Tiebreak-Punkte sind optional. Das bestätigte Ergebnis bleibt unverändert.</p>
+      <p class="hint">Trage die Spiele in ihrer Reihenfolge ein. In jeder Zeile lassen sich Gewinner und Aufschläger ändern oder das Spiel löschen. Aufschläger sowie die Punkte von Satz- und Match-Tiebreak sind optional. Das bestätigte Ergebnis bleibt unverändert.</p>
       <div class="match-history-editor-sets">${sections(data.result).map((set, index) => `<div class="match-history-editor-set${set.target ? ' match-history-editor-set--match-tiebreak' : ''}"><h4>${set.title} · ${set.score.join(':')}</h4>${controls(set, draft[index], index)}${set.tiebreak ? controls(set, draft[index], index, true) : ''}</div>`).join('')}</div>
       <label>Grund der Eintragung oder Korrektur<input data-history-reason type="text" minlength="3" maxlength="500" required${disabled}></label>
       <p role="status" class="hint" data-history-message>${esc(message)}</p>

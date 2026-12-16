@@ -24,6 +24,8 @@ let activeCalculatorMatchId = null;
 let calculatorAutoTip = false;
 // 'current' rechnet jede Partie mit dem aktuellen Elo, 'progressive' mit dem Elo nach den vorherigen Ergebnissen.
 let calculatorEloMode = 'current';
+// Elo-Basis für Lospech/Losglück: 'start' (vor Saisonbeginn) oder 'current' (aktuell, nach Saisonabschluss End-Elo).
+let drawLuckEloMode = 'start';
 let calculatorManualMatchIds = new Set();
 let calculatorElosBeforeByMatch = new Map();
 let ownPredictionMatchIds = new Set();
@@ -3857,6 +3859,12 @@ document.addEventListener('click', event => {
     return;
   }
 
+  const drawLuckEloModeControl = event.target.closest('[data-draw-luck-elo-mode]');
+  if (drawLuckEloModeControl) {
+    setDrawLuckEloMode(drawLuckEloModeControl.dataset.drawLuckEloMode);
+    return;
+  }
+
   const statisticsModeControl = event.target.closest('[data-statistics-mode]');
   if (statisticsModeControl) {
     void setStatisticsMode(statisticsModeControl.dataset.statisticsMode);
@@ -6233,6 +6241,16 @@ function formatStatisticsMatchLabel(match) {
   return prefix ? `${prefix} · ${matchLabel}` : matchLabel;
 }
 
+// Partiebezeichnung in Statistik-Highlights öffnet die Partieansicht; Final-Four-Partien den Spielverlauf.
+function renderStatisticsMatchLink(match) {
+  const label = formatStatisticsMatchLabel(match);
+  const id = escapeHtml(match.id);
+  const attributes = getMatchStage(match) === 'final-four'
+    ? `data-live-open-match="${id}" data-live-season-id="${escapeHtml(match.seasonId || '')}" aria-label="Spielverlauf öffnen: ${escapeHtml(label)}"`
+    : `data-match-statistics="${id}" aria-label="Partie öffnen: ${escapeHtml(label)}"`;
+  return `<button type="button" class="text-link inline-link stat-match-link" ${attributes}>${escapeHtml(label)}</button>`;
+}
+
 function renderStatisticsModeState({ loading = false } = {}) {
   document.querySelectorAll('[data-statistics-mode]').forEach(button => {
     const active = button.dataset.statisticsMode === statisticsMode;
@@ -6520,7 +6538,7 @@ function getRankingDeviationGroups(fromMode, toMode, topDirection = 'negative') 
         a.fromRank - b.fromRank ||
         a.player.name.localeCompare(b.player.name, 'de')
       )
-      .slice(0, 2),
+      .slice(0, 3),
     down: items
       .filter(item => topIsPositive ? item.delta < 0 : item.delta > 0)
       .sort((a, b) =>
@@ -6529,7 +6547,7 @@ function getRankingDeviationGroups(fromMode, toMode, topDirection = 'negative') 
         a.fromRank - b.fromRank ||
         a.player.name.localeCompare(b.player.name, 'de')
       )
-      .slice(0, 2)
+      .slice(0, 3)
   };
 }
 
@@ -6568,9 +6586,17 @@ function renderRankingDeviationFact(targetId, fromMode, toMode, topDirection = '
 }
 
 // Lospech/Losglück: Team-Elo gegen Gegner-Team-Elo über alle Ligapartien der Saison,
-// jeweils mit dem eingefrorenen Start-Elo vor Saisonbeginn und der Team-Elo-Formel der Auslosung.
-function getPlayerDrawLuckElo(player, matches = PADEL_DATA.matches, data = PADEL_DATA) {
-  const startElos = new Map(data.players.map(entry => [entry.name, Number(entry.startElo)]));
+// mit der Team-Elo-Formel der Auslosung. „Start“ nutzt das eingefrorene Start-Elo vor Saisonbeginn,
+// „Aktuell“ das aktuelle Elo und nach dem offiziellen Saisonabschluss das eingefrorene End-Elo.
+function getDrawLuckPlayerElo(player, mode = 'start', data = PADEL_DATA) {
+  if (mode !== 'current') return Number(player.startElo);
+  if (data?.completedAt && player.endElo !== null && player.endElo !== undefined
+    && Number.isFinite(Number(player.endElo))) return Number(player.endElo);
+  return getLatestPlayerEloValue(player);
+}
+
+function getPlayerDrawLuckElo(player, matches = PADEL_DATA.matches, data = PADEL_DATA, mode = 'start') {
+  const elos = new Map(data.players.map(entry => [entry.name, getDrawLuckPlayerElo(entry, mode, data)]));
   const teamElos = [];
   const opponentElos = [];
 
@@ -6580,8 +6606,8 @@ function getPlayerDrawLuckElo(player, matches = PADEL_DATA.matches, data = PADEL
       const teamIndex = getPlayerMatchTeamIndex(player, match);
       if (!teamIndex) return;
 
-      const team = (teamIndex === 1 ? match.team1 : match.team2).spieler.map(name => startElos.get(name));
-      const opponents = (teamIndex === 1 ? match.team2 : match.team1).spieler.map(name => startElos.get(name));
+      const team = (teamIndex === 1 ? match.team1 : match.team2).spieler.map(name => elos.get(name));
+      const opponents = (teamIndex === 1 ? match.team2 : match.team1).spieler.map(name => elos.get(name));
       if (team.length !== 2 || opponents.length !== 2) return;
       if ([...team, ...opponents].some(elo => !Number.isFinite(elo))) return;
 
@@ -6600,12 +6626,44 @@ function renderDrawLuckFact(targetId) {
   const target = document.getElementById(targetId);
   if (!target) return;
 
+  const currentTitle = PADEL_DATA.completedAt ? 'Elo zum Saisonende' : 'Aktuelles Elo';
+  target.innerHTML = `
+    <div class="stat-shift-groups">
+      <div class="stat-shift-group">
+        <div class="stat-shift-heading">
+          <h3>Lospech</h3>
+          <div class="stat-shift-heading-control">
+            <div class="toggle" aria-label="Elo-Grundlage für Lospech und Losglück">
+              <button type="button" data-draw-luck-elo-mode="start" title="Elo vor Saisonbeginn">Start</button>
+              <button type="button" data-draw-luck-elo-mode="current" title="${currentTitle}">Aktuell</button>
+            </div>
+          </div>
+        </div>
+        <div class="stat-shift-list" data-draw-luck-list="unlucky"></div>
+      </div>
+      <div class="stat-shift-group">
+        <h3>Losglück</h3>
+        <div class="stat-shift-list" data-draw-luck-list="lucky"></div>
+      </div>
+    </div>
+  `;
+  updateDrawLuckFact(target);
+}
+
+// Aktualisiert nur Auswahl und Listen, damit der Umschalter erhalten bleibt und seine Auswahl gleiten kann.
+function updateDrawLuckFact(target) {
+  target.querySelectorAll('[data-draw-luck-elo-mode]').forEach(button => {
+    const isActive = button.dataset.drawLuckEloMode === drawLuckEloMode;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', String(isActive));
+  });
+
   const items = PADEL_DATA.players
-    .map(player => ({ player, ...getPlayerDrawLuckElo(player) }))
+    .map(player => ({ player, ...getPlayerDrawLuckElo(player, PADEL_DATA.matches, PADEL_DATA, drawLuckEloMode) }))
     .filter(item => Number.isFinite(item.diff));
   const byName = (a, b) => a.player.name.localeCompare(b.player.name, 'de');
-  const unlucky = items.filter(item => item.diff < 0).sort((a, b) => a.diff - b.diff || byName(a, b)).slice(0, 2);
-  const lucky = items.filter(item => item.diff > 0).sort((a, b) => b.diff - a.diff || byName(a, b)).slice(0, 2);
+  const unlucky = items.filter(item => item.diff < 0).sort((a, b) => a.diff - b.diff || byName(a, b)).slice(0, 3);
+  const lucky = items.filter(item => item.diff > 0).sort((a, b) => b.diff - a.diff || byName(a, b)).slice(0, 3);
   const renderItem = item => `<div class="stat-shift-item">
     <div class="stat-shift-head">
       ${renderPlayerProfileLink(item.player, `stat-shift-name ${isSelectedPlayer(item.player.name) ? 'viewer-player' : ''}`)}
@@ -6614,18 +6672,18 @@ function renderDrawLuckFact(targetId) {
     <div class="hint stat-meta-line">Team-Elo Ø ${item.teamAverage} · Gegner-Elo Ø ${item.opponentAverage}</div>
   </div>`;
 
-  target.innerHTML = `
-    <div class="stat-shift-groups">
-      <div class="stat-shift-group">
-        <h3>Lospech</h3>
-        <div class="stat-shift-list">${unlucky.length ? unlucky.map(renderItem).join('') : '<div class="hint">Kein Lospech.</div>'}</div>
-      </div>
-      <div class="stat-shift-group">
-        <h3>Losglück</h3>
-        <div class="stat-shift-list">${lucky.length ? lucky.map(renderItem).join('') : '<div class="hint">Kein Losglück.</div>'}</div>
-      </div>
-    </div>
-  `;
+  const unluckyList = target.querySelector('[data-draw-luck-list="unlucky"]');
+  const luckyList = target.querySelector('[data-draw-luck-list="lucky"]');
+  if (unluckyList) unluckyList.innerHTML = unlucky.length ? unlucky.map(renderItem).join('') : '<div class="hint">Kein Lospech.</div>';
+  if (luckyList) luckyList.innerHTML = lucky.length ? lucky.map(renderItem).join('') : '<div class="hint">Kein Losglück.</div>';
+}
+
+function setDrawLuckEloMode(mode) {
+  const nextMode = mode === 'current' ? 'current' : 'start';
+  if (nextMode === drawLuckEloMode) return;
+  drawLuckEloMode = nextMode;
+  const target = document.getElementById('stats-points-draw-factor-deviation');
+  if (target) updateDrawLuckFact(target);
 }
 
 function getMatchLeaguePoints(match, teamIndex) {
@@ -6706,17 +6764,69 @@ function getFinalFourForecast() {
   );
 }
 
+function getLeagueSweepShare() {
+  const winnerPoints = PADEL_DATA.matches
+    .filter(countsForRanking)
+    .filter(match => match.sieger !== null && match.saetze)
+    .map(match => getMatchLeaguePoints(match, match.sieger));
+  return winnerPoints.length
+    ? winnerPoints.filter(points => points === 3).length / winnerPoints.length
+    : 0.5;
+}
+
+// Punkte, die voraussichtlich für die Qualifikationsplätze reichen: Simulation der offenen Ligapartien.
+function getQualificationThresholdForecast(places) {
+  const simulation = window.PadelQualificationThreshold;
+  if (!simulation || !(places > 0)) return null;
+
+  const matches = PADEL_DATA.matches
+    .filter(countsForRanking)
+    .filter(match => match.sieger === null)
+    .map(match => ({
+      team1: match.team1.spieler,
+      team2: match.team2.spieler,
+      team1Probability: (getMatchWinProbability(match)?.team1 ?? 50) / 100
+    }));
+
+  return simulation.simulateQualificationThreshold({
+    players: PADEL_DATA.players.map(player => ({ name: player.name, points: getPlayerStats(player).punkte })),
+    matches,
+    places,
+    sweepShare: getLeagueSweepShare()
+  });
+}
+
+function renderQualificationThreshold(places) {
+  const threshold = getQualificationThresholdForecast(places);
+  if (!threshold) return '';
+
+  const details = threshold.settled
+    ? [`Platz ${places} nach Abschluss der Ligaphase`]
+    : [
+      'Erwartete Punkte',
+      threshold.low !== threshold.high ? `meist ${threshold.low}–${threshold.high}` : '',
+      `sicher ab ${threshold.safe}`
+    ].filter(Boolean);
+
+  return `
+    <div class="stat-qualification-threshold">
+      <h3>Punkte für die Top ${places}</h3>
+      <div class="stat-qualification-threshold-value">
+        <div class="stat-main">${threshold.expected}</div>
+        <div class="hint">${details.join(' · ')}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderFinalFourForecast() {
   const target = document.getElementById('stats-final-four-forecast');
   if (!target) return;
 
-  const qualificationPlaces = getCompetitionConfig().qualificationPlaces || 4;
+  const qualificationPlaces = getCompetitionConfig().qualificationPlaces;
   const forecast = getFinalFourForecast().slice(0, 4);
   const label = document.getElementById('stats-qualification-forecast-label');
   if (label) label.textContent = qualificationPlaces > 4 ? 'Top-4-Prognose' : 'Final-Four-Prognose';
-  const openMatches = PADEL_DATA.matches
-    .filter(countsForRanking)
-    .filter(match => match.sieger === null).length;
 
   target.innerHTML = forecast.length
     ? `${forecast.map((item, index) => `
@@ -6727,7 +6837,7 @@ function renderFinalFourForecast() {
           <div class="hint stat-meta-line">${formatDecimal(item.projectedPoints)} erwartete Punkte · ${item.currentPoints} aktuell</div>
         </div>
       </div>
-    `).join('')}`
+    `).join('')}${renderQualificationThreshold(qualificationPlaces)}`
     : '<div class="hint">Noch keine Prognosedaten.</div>';
 }
 
@@ -6860,7 +6970,7 @@ function renderDominantMatches() {
         <span class="rank-position">${index + 1}</span>
         <div>
           <div class="mini-rank-name">${renderStatTeamPlayers(getWinnerTeam(item.match))}</div>
-          <div class="hint stat-meta-line">${formatStatisticsMatchLabel(item.match)} · ${formatWinnerResult(item.match)} · ${formatStatDiff(item.gameStats.diff)}</div>
+          <div class="hint stat-meta-line">${renderStatisticsMatchLink(item.match)} · ${formatWinnerResult(item.match)} · ${formatStatDiff(item.gameStats.diff)}</div>
         </div>
       </div>
     `).join('')
@@ -6886,7 +6996,7 @@ function renderBiggestUpsets() {
         <span class="rank-position">${index + 1}</span>
         <div>
           <div class="mini-rank-name">${renderStatTeamPlayers(getWinnerTeam(item.match))}</div>
-          <div class="hint stat-meta-line">${formatStatisticsMatchLabel(item.match)} · nur ${item.winnerProbability}% Siegchance</div>
+          <div class="hint stat-meta-line">${renderStatisticsMatchLink(item.match)} · nur ${item.winnerProbability}% Siegchance</div>
         </div>
       </div>
     `).join('')

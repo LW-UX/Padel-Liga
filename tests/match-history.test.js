@@ -50,7 +50,7 @@ test('history is below the poll and grouped chronologically without extra set na
  assert.ok(html.indexOf('data-match-forecast')<html.indexOf('data-statistics-tab'));
  assert.match(html,/id="match-statistics-tab-content"[^>]*hidden/);
  assert.ok(html.indexOf('Satz 1 · 6:3')<html.indexOf('Satz 2 · 4:6'));
- assert.ok(html.indexOf('Satz 2 · 4:6')<html.indexOf('Match-Tiebreak · 10:0'));
+ assert.ok(html.indexOf('Satz 2 · 4:6')<html.indexOf('<h3>Match-Tiebreak</h3>'));
  assert.doesNotMatch(html,/data-history-edit/);
  assert.doesNotMatch(render(fixture()),/data-statistics-tab/);
 });
@@ -95,4 +95,20 @@ test('editor marks the first game that no longer fits and offers per-game correc
  assert.doesNotMatch(html,/data-history-undo/);
  d.matchHistory={sections:straight()};
  assert.match(history.editor(d,straight()),/Spielverlauf bearbeiten/);
+});
+
+test('match tiebreak points are optional and shown as one big score with a single point line', () => {
+ const sets=[straight()[0],part([2,1,2,1,2,1,2,1,2,2])];
+ assert.ok(history.validate('6:3, 4:6 – 10:8',[...sets,part([])]));
+ assert.throws(() => history.validate('6:3, 4:6 – 10:8',[...sets,part([1,1,1])]),/Endstand/);
+ const d=fixture('analysis');d.result='6:3, 4:6 – 10:8';
+ d.matchHistory={sections:[...sets,part([])]};
+ let html=history.render(d);
+ assert.match(html,/<h3>Match-Tiebreak<\/h3>[\s\S]*score--game">10:8</);
+ assert.doesNotMatch(html,/live-ticker-game-points/);
+ d.matchHistory.sections[2]=part([1,1,2,1,2,2,1,1,1,2,2,1,2,1,2,1,2,1]);
+ assert.ok(history.validate(d.result,d.matchHistory.sections));
+ html=history.render(d);
+ assert.match(html,/live-ticker-game-points"><span class="sr-only">Punkteverlauf <\/span>1:0 · 2:0 · 2:1 [^<]* · 9:8<\/div>/);
+ assert.match(history.editor(d,[...sets,part([])]),/Punktgewinne \(optional\)[\s\S]*Optional. Noch keine Punkte erfasst./);
 });

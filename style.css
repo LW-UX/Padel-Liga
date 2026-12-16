@@ -2750,6 +2750,25 @@
       display: grid;
       gap: 2rem;
     }
+    .stat-qualification-threshold { margin-top: 2rem; }
+    .stat-qualification-threshold-value {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .stat-qualification-threshold-value .stat-main { flex: 0 0 auto; margin-bottom: 0; }
+    /* Ein Umschalter rechts neben dem Label ragt mittig über dessen Zeile hinaus, ohne ihre Höhe zu ändern.
+       Die Lage sitzt am Wrapper, weil die Auswahlanimation den Umschalter selbst kurz auf position: relative setzt. */
+    .stat-shift-heading {
+      position: relative;
+    }
+    .stat-shift-heading-control {
+      display: flex;
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+    }
     .stat-shift-list {
       display: grid;
       gap: 0.5rem;
@@ -2788,6 +2807,9 @@
       gap: 0.08rem;
     }
     .inline-link { margin-top: 0; font-size: inherit; }
+    /* Partiebezeichnungen in Statistik-Highlights wirken wie normaler Text und zeigen sich erst beim Hovern als Link. */
+    .text-link.stat-match-link { color: inherit; font-weight: inherit; }
+    .text-link.stat-match-link:is(:hover, :focus-visible) { color: var(--accent); opacity: 1; }
 
     .home-announcement .article-card {
       background: transparent;

@@ -406,7 +406,8 @@
     .account-setting-row input:checked::after { background: var(--bg); transform: translateX(18px); }
     .account-setting-row input:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
     .account-profile-image,
-    .account-play-time {
+    .account-play-time,
+    .account-settings-account {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -455,7 +456,7 @@
     .account-absences[hidden] { display: none; }
     .account-absences-header,
     .account-absence-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .account-profile-image > h3 { width: auto; margin: 0; }
+    :is(.account-profile-image, .account-settings-account) > h3 { width: auto; margin: 0; }
     .account-availability:not(:has(> :is(.account-play-time, .account-absences):not([hidden]))) { display: none; }
     .account-availability > .account-play-time:not([hidden]):has(~ .account-absences:not([hidden])) {
       padding-bottom: 0.75rem;
