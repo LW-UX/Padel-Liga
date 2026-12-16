@@ -533,3 +533,18 @@ test('win jubilees, Elo milestones and the season record use their own wording',
  analysis.seasonRecord={margin:9,ties:1,season:'Winter 2026'};
  assert.match(render(analysis),/Saisonrekord · Höchster Sieg der Saison Winter 2026 \(9 Spiele Differenz\)/);
 });
+test('account action follows schedule and result tasks and stays limited to permitted players',()=>{
+ const d=fixture();const playerId=d.players[0].playerId;const base={...d,availability:'basic'};
+ const options={accountAction:true,session:{user:{id:'u'}},profile:{player_id:playerId},now:Date.parse('2026-10-12T10:00Z')};
+ const action=(data,extra={})=>render(data,null,{...options,...extra}).match(/<button[^>]*data-match-account-open>([^<]*)<\/button>/);
+ assert.equal(action({...base,matchAt:null})[1],'Partie terminieren');
+ assert.equal(action({...base,matchAt:'2026-10-13T18:00Z'})[1],'Termin ändern');
+ assert.match(action({...base,matchAt:'2026-10-13T18:00Z'})[0],/secondary-button/);
+ const due={...base,matchAt:'2026-10-11T18:00Z'};
+ assert.equal(action(due)[1],'Ergebnis eintragen','without loaded tasks the schedule decides');
+ assert.equal(action(due,{resultTask:{task_type:'enter'}})[1],'Ergebnis eintragen');
+ assert.match(action(due,{resultTask:{task_type:'enter'}})[0],/primary-button/);
+ assert.equal(action(due,{resultTask:{task_type:'review'}})[1],'Ergebnis bestätigen');
+ assert.equal(action(due,{resultTask:{task_type:'waiting'}}),null,'the proposing team cannot confirm its own result');
+ assert.equal(action(due,{profile:{player_id:'someone-else'},resultTask:{task_type:'review'}}),null,'uninvolved accounts see no action');
+});

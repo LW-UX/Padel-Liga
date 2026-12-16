@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="style.css?v=2026-12-13-mobile-widget-padding">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-16-tab-headings">
+  <link rel="stylesheet" href="account.css?v=2026-12-16-availability">
   <link rel="stylesheet" href="court-availability.css?v=2026-12-16-absence-hint">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
@@ -1204,52 +1204,66 @@
             </div>
             <input type="file" accept="image/*" data-account-profile-image-input hidden>
           </section>
-          <div class="account-play-time match-group" data-account-play-time-row role="group" aria-labelledby="account-play-time-label" hidden>
-            <h3 id="account-play-time-label">Bevorzugte Spielzeiten</h3>
-            <div class="account-checkbox-options">
-              <label><input class="secondary-button" type="checkbox" value="morning" data-account-play-time> Morgens</label>
-              <label><input class="secondary-button" type="checkbox" value="midday" data-account-play-time> Mittags</label>
-              <label><input class="secondary-button" type="checkbox" value="evening" data-account-play-time> Abends</label>
+          <section class="account-settings-group account-availability match-group" aria-labelledby="account-availability-title">
+            <h3 id="account-availability-title">Verfügbarkeit</h3>
+            <div class="account-play-time" data-account-play-time-row role="group" aria-labelledby="account-play-time-label" hidden>
+              <strong id="account-play-time-label">Bevorzugte Spielzeiten</strong>
+              <div class="account-checkbox-options">
+                <label><input class="secondary-button" type="checkbox" value="morning" data-account-play-time> Morgens</label>
+                <label><input class="secondary-button" type="checkbox" value="midday" data-account-play-time> Mittags</label>
+                <label><input class="secondary-button" type="checkbox" value="evening" data-account-play-time> Abends</label>
+              </div>
             </div>
-          </div>
-          <section class="account-absences match-group" data-account-absences aria-labelledby="account-absences-title" hidden>
-            <div class="account-absences-header">
-              <h3 id="account-absences-title">Eigene Abwesenheiten</h3>
-              <button type="button" class="secondary-button" data-absence-add hidden>Abwesenheit hinzufügen</button>
-            </div>
-            <ul class="account-absence-list" data-absence-list hidden></ul>
-            <form class="account-absence-form" data-absence-form hidden>
-              <div data-absence-repeat></div>
-              <fieldset class="auth-form account-absence-fields" data-absence-once>
-                <label><span>Von</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="starts_on" required></span></label>
-                <div class="schedule-time-label" role="group" aria-label="Uhrzeit von"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="startsTime"></span></div>
-                <label><span>Bis</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="ends_on" required></span></label>
-                <div class="schedule-time-label" role="group" aria-label="Uhrzeit bis"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="endsTime"></span></div>
-              </fieldset>
-              <fieldset class="account-absence-weekly" data-absence-weekly hidden disabled>
-                <fieldset class="account-absence-weekdays">
-                  <legend class="training-picker-label">Wochentage</legend>
-                  <div class="account-checkbox-options">
-                    <label><input class="secondary-button" type="checkbox" name="weekday" value="1"> Montag</label>
-                    <label><input class="secondary-button" type="checkbox" name="weekday" value="2"> Dienstag</label>
-                    <label><input class="secondary-button" type="checkbox" name="weekday" value="3"> Mittwoch</label>
-                    <label><input class="secondary-button" type="checkbox" name="weekday" value="4"> Donnerstag</label>
-                    <label><input class="secondary-button" type="checkbox" name="weekday" value="5"> Freitag</label>
+            <section class="account-absences" data-account-absences aria-labelledby="account-absences-title" hidden>
+              <div class="account-absences-header">
+                <strong id="account-absences-title">Eigene Abwesenheiten</strong>
+                <button type="button" class="secondary-button secondary-button--with-icon" data-absence-add hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg><span>Abwesenheit hinzufügen</span></button>
+              </div>
+              <ul class="account-absence-list" data-absence-list hidden></ul>
+              <form class="account-absence-form" data-absence-form hidden>
+                <div data-absence-repeat></div>
+                <fieldset class="auth-form account-absence-fields" data-absence-once>
+                  <label><span>Von</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="starts_on" required></span></label>
+                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit von"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="startsTime"></span></div>
+                  <label><span>Bis</span><span class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT.MM.JJJJ"><input type="date" name="ends_on" required></span></label>
+                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit bis"><span>Uhrzeit</span><span class="schedule-time-field" data-schedule-time-field="endsTime"></span></div>
+                </fieldset>
+                <fieldset class="account-absence-weekly" data-absence-weekly hidden disabled>
+                  <fieldset class="account-absence-weekdays">
+                    <legend class="training-picker-label">Wochentage</legend>
+                    <div class="account-checkbox-options">
+                      <label><input class="secondary-button" type="checkbox" name="weekday" value="1"> Montag</label>
+                      <label><input class="secondary-button" type="checkbox" name="weekday" value="2"> Dienstag</label>
+                      <label><input class="secondary-button" type="checkbox" name="weekday" value="3"> Mittwoch</label>
+                      <label><input class="secondary-button" type="checkbox" name="weekday" value="4"> Donnerstag</label>
+                      <label><input class="secondary-button" type="checkbox" name="weekday" value="5"> Freitag</label>
+                    </div>
+                  </fieldset>
+                  <div class="auth-form account-absence-fields">
+                    <div class="schedule-time-label" role="group" aria-label="Uhrzeit von"><span>Von</span><span class="schedule-time-field" data-schedule-time-field="weeklyStartsTime"></span></div>
+                    <div class="schedule-time-label" role="group" aria-label="Uhrzeit bis"><span>Bis</span><span class="schedule-time-field" data-schedule-time-field="weeklyEndsTime"></span></div>
                   </div>
                 </fieldset>
-                <div class="auth-form account-absence-fields">
-                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit von"><span>Von</span><span class="schedule-time-field" data-schedule-time-field="weeklyStartsTime"></span></div>
-                  <div class="schedule-time-label" role="group" aria-label="Uhrzeit bis"><span>Bis</span><span class="schedule-time-field" data-schedule-time-field="weeklyEndsTime"></span></div>
+                <div class="auth-form-actions">
+                  <button type="button" class="text-link" data-absence-delete hidden>Löschen</button>
+                  <button type="button" class="secondary-button" data-absence-cancel>Abbrechen</button>
+                  <button type="submit" class="primary-button">Speichern</button>
                 </div>
-              </fieldset>
-              <div class="auth-form-actions">
-                <button type="button" class="text-link" data-absence-delete hidden>Löschen</button>
-                <button type="button" class="secondary-button" data-absence-cancel>Abbrechen</button>
-                <button type="submit" class="primary-button">Speichern</button>
-              </div>
-            </form>
-            <div class="auth-message" data-absence-message role="status"></div>
-            <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
+              </form>
+              <div class="auth-message" data-absence-message role="status"></div>
+              <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
+            </section>
+          </section>
+          <section class="account-settings-group match-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
+            <h3 id="account-calendar-title">Kalender</h3>
+            <label class="account-setting-row">
+              <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
+            </label>
+            <label class="account-setting-row" hidden>
+              <span><strong>15 Minuten Duschpause</strong><small>Hängt bei künftigen Kalendereinträgen für Partien und Trainings 15 Minuten ans Ende.</small></span>
+              <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
+            </label>
           </section>
           <div class="account-settings-group match-group">
             <h3>E-Mail-Benachrichtigungen</h3>
@@ -1270,17 +1284,6 @@
               <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
             </label>
           </div>
-          <section class="account-settings-group match-group" data-account-calendar-settings aria-labelledby="account-calendar-title" hidden>
-            <h3 id="account-calendar-title">Kalender</h3>
-            <label class="account-setting-row">
-              <span><strong>Kalendereinladung</strong><small>Termine deiner Partien und Trainings für Outlook und andere Kalender, inklusive Verschiebung und Absage.</small></span>
-              <input type="checkbox" role="switch" data-email-notification="calendarInvitation" checked>
-            </label>
-            <label class="account-setting-row" hidden>
-              <span><strong>15 Minuten Duschpause</strong><small>Hängt bei künftigen Kalendereinträgen für Partien und Trainings 15 Minuten ans Ende.</small></span>
-              <input type="checkbox" role="switch" data-email-notification="calendarExtraTime">
-            </label>
-          </section>
           <div class="account-settings-design match-group" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
             <div class="account-branding-heading">
               <h3 id="account-branding-title">Design</h3>

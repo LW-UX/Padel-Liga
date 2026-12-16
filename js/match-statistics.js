@@ -738,15 +738,23 @@
     return data.players.map(player => ({ player, facts: factsByPlayer.get(player.playerId) || [] })).filter(group => group.facts.length);
   }
   // Nur die vier beteiligten eingeloggten Spieler erhalten bei offenen Partien den Weg zur Partiekarte im Konto.
+  // Ein eingetragenes Ergebnis führt nur bei bestätigungsberechtigten Konten zu „Ergebnis bestätigen“;
+  // das eintragende Team wartet und sieht keine Aktion. resultTask ist undefined, solange die Kontoaufgaben laden.
   function renderAccountAction(data, options = {}) {
     if (!options.accountAction || data.availability === 'analysis') return '';
     const playerId = options.profile?.player_id || null;
     if (!playerId || !options.session?.user || !data.players?.some(player => player.playerId === playerId)) return '';
+    const taskType = options.resultTask?.task_type;
+    if (taskType === 'waiting' || taskType === 'completed') return '';
     const matchTime = data.matchAt ? Date.parse(data.matchAt) : NaN;
     const scheduled = Number.isFinite(matchTime);
-    const label = !scheduled ? 'Partie terminieren' : matchTime > Date.now() ? 'Termin ändern' : 'Im Konto öffnen';
+    const due = scheduled && matchTime <= (options.now ?? Date.now());
+    const label = taskType === 'review' ? 'Ergebnis bestätigen'
+      : !scheduled ? 'Partie terminieren'
+      : due ? 'Ergebnis eintragen' : 'Termin ändern';
+    const primary = taskType === 'review' || !scheduled || due;
     return `<div class="match-detail-account-action">
-      <button type="button" class="${scheduled ? 'secondary-button' : 'primary-button'}" data-match-account-open>${label}</button>
+      <button type="button" class="${primary ? 'primary-button' : 'secondary-button'}" data-match-account-open>${label}</button>
     </div>`;
   }
   function render(data, selectedPlayerId = null, forecastOptions = {}) {
@@ -959,6 +967,7 @@
       profile: window.PadelKonto?.getProfile?.() || null,
       // Eingebettet auf der Tippseite gehört das Konto dem umgebenden Fenster.
       accountAction: !isDetailEmbed && typeof window.PadelKonto?.openMatch === 'function',
+      resultTask: window.PadelKonto?.getResultTask?.(active),
       selectionOpen: forecastSelectionOpen,
       submitting: forecastSubmitting,
       message: forecastMessage,
@@ -1591,6 +1600,9 @@
   });
   ['padel:official-result-changed', 'padel:profile-data-changed', 'padel:training-data-changed']
     .forEach(name => window.addEventListener(name, () => prefetched.clear()));
+  window.addEventListener('padel:result-tasks-changed', () => {
+    if (active && activeData && !isDetailEmbed) renderActiveContent();
+  });
   window.addEventListener('padel:auth-state-changed', () => {
     // Prognosen enthalten den eigenen Tipp und dürfen kontoübergreifend nicht wiederverwendet werden.
     prefetched.clear();

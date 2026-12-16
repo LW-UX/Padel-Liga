@@ -408,7 +408,8 @@ test('home match data starts before email settings and renders while extra accou
     playerToolsVersion: 0, playerMatchDataReady: false, extendedPlayerFeatures: true };
   const context = vm.createContext({
     state, console, document: { getElementById: () => ({ open: false }) },
-    window: { clearTimeout() {}, PadelHomeMatchday: {}, PadelLiveTicker: { refreshAccount: () => live.promise } },
+    window: { clearTimeout() {}, dispatchEvent() {}, PadelHomeMatchday: {}, PadelLiveTicker: { refreshAccount: () => live.promise } },
+    CustomEvent: class {},
     isPlayerAccount: () => true, loadProfile: async () => events.push('profile'),
     publishAuthState: () => events.push('identity'), loadCourtAccessHealth: async () => {}, loadPlayTimePreference: async () => {},
     loadNotificationPreferences: () => { events.push('preferences'); return preferences.promise; },
@@ -443,6 +444,7 @@ test('shared home match requests reuse loaded data, retry failures and discard r
   let calls = 0, pending = deferred();
   const state = { extendedPlayerFeatures: true, playerToolsVersion: 0, playerMatchDataReady: false };
   const context = vm.createContext({ state, isPlayerAccount: () => true, renderHomeMatchday() {},
+    window: { dispatchEvent() {} }, CustomEvent: class {},
     loadPlayerTools: () => { calls++; return pending.promise; } });
   vm.runInContext(`let playerMatchDataPromise = null; ${fn(account, 'refreshPlayerMatchData', '  ')}`, context);
   const first = context.refreshPlayerMatchData();

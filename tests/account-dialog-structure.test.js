@@ -40,6 +40,15 @@ test('planned time controls offer only half hours and require replacing legacy m
   pickers.length = 0;
   assert.match(vm.runInContext("renderScheduleTimeControls('playedTime', '18:17')", context), /value="18:17"/);
   assert.equal(pickers[1].value, '17', 'actual result time remains editable');
+  const courtHours = Array.from({ length: 14 }, (_, index) => String(7 + index).padStart(2, '0'));
+  for (const name of ['displayTime', 'startsTime', 'endsTime', 'weeklyStartsTime', 'weeklyEndsTime']) {
+    pickers.length = 0;
+    vm.runInContext(`renderScheduleTimeControls('${name}', '')`, context);
+    assert.deepEqual(Array.from(pickers[0].options.slice(1), option => option.value), courtHours, `${name} offers only court hours`);
+  }
+  pickers.length = 0;
+  vm.runInContext("renderScheduleTimeControls('startsTime', '06:00')", context);
+  assert.equal(pickers[0].options[1].value, '06', 'saved absence times outside court hours stay visible');
 });
 const ligaPage = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const tippspielPage = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8');
@@ -194,9 +203,9 @@ test('date and time hints are dimmed while Safari and iOS receive controlled tex
     assert.doesNotMatch(absenceWeekly, /type="time"/);
     assert.match(absenceWeekly, /data-schedule-time-field="weeklyStartsTime"[\s\S]*data-schedule-time-field="weeklyEndsTime"/);
   });
-  assert.match(accountScript, /absenceDefaultTimes = \{ startsTime: '00:00', endsTime: '23:30', weeklyStartsTime: '00:00', weeklyEndsTime: '23:30' \}/);
+  assert.match(accountScript, /absenceDefaultTimes = \{ startsTime: '07:00', endsTime: '20:30', weeklyStartsTime: '07:00', weeklyEndsTime: '20:30' \}/);
   assert.match(accountScript, /`Einmalig · \$\{formatTaskDate/);
-  assert.match(accountScript, /const hours = name === 'displayTime' \? SCHEDULE_HOUR_OPTIONS : Array\.from\(\{ length: 24 \}/);
+  assert.match(accountScript, /const hours = COURT_HOUR_TIME_FIELDS\.has\(name\) \? SCHEDULE_HOUR_OPTIONS : Array\.from\(\{ length: 24 \}/);
   assert.match(accountScript, /SCHEDULE_HOUR_OPTIONS = Array\.from\(\{ length: 20 - 7 \+ 1 \}/);
   assert.match(accountScript, /SCHEDULE_MINUTE_OPTIONS = \['00', '30'\]/);
   assert.match(accountScript, /RESULT_MINUTE_OPTIONS = \['00', '15', '30', '45'\]/);

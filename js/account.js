@@ -165,6 +165,8 @@
   const SCHEDULE_HOUR_OPTIONS = Array.from({ length: 20 - 7 + 1 }, (_, index) => String(7 + index).padStart(2, '0'));
   const SCHEDULE_MINUTE_OPTIONS = ['00', '30'];
   const RESULT_MINUTE_OPTIONS = ['00', '15', '30', '45'];
+  // Trainingszeiten und Abwesenheiten bieten nur die buchbaren Platzzeiten von 07:00 bis 20:30 Uhr an.
+  const COURT_HOUR_TIME_FIELDS = new Set(['displayTime', 'startsTime', 'endsTime', 'weeklyStartsTime', 'weeklyEndsTime']);
 
   let scheduleTimePickerCount = 0;
 
@@ -185,7 +187,7 @@
     const [hour = '', savedMinute = ''] = String(value || '').slice(0, 5).split(':');
     const minuteOptions = name === 'playedTime' ? RESULT_MINUTE_OPTIONS : SCHEDULE_MINUTE_OPTIONS;
     const minute = name === 'playedTime' || minuteOptions.includes(savedMinute) ? savedMinute : '';
-    const hours = name === 'displayTime' ? SCHEDULE_HOUR_OPTIONS : Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'));
+    const hours = COURT_HOUR_TIME_FIELDS.has(name) ? SCHEDULE_HOUR_OPTIONS : Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'));
     return `<input type="hidden" name="${name}" value="${hour && minute ? `${hour}:${minute}` : ''}">${renderScheduleTimePicker(`${name}Hour`, 'Stunde', hours, hour)}<span aria-hidden="true">:</span>${renderScheduleTimePicker(`${name}Minute`, 'Minute', minuteOptions, minute)}`;
   }
 
@@ -881,6 +883,16 @@
     pendingAccountMatchFocus = String(matchId);
     openAuthDialog({ tab: 'games' });
     window.requestAnimationFrame(() => window.requestAnimationFrame(focusPendingAccountMatch));
+  }
+
+  // Für die Partiedetails: undefined, solange die Aufgaben noch laden; null, wenn es keine Aufgabe gibt.
+  function getAccountResultTask(matchId) {
+    if (!matchId || !state.session?.user || !isPlayerAccount() || !state.extendedPlayerFeatures) return null;
+    if (!state.playerMatchDataReady) {
+      void refreshPlayerMatchData().catch(error => console.error('Partien konnten nicht geladen werden:', error));
+      return undefined;
+    }
+    return state.resultTasks.find(task => String(task.match_id) === String(matchId)) || null;
   }
 
   function focusPendingAccountMatch() {
@@ -2687,6 +2699,7 @@
         state.playerMatchDataReady = true;
         state.playerMatchDataLoadedAt = Date.now();
         renderHomeMatchday();
+        window.dispatchEvent(new CustomEvent('padel:result-tasks-changed'));
       })
       .finally(() => {
         if (playerMatchDataPromise === request) playerMatchDataPromise = null;
@@ -3294,8 +3307,8 @@
 
   let playerAbsences = null;
   const absenceWeekdays = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  // Ohne eigene Wahl deckt eine Abwesenheit ihre Tage vollständig ab.
-  const absenceDefaultTimes = { startsTime: '00:00', endsTime: '23:30', weeklyStartsTime: '00:00', weeklyEndsTime: '23:30' };
+  // Ohne eigene Wahl deckt eine Abwesenheit die gesamte buchbare Platzzeit ihrer Tage ab.
+  const absenceDefaultTimes = { startsTime: '07:00', endsTime: '20:30', weeklyStartsTime: '07:00', weeklyEndsTime: '20:30' };
 
   function showAbsenceMessage(section, message = '', error = false) {
     const status = section.querySelector('[data-absence-message]');
@@ -3345,12 +3358,23 @@
     }
     form.querySelector('[data-absence-delete]').hidden = !absence;
     form.hidden = !open;
+    placeAbsenceForm(section, form, open ? absence : null);
     syncAbsenceFields(form);
     if (open) form.querySelector('[data-training-picker-toggle]').focus();
   }
 
+  // Bearbeiten öffnet das Formular unter dem Eintrag, eine neue Abwesenheit unter der Liste.
+  function placeAbsenceForm(section, form, absence = null) {
+    const item = absence && Array.from(section.querySelectorAll('[data-absence-edit]'))
+      .find(button => button.dataset.absenceEdit === absence.id)?.closest('li');
+    if (item) item.append(form);
+    else section.querySelector('[data-absence-message]').before(form);
+  }
+
   function renderAbsenceList(section, entries) {
     const list = section.querySelector('[data-absence-list]');
+    const form = section.querySelector('[data-absence-form]');
+    if (list.contains(form)) placeAbsenceForm(section, form);
     list.innerHTML = entries.map(absence => {
       const label = absence.weekdays?.length
         ? `Jede Woche · ${absence.weekdays.map(day => absenceWeekdays[day - 1]).join(', ')} · ${absence.starts_at_time.slice(0, 5)}–${absence.ends_at_time.slice(0, 5)} Uhr`
@@ -5215,6 +5239,7 @@ Dein Hanako-Leben-Squad`;
     render,
     openDialog: openAuthDialog,
     openMatch: openAccountMatch,
+    getResultTask: getAccountResultTask,
     setMessage: setAuthMessage,
     getClient: () => state.client,
     getSession: () => state.session,
