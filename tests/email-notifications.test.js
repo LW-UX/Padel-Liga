@@ -330,6 +330,7 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
       },
     }),
     dispatchCourtAccessAlerts: async () => ({}),
+    renderCourtOutlookAlert: () => ({}),
     runHallCodeMail: async () => ({ claimed: 0, sent: 0, failed: 0 }),
     async fetch(url, options) {
       requests.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
@@ -341,7 +342,7 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
     method: 'POST', headers: { Authorization: 'Bearer https://example.invalid/' },
   }));
   assert.deepEqual(await response.json(), {
-    claimed: 3, sent: 2, failed: 0, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {},
+    claimed: 3, sent: 2, failed: 0, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {}, courtOutlookAlerts: {},
   });
   const [bundle, individual] = requests;
   assert.equal(bundle.key, 'bundle-alex');

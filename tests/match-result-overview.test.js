@@ -30,7 +30,7 @@ test('account cards use tournament labels across seasons and task groups', () =>
     renderResultTaskBody: () => '',
     formatMatchAt: () => ''
   });
-  for (const name of ['getTaskNumber', 'getTaskMatchLabel', 'getTaskLeagueLabel', 'renderResultTaskCard']) {
+  for (const name of ['getMatchAtTimestamp', 'getBookedCourtNumber', 'getTaskNumber', 'getTaskMatchLabel', 'getTaskLeagueLabel', 'renderResultTaskCard']) {
     const fn = source.match(new RegExp(`  function ${name}\\([^]*?\\n  }`));
     assert.ok(fn, `${name} exists`);
     vm.runInContext(fn[0], context);

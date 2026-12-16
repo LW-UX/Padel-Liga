@@ -45,8 +45,8 @@
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="style.css?v=2026-12-13-mobile-widget-padding">
   <link rel="stylesheet" href="site-search.css?v=2026-11-27-filter-buttons">
-  <link rel="stylesheet" href="account.css?v=2026-12-12-training-form-motion">
-  <link rel="stylesheet" href="court-availability.css?v=2026-12-10-sticky-labels">
+  <link rel="stylesheet" href="account.css?v=2026-12-16-absences">
+  <link rel="stylesheet" href="court-availability.css?v=2026-12-16-planning">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
     (function () {
@@ -82,9 +82,9 @@
   <script defer src="js/live-ticker.js?v=2026-11-11-match-parts-3b"></script>
   <script defer src="js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
-  <script defer src="js/court-availability.js?v=2026-12-09-court-names"></script>
+  <script defer src="js/court-availability.js?v=2026-12-16-absences"></script>
   <script defer src="js/home-matchday.js?v=2026-12-10-poster-footer"></script>
-  <script defer src="js/account.js?v=2026-12-12-training-form-motion"></script>
+  <script defer src="js/account.js?v=2026-12-16-absences"></script>
   <script defer src="js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -1120,7 +1120,56 @@
             </div>
           </div>
         </div>
-        <div class="account-settings-group">
+        <div class="account-play-time" data-account-play-time-row role="group" aria-labelledby="account-play-time-label" hidden>
+          <strong id="account-play-time-label">Bevorzugte Spielzeiten</strong>
+          <div class="account-play-time-options">
+            <label><input type="checkbox" value="morning" data-account-play-time> Morgens</label>
+            <label><input type="checkbox" value="midday" data-account-play-time> Mittags</label>
+            <label><input type="checkbox" value="evening" data-account-play-time> Abends</label>
+          </div>
+        </div>
+        <section class="account-absences" data-account-absences aria-labelledby="account-absences-title" hidden>
+          <div class="account-absences-header">
+            <h3 id="account-absences-title">Eigene Abwesenheiten</h3>
+            <button type="button" class="secondary-button" data-absence-add hidden>Abwesenheit hinzufügen</button>
+          </div>
+          <ul class="account-absence-list" data-absence-list hidden></ul>
+          <form class="auth-form account-absence-form" data-absence-form hidden>
+            <label>Wiederholung
+              <select name="repeat">
+                <option value="once">Einmalig</option>
+                <option value="weekly">Jede Woche</option>
+              </select>
+            </label>
+            <fieldset class="account-absence-fields" data-absence-once>
+              <label>Von <input type="datetime-local" name="starts_at" required></label>
+              <label>Bis <input type="datetime-local" name="ends_at" required></label>
+            </fieldset>
+            <fieldset class="account-absence-fields" data-absence-weekly hidden disabled>
+              <label>Wochentag
+                <select name="weekday">
+                  <option value="1">Montag</option>
+                  <option value="2">Dienstag</option>
+                  <option value="3">Mittwoch</option>
+                  <option value="4">Donnerstag</option>
+                  <option value="5">Freitag</option>
+                  <option value="6">Samstag</option>
+                  <option value="7">Sonntag</option>
+                </select>
+              </label>
+              <label>Von <input type="time" name="starts_at_time" required></label>
+              <label>Bis <input type="time" name="ends_at_time" required></label>
+            </fieldset>
+            <div class="auth-form-actions">
+              <button type="button" class="text-link" data-absence-delete hidden>Löschen</button>
+              <button type="button" class="secondary-button" data-absence-cancel>Abbrechen</button>
+              <button type="submit" class="primary-button">Speichern</button>
+            </div>
+          </form>
+          <div class="auth-message" data-absence-message role="status"></div>
+          <button type="button" class="text-link" data-absence-retry hidden>Erneut versuchen</button>
+        </section>
+                <div class="account-settings-group">
           <h3>E-Mail-Benachrichtigungen</h3>
           <label class="account-setting-row">
             <span><strong>Ergebnis eintragen</strong><small>Erinnerung 3 Stunden nach Spielbeginn, solange noch kein Ergebnis eingetragen wurde.</small></span>
