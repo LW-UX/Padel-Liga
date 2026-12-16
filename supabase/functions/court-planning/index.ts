@@ -14,7 +14,11 @@ const headers = {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers });
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 
-type Subject = { members: { email: string | null; preference: Preference }[]; games: Game[]; bookings: Booking[] };
+type Subject = {
+  members: { email: string | null; preferences?: Preference[]; preference: Preference | null }[];
+  games: Game[];
+  bookings: Booking[];
+};
 const payload = (games: Game[] = []) => ({
   outlook: null as string[] | null, fitsOutlook: false, games: mergePeriods(games.map(toPeriod)), suggestion: suggestionState(null, false),
 });
@@ -136,7 +140,8 @@ Deno.serve(async request => {
       if (!includeSuggestion) return json(reply);
       const dates = Array.from({ length: 14 }, (_, offset) => berlinDateOffset(today, offset));
       const games = group.games.map(toPeriod);
-      const preferences = group.members.map(member => member.preference);
+      const preferences = group.members.map(member =>
+        member.preferences ?? (member.preference ? [member.preference] : []));
       const days = await Promise.allSettled(dates.map(courtDay));
       const candidates = days.flatMap((day): Candidate[] => day.status === "fulfilled"
         ? rankSlots(day.value, location, outlook, games, group.bookings, preferences) : []);

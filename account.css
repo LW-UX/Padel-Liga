@@ -400,6 +400,26 @@
     .account-setting-row input:checked { border-color: var(--accent); background: var(--accent); }
     .account-setting-row input:checked::after { background: var(--bg); transform: translateX(18px); }
     .account-setting-row input:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+    .account-play-time {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding-bottom: 0.75rem;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .account-play-time[hidden] { display: none; }
+    .account-play-time-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .account-play-time-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      cursor: var(--cursor-pointer);
+    }
+    .account-play-time-options input { margin: 0; accent-color: var(--accent); }
     .account-settings-message { min-height: 0; margin: -6px 0 0; }
     .account-settings-message:empty { display: none; }
     .account-settings-actions { display: flex; gap: 8px; }
@@ -1182,14 +1202,3 @@
       .training-form-actions .primary-button,
       .training-form-actions .secondary-button { width: 100%; margin: 0; }
     }
-
-.account-play-time[hidden] { display: none; }
-.account-play-time select {
-  max-width: 100%;
-  padding: 8px;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--input-radius);
-  font: var(--text-sm) var(--font-body);
-}

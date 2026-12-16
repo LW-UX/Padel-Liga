@@ -40,9 +40,14 @@ test('scores at 10:30 and 14:30, allows zero wishes, and excludes overlap and oc
     courts: ['court1', 'court2'].map(id => ({ id, location: 'indoor', name: id })) };
   const booked = [{ court_resource_id: 'court1', court_name: 'H1',
     starts_at: new Date(utc('14:00')).toISOString(), ends_at: new Date(utc('15:00')).toISOString() }];
-  const ranked = rankSlots(day, 'indoor', [], [period('13:00', '14:00')], booked, ['evening'], utc('08:00'));
+  const ranked = rankSlots(day, 'indoor', [], [period('13:00', '14:00')], booked, [['evening']], utc('08:00'));
   assert.equal(bestSlot(ranked).slot.id, 'court2/14:00');
-  const neutral = bestSlot(rankSlots(day, 'indoor', [], [], [], [null], utc('08:00')));
+  const preferences = [['midday', 'evening'], ['morning', 'midday', 'evening'], ['evening'], []];
+  const rankedByPlayers = rankSlots(day, 'indoor', [], [], [], preferences, utc('08:00'));
+  const scores = rankedByPlayers.filter(candidate => candidate.slot.courtId === 'court1').map(candidate => candidate.score);
+  assert.deepEqual(scores, [1, 2, 2, 3]);
+  assert.equal(bestSlot(rankedByPlayers).slot.id, 'court1/14:00');
+  const neutral = bestSlot(rankSlots(day, 'indoor', [], [], [], [[]], utc('08:00')));
   assert.equal(neutral.slot.id, 'court1/09:00');
   assert.equal(neutral.score, 0);
   assert.equal(suggestionState(neutral, false).state, 'suggested');

@@ -3115,38 +3115,48 @@
     row.hidden = !isPlayerAccount() || !state.profile?.player_id || !setting
       || setting.userId !== state.session?.user?.id || setting.value === undefined;
     if (row.hidden) return;
-    const input = row.querySelector('[data-account-play-time]');
-    input.value = setting.value || '';
-    input.disabled = setting.saving;
+    for (const input of row.querySelectorAll('[data-account-play-time]')) {
+      input.checked = (setting.pending ?? setting.value).includes(input.value);
+    }
   }
 
   async function loadPlayTimePreference() {
     const userId = state.session?.user?.id;
     if (!userId || !isPlayerAccount() || !state.profile?.player_id || playTimeSetting?.userId === userId) return;
-    const setting = { userId, saving: false, value: undefined };
+    const setting = { userId, value: undefined, pending: null };
     playTimeSetting = setting;
-    const { data, error } = await Promise.resolve(state.client.rpc('get_my_preferred_play_time')).catch(() => ({ error: true }));
+    const { data, error } = await Promise.resolve(state.client.rpc('get_my_preferred_play_times')).catch(() => ({ error: true }));
     if (playTimeSetting !== setting || state.session?.user?.id !== userId) return;
     if (error) playTimeSetting = null;
-    else setting.value = data ?? null;
+    else setting.value = data ?? [];
     renderPlayTimeSetting();
   }
 
   async function savePlayTimePreference(input) {
     const setting = playTimeSetting;
     const userId = state.session?.user?.id;
-    if (!setting || setting.userId !== userId || setting.saving) return;
-    const preference = input.value || null;
-    setting.saving = true;
-    input.disabled = true;
-    const { data, error } = await Promise.resolve(state.client.rpc('set_my_preferred_play_time', { p_preference: preference }))
-      .catch(() => ({ error: true }));
-    if (state.session?.user?.id !== userId || playTimeSetting !== setting) return;
-    setting.saving = false;
-    if (!error) setting.value = data ?? null;
-    renderPlayTimeSetting();
-    setAccountSettingsMessage(error ? 'Die Spielzeit konnte nicht gespeichert werden.' : 'Bevorzugte Spielzeit gespeichert.',
-      error ? 'error' : 'success');
+    if (!setting || setting.userId !== userId || setting.value === undefined) return;
+    const wasSaving = setting.pending !== null;
+    const checked = input.closest('[data-account-play-time-row]').querySelectorAll('[data-account-play-time]:checked');
+    setting.pending = Array.from(checked, option => option.value);
+    if (wasSaving) return;
+
+    while (setting.pending !== null) {
+      const preferences = setting.pending;
+      const { data, error } = await Promise.resolve(state.client.rpc('set_my_preferred_play_times', { p_preferences: preferences }))
+        .catch(() => ({ error: true }));
+      if (state.session?.user?.id !== userId || playTimeSetting !== setting) {
+        setting.pending = null;
+        return;
+      }
+      if (!error) setting.value = data ?? [];
+      if (setting.pending !== preferences) continue;
+
+      setting.pending = null;
+      renderPlayTimeSetting();
+      setAccountSettingsMessage(error ? 'Die Spielzeiten konnten nicht gespeichert werden.' : 'Bevorzugte Spielzeiten gespeichert.',
+        error ? 'error' : 'success');
+    }
   }
 
   async function saveNotificationPreferences(changedInput) {

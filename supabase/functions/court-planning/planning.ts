@@ -4,7 +4,7 @@ import type { availability } from "../court-availability/reader.ts";
 export type Period = { start: number; end: number };
 export type Game = { starts_at: string; ends_at: string };
 export type Booking = Game & { court_resource_id: string | null; court_name: string };
-export type Preference = "morning" | "midday" | "evening" | null;
+export type Preference = "morning" | "midday" | "evening";
 export type Availability = Awaited<ReturnType<typeof availability>>;
 export type Location = "indoor" | "outdoor";
 
@@ -69,7 +69,7 @@ export function fitsOutlook(play: Period, outlook: Period[]) {
 }
 
 export function rankSlots(day: Availability, location: Location, outlook: Period[], games: Period[],
-  bookings: Booking[], preferences: Preference[], now = Date.now()) {
+  bookings: Booking[], preferences: Preference[][], now = Date.now()) {
   const bounds = { from: Math.max(minute(day.opening.from), 7 * 60), until: Math.min(minute(day.opening.until), 20 * 60) };
   const courts = new Map(day.courts.map((court, order) => [court.id, { ...court, order }]));
   const normalized = (name: string) => name.toLocaleLowerCase("de-DE").replace(/[^a-z0-9]+/g, " ").trim();
@@ -86,8 +86,9 @@ export function rankSlots(day: Availability, location: Location, outlook: Period
       || minute(slot.time) < bounds.from || minute(slot.time) + 60 > bounds.until
       || blockingBookings.some(booking => booking.courtId === slot.courtId && overlaps(play, booking))
       || games.some(game => overlaps(play, game)) || !fitsOutlook(play, outlook)) continue;
+    const period = timePreference(slot.time);
     candidates.push({ slot, date: day.date, courtName: court.name, order: court.order,
-      score: preferences.filter(preference => preference === timePreference(slot.time)).length });
+      score: preferences.filter(playerPreferences => playerPreferences.includes(period)).length });
   }
   return candidates;
 }

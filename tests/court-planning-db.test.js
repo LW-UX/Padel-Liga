@@ -55,15 +55,26 @@ test('PostgreSQL: court planning privacy, overlap rules and admin alerts', {
 
     const scalar = async (query, params = []) => Object.values((await db.query(query, params)).rows[0])[0];
     assert.equal(await scalar("select public.set_my_preferred_play_time('midday')"), 'midday');
+    await db.exec(migration('20261215120000_court_play_time_preferences.sql'));
     assert.equal(await scalar('select public.get_my_preferred_play_time()'), 'midday');
-    assert.equal(await scalar('select public.set_my_preferred_play_time(null)'), null);
-    assert.equal(await scalar('select public.get_my_preferred_play_time()'), null);
-    await assert.rejects(scalar("select public.set_my_preferred_play_time('night')"), /check constraint/);
+    assert.deepEqual(await scalar('select public.get_my_preferred_play_times()'), ['midday']);
+    const allPeriods = ['morning', 'midday', 'evening'];
+    const save = periods => scalar('select public.set_my_preferred_play_times($1::text[])', [periods]);
+    assert.equal(await scalar(`select has_function_privilege('anon',
+      'public.set_my_preferred_play_times(text[])', 'execute')`), false);
+    assert.deepEqual(await save(['evening', 'morning', 'midday', 'evening']), allPeriods);
+    await assert.rejects(save(['morning', 'night']), /Ungültige Spielzeitpräferenz/);
+    await assert.rejects(save(['morning', null]), /Ungültige Spielzeitpräferenz/);
+    assert.deepEqual(await scalar('select public.get_my_preferred_play_times()'), allPeriods);
     assert.equal(await scalar(`select has_function_privilege('authenticated',
       'public.get_court_planning_subject(uuid,text,timestamptz,timestamptz)', 'execute')`), false);
     const read = id => scalar("select public.get_court_planning_subject($1, 'target', '2099-11-27T00:00Z', '2099-11-28T00:00Z')", [id]);
     assert.equal(await read(outsider), null);
-    assert.equal((await read(user)).members.length, 4);
+    const { members } = await read(user);
+    assert.deepEqual(members.find(member => member.email === 'p1@example.com').preferences, allPeriods);
+    assert.deepEqual(members.filter(member => member.email === null).map(member => member.preferences), [[], [], []]);
+    assert.deepEqual(await save([]), []);
+    assert.deepEqual(await scalar('select public.get_my_preferred_play_times()'), []);
 
     await assert.rejects(scalar("select public.schedule_match('target', '2099-11-27 13:00')"), /überschneidet/);
     assert.equal(await scalar("select match_at from public.matches where id='target'"), null);
