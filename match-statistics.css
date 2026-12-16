@@ -228,6 +228,46 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
 .match-statistics-impact-player h4 { font-size: 1.17em; margin: 0 0 .3rem; }
 .match-statistics-impact-player ul { margin: 0; }
 .match-statistics-impact-player-name { font-size: var(--text-base); }
+.match-statistics-hints-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--section-gap);
+  align-items: start;
+}
+.match-statistics-hints { min-width: 0; margin-top: 0; }
+.match-statistics-hints-team-1 { grid-column: 1; }
+.match-statistics-hints-team-2 { grid-column: 2; }
+.match-statistics-hints-team-1 { --statistics-team-color: var(--team-one); }
+.match-statistics-hints-team-2 { --statistics-team-color: var(--team-two); }
+.match-statistics-hints .match-statistics-hint-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.match-statistics-hint {
+  display: grid;
+  gap: .3rem;
+  padding: .85rem 0;
+  border-top: 1px solid var(--border);
+}
+.match-statistics-hint:first-child { padding-top: 0; border-top: 0; }
+.match-statistics-hint:last-child { padding-bottom: 0; }
+.match-statistics-hint-advice { font-size: var(--text-base); font-weight: 600; line-height: 1.35; color: var(--text); }
+.match-statistics-hint-evidence { font-size: var(--text-sm); line-height: 1.45; color: var(--dim); }
+.match-statistics-hint-meter { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .2rem; }
+.match-statistics-hint-pip {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--statistics-team-color);
+  border-radius: var(--radius-full);
+}
+.match-statistics-hint-pip.is-filled { background: var(--statistics-team-color); }
+.match-statistics-hint-bar {
+  display: block;
+  height: 6px;
+  margin-top: .3rem;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  overflow: hidden;
+}
+.match-statistics-hint-bar > span { display: block; height: 100%; background: var(--statistics-team-color); }
+.match-statistics-hint-player { font: inherit; letter-spacing: inherit; text-transform: inherit; }
 #detail-view-dialog[data-mode="statistics"] .viewer-player { color: var(--accent2); font-weight: 700; }
 #detail-view-dialog[data-mode="statistics"] .player-profile-link:is(:hover, :focus-visible, :active) { color: var(--accent) !important; border-color: var(--accent); }
 #detail-view-dialog[data-mode="statistics"] .match-statistics-ranking tr[data-player-profile-id]:is(:hover, :focus-within) .player-profile-link {
@@ -359,6 +399,8 @@ button.cup-match-status { width: 100%; color: inherit; font: inherit; border: 0;
   grid-template-columns: 1fr;
   gap: var(--section-gap);
 }
+#detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout { grid-template-columns: 1fr; }
+#detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout > .match-statistics-hints { grid-column: 1; }
 #detail-view-dialog[data-presentation="panel"] .match-statistics-ranking th,
 #detail-view-dialog[data-presentation="panel"] .match-statistics-ranking td {
   padding-left: 4px;
@@ -403,6 +445,8 @@ button.cup-match-status { width: 100%; color: inherit; font: inherit; border: 0;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--section-gap);
   }
+  #detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #detail-view-dialog[data-presentation="panel"] .match-statistics-hints-layout > .match-statistics-hints-team-2 { grid-column: 2; }
 }
 
 
@@ -461,6 +505,8 @@ button.cup-match-status { width: 100%; color: inherit; font: inherit; border: 0;
   .match-statistics-form-row { grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
   .match-statistics-form-group.is-multi-match .form-chip + .form-chip { margin-left: -6px; }
   .match-statistics-ranking-layout, #match-history-tab-content { grid-template-columns: 1fr; gap: var(--section-gap); }
+  .match-statistics-hints-layout { grid-template-columns: 1fr; }
+  .match-statistics-hints-layout > .match-statistics-hints { grid-column: 1; }
   table.rt.match-statistics-ranking th,
   table.rt.match-statistics-ranking td {
     padding-left: 4px;

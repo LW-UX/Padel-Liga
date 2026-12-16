@@ -62,7 +62,7 @@
     .account-absence-form { display: grid; gap: 12px; }
     .auth-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
     .auth-form label[hidden] { display: none !important; }
-    .auth-form label { display: grid; gap: 6px; color: var(--dim); font-size: var(--text-sm); font-weight: 600; }
+    .auth-form :is(label, .schedule-time-label) { display: grid; gap: 6px; color: var(--dim); font-size: var(--text-sm); font-weight: 600; }
     /* Das Aussehen kommt aus der gemeinsamen Regel mit .secondary-button in style.css. */
     .auth-form input,
     .auth-form select,
@@ -230,17 +230,16 @@
     .account-header > div { min-width: 0; }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .account-header h2 { margin-bottom: 0.1rem; }
-    .account-nav.site-nav {
+    #auth-account-view > .site-nav {
       position: relative;
       z-index: auto;
       padding-block-start: 0;
       padding-inline: 0;
       background: transparent;
     }
-    .account-nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     #auth-account-view .sh h2,
     #live-account-section > h2 { margin: 0; }
-    #account-games-panel > .sh-with-control { align-items: flex-start; flex-wrap: wrap; }
+    #account-games-panel > .sh-with-control { flex-wrap: wrap; }
     .court-access-health {
       margin: 0 0 1rem;
       padding: 0.85rem;
@@ -254,10 +253,7 @@
     }
     .court-access-health[hidden] { display: none; }
     .auth-account-email { color: var(--dim); font-size: 0.88rem; margin: 0; text-wrap: nowrap; }
-    .account-settings {
-      display: grid;
-      gap: 2rem;
-    }
+    .account-settings { display: grid; }
     .account-settings-design[hidden] { display: none; }
     .account-settings-design { display: grid; gap: 1rem; }
     .account-branding-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -374,7 +370,8 @@
       gap: 16px;
       cursor: var(--cursor-pointer);
     }
-    .account-setting-row:has(~ .account-setting-row:not([hidden])) {
+    .account-setting-row:has(~ .account-setting-row:not([hidden])),
+    .account-absence-list li:not(:last-child) {
       padding-bottom: 0.75rem;
       margin-bottom: 0.75rem;
       border-bottom: 1px solid var(--border);
@@ -408,6 +405,7 @@
     .account-setting-row input:checked { border-color: var(--accent); background: var(--accent); }
     .account-setting-row input:checked::after { background: var(--bg); transform: translateX(18px); }
     .account-setting-row input:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+    .account-profile-image,
     .account-play-time {
       display: flex;
       align-items: center;
@@ -415,6 +413,7 @@
       flex-wrap: wrap;
       gap: 8px 16px;
     }
+    .account-profile-image[hidden],
     .account-play-time[hidden] { display: none; }
     .account-checkbox-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
     .account-checkbox-options label {
@@ -456,13 +455,15 @@
     .account-absences[hidden] { display: none; }
     .account-absences-header,
     .account-absence-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    :is(.account-play-time, .account-absences-header) > h3 { margin: 0; }
-    .account-absence-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+    :is(.account-profile-image, .account-play-time, .account-absences-header) > h3 { width: auto; margin: 0; }
+    .account-absence-list { display: grid; list-style: none; margin: 0; padding: 0; }
     .account-absence-list[hidden] { display: none; }
+    .account-absence-list .text-link { margin-top: 0; }
     .account-absence-fields {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
+    .account-absence-fields .datetime-input-shell { width: 100%; }
     .account-absence-weekly { display: grid; gap: 12px; }
     .account-absence-weekly,
     .account-absence-weekdays,
@@ -475,10 +476,7 @@
     .account-absences [data-absence-retry] { justify-self: start; }
     .account-settings-message { min-height: 0; margin: -6px 0 0; }
     .account-settings-message:empty { display: none; }
-    .account-settings-actions { display: flex; gap: 8px; }
-    .account-settings-account-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-    .account-profile-image { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-    .account-profile-image[hidden] { display: none; }
+    .account-settings-actions { display: flex; align-items: center; gap: 8px; }
     .account-profile-image-preview {
       display: grid;
       place-items: center;
@@ -613,11 +611,9 @@
     .booking-email-status { color: var(--text); }
     [data-account-result-scope-toggle] { justify-self: start; }
     .account-task-list { display: grid; gap: 1rem; }
-    #result-task-list { gap: var(--section-gap); }
-    #result-task-list > .match-group {
-      display: grid;
-      margin: 2rem 0 0;
-    }
+    :is(#result-task-list, .account-settings) { gap: var(--section-gap); }
+    :is(#result-task-list, .account-settings) > .match-group { margin: 2rem 0 0; }
+    #result-task-list > .match-group { display: grid; }
     [data-training-form-group] { display: grid; grid-template-rows: 1fr; }
     [data-training-form-group][inert] { grid-template-rows: 0fr; visibility: hidden; }
     [data-training-form-group] > .match-group { min-block-size: 0; margin-bottom: 0; }
@@ -1258,11 +1254,8 @@
       .account-header { flex-wrap: wrap; gap: 12px; }
       .account-header-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
       .account-header h2 { font-size: 1.65rem; }
-      .account-settings-actions { justify-content: stretch; }
+      .account-settings-actions { flex: 1 1 auto; }
       .account-settings-actions .secondary-button { flex: 1 1 0; }
-      .account-settings-account-row { flex-direction: column; align-items: stretch; }
-      .account-profile-image { margin-left: 0; }
-      .account-profile-image .account-settings-actions { flex: 1 1 auto; }
       .profile-image-editor-actions .secondary-button,
       .profile-image-editor-actions .primary-button { flex: 1 1 0; }
       .account-branding-heading { flex-wrap: wrap; }

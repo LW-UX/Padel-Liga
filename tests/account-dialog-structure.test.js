@@ -53,10 +53,10 @@ test('pages keep their intended context links and account dialogs group private 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);
     assert.doesNotMatch(source, /name="displayName"/);
-    assert.match(source, /class="account-header"[\s\S]*data-account-player-profile[\s\S]*class="site-nav account-nav" role="tablist"/);
+    assert.match(source, /class="account-header"[\s\S]*data-account-player-profile[\s\S]*<div class="site-nav" role="tablist"/);
     assert.doesNotMatch(source, /data-account-settings\s+aria-expanded/);
     assert.match(source, /role="tablist"[^>]*>\s*<button[^>]*role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht<\/button>\s*<button[^>]*role="tab" aria-selected="false" aria-controls="account-settings-panel"[^>]*>Einstellungen<\/button>/);
-    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2>Einstellungen<\/h2><\/div>[\s\S]*data-password-change[\s\S]*data-auth-logout/);
+    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2>Einstellungen<\/h2><\/div>\s*<div class="account-settings">\s*<section class="account-profile-image match-group"[^>]*>\s*<h3[^>]*>Profilbild<\/h3>[\s\S]*data-account-play-time-row[\s\S]*data-account-absences[\s\S]*data-account-settings-message[^>]*><\/div>\s*<div class="auth-form-actions">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/div>\s*<\/section>/);
     assert.match(source, /<dialog class="dialog"[^>]*>\s*<button class="secondary-button modal-close-button"/);
   });
   assert.match(style, /\.modal-close-button \{[\s\S]*position: absolute;[\s\S]*top: \d+px;[\s\S]*right: \d+px;/);
@@ -143,7 +143,7 @@ test('both account dialogs expose one four-group game overview', () => {
   assert.match(accountScript, /searchParams\.set\('spielerprofil', playerId\)/);
   assert.match(appScript, /window\.PadelLigaOpenPlayerProfile = openPlayerProfile/);
   assert.match(appScript, /getRequestedPlayerProfileId\(window\.PADEL_PLAYERS \|\| \[\]\)[\s\S]*openPlayerProfile\(requestedPlayerProfile, null, \{ forceModal: true, fromHistory: true \}\)/);
-  assert.match(style, /#result-task-list > \.match-group \{[^}]*margin: 2rem 0 0;[^}]*\}/);
+  assert.match(style, /:is\(#result-task-list, \.account-settings\) > \.match-group \{[^}]*margin: 2rem 0 0;[^}]*\}/);
   assert.match(style, /\.account-task-card\.is-actionable \{[\s\S]*border-color: var\(--accent\);/);
   assert.match(style, /\.account-task-card\.is-waiting[\s\S]*opacity: 0\.58/);
   assert.match(style, /\.result-entry-actions \{[\s\S]*align-items: center;[\s\S]*justify-content: space-between;/);
@@ -186,7 +186,13 @@ test('date and time hints are dimmed while Safari and iOS receive controlled tex
   pages.forEach(source => {
     assert.match(source, /class="datetime-input-shell is-empty" data-datetime-field data-datetime-hint="TT\.MM\.JJJJ"><input type="date"/);
     assert.match(source, /<div class="schedule-time-label" role="group" aria-label="Uhrzeit"><span>Uhrzeit<\/span><span class="schedule-time-field" data-schedule-time-field="displayTime"><\/span><\/div>/);
+    // Einmalige Abwesenheiten nutzen dieselben Datums- und Uhrzeitfelder wie Partietermine.
+    const absenceOnce = source.match(/<fieldset[^>]*data-absence-once>[\s\S]*?<\/fieldset>/)?.[0] || '';
+    assert.doesNotMatch(absenceOnce, /datetime-local/);
+    assert.match(absenceOnce, /<input type="date" name="starts_on" required>[\s\S]*data-schedule-time-field="startsTime"[\s\S]*<input type="date" name="ends_on" required>[\s\S]*data-schedule-time-field="endsTime"/);
   });
+  assert.match(accountScript, /absenceDefaultTimes = \{ startsTime: '00:00', endsTime: '23:30' \}/);
+  assert.match(accountScript, /const hours = name === 'displayTime' \? SCHEDULE_HOUR_OPTIONS : Array\.from\(\{ length: 24 \}/);
   assert.match(accountScript, /SCHEDULE_HOUR_OPTIONS = Array\.from\(\{ length: 20 - 7 \+ 1 \}/);
   assert.match(accountScript, /SCHEDULE_MINUTE_OPTIONS = \['00', '30'\]/);
   assert.match(accountScript, /RESULT_MINUTE_OPTIONS = \['00', '15', '30', '45'\]/);

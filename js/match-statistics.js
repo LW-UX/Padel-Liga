@@ -6,6 +6,7 @@
   const previewWindow = typeof module !== 'undefined' ? require('./preview-window.js') : window.PadelPreviewWindow;
   const matchHistory = typeof module !== 'undefined' ? require('./match-history.js') : window.PadelMatchHistory;
   const playerImages = typeof module !== 'undefined' ? require('./player-images.js') : window.PadelPlayerImages;
+  const matchHints = typeof module !== 'undefined' ? require('./match-hints.js') : window.PadelMatchHints;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const number = value => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 });
   const signed = value => value == null ? '—' : `${value > 0 ? '+' : ''}${number(value)}`;
@@ -414,6 +415,30 @@
         outcome: own > other ? 'win' : 'loss', decidedByMatchTiebreak: index === sets.length - 1 && Boolean(match.decidedByMatchTiebreak) };
     });
   }
+  // Spieltipps je Team als eigene Zeile am Ende der Vorschau; die Schlaghand stammt aus den Stammdaten, die Zähler aus der Vorschau.
+  function renderHints(data, selectedPlayerId) {
+    const handedness = matchHints.handednessFromPlayers(typeof window !== 'undefined' ? window.PADEL_PLAYERS : []);
+    const groups = matchHints.teamHints(data, handedness);
+    if (!groups.length) return '';
+    return `<div class="match-statistics-hints-layout" aria-label="Spieltipps">${groups.map(({ team, players, hints }) => `<section class="widget match-statistics-section match-statistics-hints match-statistics-hints-team-${team}">
+        <h3>Spieltipps gegen ${players.map(player => `<button type="button" class="match-statistics-hint-player player-profile-link${viewerClass(player, selectedPlayerId)}" data-player-profile-id="${esc(player.playerId)}">${esc(player.displayName)}</button>`).join(' &amp; ')}</h3>
+        <ul class="match-statistics-hint-list">${hints.map(hint => `<li class="match-statistics-hint">
+          <strong class="match-statistics-hint-advice">${esc(hint.advice)}</strong>
+          <span class="match-statistics-hint-evidence">${esc(hint.evidence)}</span>${renderHintMeter(hint.meter)}
+        </li>`).join('')}</ul>
+      </section>`).join('')}</div>`;
+  }
+  // Kleine Verhältnisse als Kreisreihe wie die Ergebniskreise, große als schmaler Balken.
+  function renderHintMeter(meter) {
+    if (!meter || !(meter.total > 0)) return '';
+    const label = `${meter.part} von ${meter.total}`;
+    if (meter.total <= 16) {
+      return `<span class="match-statistics-hint-meter" role="img" aria-label="${esc(label)}">${Array.from({ length: meter.total }, (_, index) =>
+        `<span class="match-statistics-hint-pip${index < meter.part ? ' is-filled' : ''}"></span>`).join('')}</span>`;
+    }
+    const percent = Math.round(Math.min(1, meter.part / meter.total) * 100);
+    return `<span class="match-statistics-hint-bar" role="img" aria-label="${esc(label)}"><span style="width:${percent}%"></span></span>`;
+  }
   function renderForm(data, selectedPlayerId) {
     const renderPlayer = player => {
       const form = Array.isArray(player.form) ? player.form.slice(-5) : [];
@@ -729,7 +754,7 @@
     const forecast = Object.prototype.hasOwnProperty.call(forecastOptions, 'forecast')
       ? renderMatchForecast(data, forecastOptions.forecast, forecastOptions)
       : '';
-    const statistics = renderContext(data, selectedPlayerId, forecastOptions.forecast) + renderForm(data, selectedPlayerId) + renderPlayersAndImpacts(data, groupImpacts(data), selectedPlayerId) + renderGraph(data, selectedPlayerId)
+    const statistics = renderContext(data, selectedPlayerId, forecastOptions.forecast) + renderForm(data, selectedPlayerId) + renderPlayersAndImpacts(data, groupImpacts(data), selectedPlayerId) + renderGraph(data, selectedPlayerId) + renderHints(data, selectedPlayerId)
       + (data.availability === 'preview' ? '<p class="match-statistics-note">Werte und Prognosen können sich durch weitere bestätigte Partien bis zum Spielbeginn verändern.</p>' : '');
     if (data.availability !== 'analysis' || data.stage !== 'league') return head + forecast + statistics;
     const canEdit = forecastOptions.profile?.app_role === 'admin' && forecastOptions.session?.user?.email_confirmed_at && data.historyVersion != null;
