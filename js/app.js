@@ -6800,20 +6800,20 @@ function renderQualificationThreshold(places) {
   const threshold = getQualificationThresholdForecast(places);
   if (!threshold) return '';
 
+  // „Erwartete Punkte“ steht allein in der ersten Zeile, Spanne und sicherer Wert darunter.
   const details = threshold.settled
-    ? [`Platz ${places} nach Abschluss der Ligaphase`]
-    : [
-      'Erwartete Punkte',
+    ? `Platz ${places} nach Abschluss der Ligaphase`
+    : `Erwartete Punkte<br>${[
       threshold.low !== threshold.high ? `meist ${threshold.low}–${threshold.high}` : '',
       `sicher ab ${threshold.safe}`
-    ].filter(Boolean);
+    ].filter(Boolean).join(' · ')}`;
 
   return `
     <div class="stat-qualification-threshold">
       <h3>Punkte für die Top ${places}</h3>
       <div class="stat-qualification-threshold-value">
         <div class="stat-main">${threshold.expected}</div>
-        <div class="hint">${details.join(' · ')}</div>
+        <div class="hint">${details}</div>
       </div>
     </div>
   `;
@@ -6829,7 +6829,7 @@ function renderFinalFourForecast() {
   if (label) label.textContent = qualificationPlaces > 4 ? 'Top-4-Prognose' : 'Final-Four-Prognose';
 
   target.innerHTML = forecast.length
-    ? `${forecast.map((item, index) => `
+    ? `<div>${forecast.map((item, index) => `
       <div class="mini-rank-row r${index + 1}">
         <span class="rank-position">${index + 1}</span>
         <div>
@@ -6837,7 +6837,7 @@ function renderFinalFourForecast() {
           <div class="hint stat-meta-line">${formatDecimal(item.projectedPoints)} erwartete Punkte · ${item.currentPoints} aktuell</div>
         </div>
       </div>
-    `).join('')}${renderQualificationThreshold(qualificationPlaces)}`
+    `).join('')}</div>${renderQualificationThreshold(qualificationPlaces)}`
     : '<div class="hint">Noch keine Prognosedaten.</div>';
 }
 
