@@ -24,7 +24,7 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
       '20261111140000_training_court_bookings.sql', '20261113140000_auto_assign_league_court_bookings.sql',
       '20261209110000_lucky_star_court_names.sql', '20261209120000_manual_court_booking_confirmations.sql',
       '20261209130000_auto_assign_private_training_bookings.sql', '20261209140000_training_participant_court_bookings.sql',
-      '20261217180000_court_booking_invitations.sql', '20261217190000_court_booking_fill_provider_id.sql', '20261217200000_court_booking_provider_lookup.sql']) await db.exec(migration(name));
+      '20261217180000_court_booking_invitations.sql', '20261217190000_court_booking_fill_provider_id.sql', '20261217200000_court_booking_provider_lookup.sql', '20261217210000_court_booking_provider_lookup_limit.sql']) await db.exec(migration(name));
     await db.exec(`set request.jwt.claim.role = 'service_role';
       set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
       insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'p1@example.com', now());
@@ -127,6 +127,21 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
     assert.equal(await store('00000000-0000-4000-8000-000000000001', 'H3'), false, 'Platz muss exakt passen');
     assert.equal(await store('00000000-0000-4000-8000-000000000001'), true);
     assert.equal(await store('00000000-0000-4000-8000-000000000002'), false, 'vorhandene Nummer bleibt');
+
+    // Höchstens drei Versuche im Abstand von 30 Minuten und ein letzter am Tag vor dem Termin.
+    const retry = (attempts, startsIn) => db.query(`update private.court_bookings set provider_booking_id = null,
+      provider_lookup_at = now() - interval '1 hour', provider_lookup_attempts = $2,
+      starts_at = date_trunc('hour', now()) + $3::interval, ends_at = date_trunc('hour', now()) + $3::interval + interval '1 hour'
+      where id = $1`, [secondCourt.bookingId, attempts, startsIn]);
+    const claimedAgain = async () => (await claimLookup()).some(row => Number(row.booking_id) === secondCourt.bookingId);
+    await retry(2, '2 days');
+    assert.equal(await claimedAgain(), true, 'dritter Versuch');
+    await retry(3, '2 days');
+    assert.equal(await claimedAgain(), false, 'danach Pause bis zum Tag vor dem Termin');
+    await retry(3, '20 hours');
+    assert.equal(await claimedAgain(), true, 'letzter Versuch am Tag vor dem Termin');
+    await retry(4, '20 hours');
+    assert.equal(await claimedAgain(), false, 'kein weiterer Versuch');
 
     // Admin-Hinweise: einmal je Mail.
     await db.exec(`update public.profiles set app_role = 'admin' where player_id = 'p1'`);
