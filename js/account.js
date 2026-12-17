@@ -505,7 +505,7 @@
       const { hallCodeSurface } = target.dataset;
       if (hallCodeSurface === 'account-match') {
         return document.getElementById('auth-dialog')?.open
-          && target.closest('.result-task-card')?.getClientRects().length > 0;
+          && target.closest('.result-task-card, .scheduled-training-card')?.getClientRects().length > 0;
       }
       if (hallCodeSurface === 'home-poster') {
         const card = target.closest('.home-match-poster');
@@ -2521,6 +2521,11 @@
     const linkedBooking = state.courtBookings.find(booking => String(booking.training_session_id) === String(task.session_id));
     const canManage = canManageTraining(task);
     const hasAuthenticatedPlayer = Boolean(state.profile?.player_id && task.player_ids.includes(state.profile.player_id));
+    const startsAt = getTrainingTaskTimestamp(task, 0);
+    const court = getBookedCourtNumber(linkedBooking?.court_name);
+    const canShowHallCode = !due && startsAt > Date.now()
+      && (hasAuthenticatedPlayer || state.profile?.app_role === 'admin')
+      && /^H[1-4]$/.test(court) && Date.parse(linkedBooking.starts_at) === startsAt;
     return `<article class="account-task-card training-task-card scheduled-training-card${hasAuthenticatedPlayer ? ' has-authenticated-player' : ''}${due ? ' is-actionable' : ''}">
       <div class="account-task-meta">
         <span class="match-meta">Training · Partie ${escapeHtml(task.training_number || task.session_id)}</span>
@@ -2530,6 +2535,7 @@
       ${!due ? `<div class="result-card-resources">
         <div class="racket-status" data-racket-status="training:${escapeHtml(task.session_id)}" data-racket-starts-at="${getTrainingTaskTimestamp(task, 0)}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>
         ${linkedBooking ? '' : '<div class="court-booking-missing">Platzbuchung steht aus.</div>'}
+        ${canShowHallCode ? `<div class="hall-code" data-hall-code-surface="account-match" data-hall-code-training="${escapeHtml(task.session_id)}" data-hall-code-court="${court}" data-hall-code-booking="${escapeHtml(linkedBooking.booking_id)}" data-hall-code-until="${startsAt}" role="status" aria-live="polite" hidden></div>` : ''}
       </div>` : ''}
       ${due ? '' : renderTrainingParticipants(task)}
       ${!due && canManage ? `<div class="account-task-actions scheduled-result-actions">

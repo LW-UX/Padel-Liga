@@ -277,8 +277,27 @@ test('Kontokarten zeigen den Buchungsstatus und den Code bei passenden terminier
       assert.equal(html.includes('Platzbuchung steht aus.'), !courtName);
     }
     assert.equal(matchCard.includes('data-hall-code-surface="account-match"'), courtName === 'CUPRA Indoor H2');
-    assert.doesNotMatch(trainingCard, /hall-code/);
+    assert.doesNotMatch(trainingCard, /hall-code/, 'ohne Teilnahme kein Code');
   }
+
+  // Trainings: beteiligte Spieler und Admins sehen den Code bei passender Hallenbuchung bis zum Beginn.
+  const trainingStart = '2099-11-13T11:00:00Z';
+  context.getTrainingTaskTimestamp = () => Date.parse(trainingStart);
+  context.state.profile = { player_id: 'p1', app_role: 'player' };
+  const member = { session_id: 7, player_ids: ['p1'] };
+  const booking = { booking_id: 3, training_session_id: 7, court_name: 'Indoor H2', starts_at: trainingStart };
+  context.state.courtBookings = [booking];
+  assert.match(context.renderScheduledTrainingTaskCard(member, 'future'),
+    /data-hall-code-surface="account-match" data-hall-code-training="7" data-hall-code-court="H2" data-hall-code-booking="3"/);
+  assert.doesNotMatch(context.renderScheduledTrainingTaskCard(member, 'past'), /hall-code/);
+  assert.doesNotMatch(context.renderScheduledTrainingTaskCard({ ...member, player_ids: ['p2'] }, 'future'), /hall-code/);
+  context.state.profile = { player_id: 'p9', app_role: 'admin' };
+  assert.match(context.renderScheduledTrainingTaskCard(member, 'future'), /data-hall-code-training="7"/);
+  for (const other of [{ court_name: 'Court 4' }, { starts_at: '2099-11-13T11:30:00Z' }]) {
+    context.state.courtBookings = [{ ...booking, ...other }];
+    assert.doesNotMatch(context.renderScheduledTrainingTaskCard(member, 'future'), /hall-code/);
+  }
+  context.state.profile = undefined;
 
   context.state.courtBookings = [{ booking_id: 1, match_id: 'm1', court_name: 'Indoor H2', starts_at: task.match_at }];
   assert.doesNotMatch(context.renderResultTaskCard(task, 'past'), /hall-code/);
