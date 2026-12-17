@@ -23,8 +23,8 @@
     return getSeasons().find(season => season.id === normalized) || null;
   }
 
-  const SECTION_PATHS = Object.freeze({ start: '', rangliste: 'rangliste', partien: 'partien', rechner: 'rechner', verlauf: 'statistik', infos: 'infos' });
-  const TIP_SECTION_PATHS = Object.freeze({ tippstart: '', tippuebersicht: 'rangliste', tipptabelle: 'uebersicht', tippen: 'tippabgabe', tippinfos: 'infos' });
+  const SECTION_PATHS = Object.freeze({ start: '', rangliste: 'rangliste', partien: 'partien', rechner: 'rechner', verlauf: 'statistik', infos: 'infos', menu: 'menue' });
+  const TIP_SECTION_PATHS = Object.freeze({ tippstart: '', tippuebersicht: 'rangliste', tipptabelle: 'uebersicht', tippen: 'tippabgabe', tippinfos: 'infos', tippmenu: 'menue' });
 
   function getRequestedSection(area = 'league') {
     const paths = area === 'tipp' ? TIP_SECTION_PATHS : SECTION_PATHS;

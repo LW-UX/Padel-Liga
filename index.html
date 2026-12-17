@@ -43,7 +43,7 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-18-tipp-zaehler">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-menues-einblenden">
   <link rel="stylesheet" href="site-search.css?v=2026-12-17-player-avatars">
   <link rel="stylesheet" href="account.css?v=2026-12-18-booking-hint">
   <link rel="stylesheet" href="court-availability.css?v=2026-12-18-backup">
@@ -66,7 +66,7 @@
   <script defer src="js/web-analytics.js?v=2026-12-13-ohne-cloudflare"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
   <script defer src="js/season-routing.js?v=2026-12-02-test-season-posters"></script>
-  <script defer src="js/site-navigation.js?v=2026-12-18-logo-zeile"></script>
+  <script defer src="js/site-navigation.js?v=2026-12-18-tipp-zaehler-animation"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-12-17-racket-shapes"></script>
   <script defer src="data/training-matches.js"></script>
@@ -119,8 +119,10 @@
   <div class="app-bar-context">
     <button class="app-bar-logo" id="app-bar-logo" type="button" aria-expanded="false" aria-controls="app-bar-website-menu">
       <span class="app-bar-wordmark">Padel<em>Liga</em></span>
-      <span class="auth-task-badge" data-open-predictions-count aria-hidden="true" hidden></span>
-      <span class="app-bar-logo-chevron" aria-hidden="true"></span>
+      <span class="app-bar-logo-indicators" aria-hidden="true">
+        <span class="auth-task-badge" data-open-predictions-count hidden></span>
+        <span class="app-bar-logo-chevron"></span>
+      </span>
       <span class="sr-only" id="app-bar-logo-hint">Menü öffnen</span>
     </button>
     <div class="picker-menu app-bar-website-menu" id="app-bar-website-menu" hidden>

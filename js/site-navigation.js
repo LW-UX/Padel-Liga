@@ -1,6 +1,7 @@
 (() => {
   const routing = window.PadelSeasonRouting;
   const desktop = window.matchMedia('(width > 768px)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const seasons = window.PADEL_SEASONS || [];
   const area = document.body.classList.contains('tip-page') ? 'tipp' : 'league';
   const main = document.querySelector('main');
@@ -121,6 +122,9 @@
   }
 
   function bindDesktopMenu(toggle, menu, { onOpen, onClose, hasOpenSelection } = {}) {
+    const closedBadge = toggle.querySelector('[data-open-predictions-count]');
+    const openBadge = menu.querySelector('[data-open-predictions-count]');
+    let badgeAnimation;
     let openedByHover = false;
     let passage = null;
     let closeTimeout;
@@ -135,12 +139,30 @@
       cancelHoverClose();
     }
 
+    function setExpanded(expanded) {
+      const source = expanded ? closedBadge : openBadge;
+      const destination = expanded ? openBadge : closedBadge;
+      const start = desktop.matches && !reducedMotion.matches && source?.hidden === false
+        ? source.getBoundingClientRect() : null;
+      badgeAnimation?.cancel();
+      menu.hidden = !expanded;
+      toggle.setAttribute('aria-expanded', String(expanded));
+      if (!start?.width || !destination || destination.hidden) return;
+
+      const end = destination.getBoundingClientRect();
+      if (!end.width) return;
+      // Start from the badge's current position, including when a move is already in progress.
+      badgeAnimation = destination.animate([
+        { transform: `translate(${start.left - end.left}px, ${start.top - end.top}px)` },
+        { transform: 'translate(0, 0)' }
+      ], { duration: 200, easing: 'cubic-bezier(0.2, 0.75, 0.3, 1)' });
+    }
+
     function close(restoreFocus = false) {
       pin();
       if (menu.hidden) return;
       closeOpenMenu = null;
-      menu.hidden = true;
-      toggle.setAttribute('aria-expanded', 'false');
+      setExpanded(false);
       onClose?.();
       if (restoreFocus) toggle.focus({ preventScroll: true });
     }
@@ -149,8 +171,7 @@
       closeOpenMenu?.();
       closeOpenMenu = close;
       openedByHover = byHover;
-      menu.hidden = false;
-      toggle.setAttribute('aria-expanded', 'true');
+      setExpanded(true);
       onOpen?.();
     }
 
@@ -162,12 +183,11 @@
     function trackHoverExit(event, destination) {
       if (!openedByHover || event.pointerType !== 'mouse') return;
       if (toggle.contains(event.relatedTarget) || menu.contains(event.relatedTarget)) return;
-      const source = event.currentTarget.getBoundingClientRect();
       const target = destination.getBoundingClientRect();
       // The triangle fans out from the departure point to the near edge of the destination.
       passage = {
-        originX: Math.max(source.left, Math.min(event.clientX, source.right)),
-        originY: Math.max(source.top, Math.min(event.clientY, source.bottom)),
+        originX: event.clientX,
+        originY: event.clientY,
         left: target.left,
         right: target.right,
         edgeY: destination === menu ? target.top + 8 : target.bottom - 8,
@@ -201,6 +221,7 @@
       if (toggle.contains(event.target)) return;
       if (!menu.contains(event.target)) close();
       else if (event.target.closest('a')) close(true);
+      else if (event.target.closest('button')) pin();
     });
     document.addEventListener('focusin', event => {
       if (menu.contains(event.target)) pin();
@@ -308,6 +329,7 @@
   barObserver.observe(bar);
   const pickerObserver = new MutationObserver(positionWebsiteSelections);
   const pickerResizeObserver = new ResizeObserver(positionWebsiteSelections);
+  pickerResizeObserver.observe(websiteMenu);
   websitePickers.forEach(({ picker, list }) => {
     pickerObserver.observe(picker, { attributes: true, attributeFilter: ['class'] });
     pickerResizeObserver.observe(picker);
