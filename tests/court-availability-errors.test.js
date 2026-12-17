@@ -122,8 +122,20 @@ test('slow club HTML uses verified court metadata while every offered hour still
   const data = await first.json();
   assert.equal(data.slots.length, 1);
   assert.equal(data.slots[0].courtId, court.id);
-  const second = await handler(request());
+  // Another date bypasses the per-date availability cache but reuses the cached fallback metadata.
+  const second = await handler(new Request('https://example.invalid', { method: 'POST', body: JSON.stringify({ date: '2099-11-19' }) }));
   assert.equal(second.status, 200);
   assert.deepEqual((await second.json()).slots, []);
   assert.equal(reads, 2, 'fresh availability is fetched even when fallback metadata is cached');
+});
+
+test('repeated requests for one date share a short cache instead of asking Playtomic again', async () => {
+  const availabilityCalls = calls => calls.filter(call => String(call.url).includes('/api/clubs/availability')).length;
+  const ok = await endpoint(async () => Response.json([]));
+  assert.equal((await ok.handler(request())).status, 200);
+  assert.equal((await ok.handler(request())).status, 200);
+  assert.equal(availabilityCalls(ok.calls), 1);
+  const blocked = await endpoint(async () => new Response('', { status: 403 }));
+  for (let i = 0; i < 2; i++) assert.equal((await (await blocked.handler(request())).json()).reason, 'playtomic_access_denied');
+  assert.equal(availabilityCalls(blocked.calls), 1, 'a block is not requested again immediately');
 });

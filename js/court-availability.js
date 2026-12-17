@@ -220,6 +220,9 @@
   let availableBookings = [], hoursFilter = 'office', preview = null;
   let calendarUserId = null;
   let planning = null, planningController = null;
+  // Hintergrundaktualisierung selten halten, damit Playtomic wenige Abfragen erhält.
+  const backgroundRefreshMs = 10 * 60_000;
+  let lastLoadAt = 0;
   let generation = 0, bookingShortcutVersion = 0, controller = null, interval = null, historyId = null, afterClose = null, trigger = null, revealBookingId = null;
 
   function updateDateControls() {
@@ -641,8 +644,14 @@
     }
   }
 
+  // Jeder Abruf (auch Datumswechsel) setzt die Frist neu; nur ältere Stände werden still erneuert.
+  function refreshIfStale() {
+    if (dialog.open && !document.hidden && Date.now() - lastLoadAt >= backgroundRefreshMs) void load(true);
+  }
+
   async function load(background = false, proposedSlot = null) {
     if (!dialog.open || document.hidden) return;
+    lastLoadAt = Date.now();
     const version = ++generation;
     controller?.abort();
     const requestController = new AbortController();
@@ -796,7 +805,7 @@
     history.pushState({ ...history.state, courtAvailability: historyId }, '', location.href);
     void loadBookingShortcut();
     void load();
-    interval = setInterval(() => { if (!document.hidden) void load(true); }, 60000);
+    interval = setInterval(refreshIfStale, 60_000);
   }
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
@@ -882,7 +891,7 @@
   window.addEventListener('resize', hideRacketTooltip);
   dateInput.addEventListener('change', () => { if (dateInput.validity.valid) void load(); });
   window.addEventListener('popstate', () => { if (dialog.open && history.state?.courtAvailability !== historyId) finishClose(); });
-  document.addEventListener('visibilitychange', () => { if (dialog.open && !document.hidden) void load(true); });
+  document.addEventListener('visibilitychange', refreshIfStale);
   window.addEventListener('padel:auth-state-changed', event => {
     const userId = event.detail?.session?.user?.id || null;
     if (!dialog.open) return;

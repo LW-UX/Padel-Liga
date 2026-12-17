@@ -2,11 +2,14 @@
 // a password and never sends tokens to the browser, logs or error messages.
 // Playtomic rotates the refresh token on every exchange, so each new pair is
 // stored immediately in the private session table.
-import { AccessCodeReadError, accessTokenExpiresAt, normalizePlaytomicSessionCookie } from "./playtomic-access-code.ts";
+import {
+  AccessCodeReadError, accessTokenExpiresAt, normalizePlaytomicSessionCookie, playtomicJwtPayload,
+} from "./playtomic-access-code.ts";
 
-export const tokenEndpoint = "https://api.app.playtomic.io/v3/auth/token";
+export const tokenEndpoint = "https://app.playtomic.com/app_tabs/profile";
+const accessCookieName = "pt_auth_access_token";
+const refreshCookieName = "pt_auth_refresh_token";
 const jwtPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
-const maxBytes = 64_000;
 
 type Claim = { state: "current"; accessToken: string } | { state: "pending" } | { state: "none" }
   | { state: "refresh"; refreshToken: string | null };
@@ -20,7 +23,8 @@ const cookieToken = (cookie: string, name: string) =>
   new RegExp(`(?:^|; )${name}=([A-Za-z0-9_.-]+)`).exec(cookie)?.[1] ?? null;
 
 function jwtExpiry(token: string): number | null {
-  return accessTokenExpiresAt(`pt_auth_access_token=${token}`);
+  const expiry = accessTokenExpiresAt(accessCookie(token));
+  return expiry !== null && Math.abs(expiry) <= 8_640_000_000_000_000 ? expiry : null;
 }
 
 async function sha256(value: string): Promise<string> {
@@ -30,43 +34,60 @@ async function sha256(value: string): Promise<string> {
 
 // Only the access token is forwarded to the booking page, so the website
 // cannot rotate the stored refresh token on its own.
-const accessCookie = (token: string) => `pt_auth_access_token=${token}`;
+const accessCookie = (token: string) => `${accessCookieName}=${token}`;
 
-export async function refreshPlaytomicTokens(refreshToken: string, fetcher: typeof fetch = fetch): Promise<Tokens> {
+export function playtomicIssuedCookies(headers: Headers) {
+  const cookies = headers.getSetCookie();
+  const issued = (name: string) => {
+    const matching = cookies.filter(cookie => cookie.startsWith(`${name}=`));
+    if (matching.length !== 1) return null;
+    const token = matching[0].split(";", 1)[0].slice(name.length + 1);
+    return jwtPattern.test(token) ? token : null;
+  };
+  return { accessToken: issued(accessCookieName), refreshToken: issued(refreshCookieName) };
+}
+
+function isLoginRedirect(response: Response, requestUrl: URL): boolean {
+  const location = response.headers.get("location");
+  if (response.status < 300 || response.status >= 400 || !location) return false;
+  try {
+    const target = new URL(location, requestUrl);
+    return target.origin === requestUrl.origin && /^\/login\/?$/.test(target.pathname);
+  } catch { return false; }
+}
+
+export async function refreshPlaytomicTokens(
+  refreshToken: string, fetcher: typeof fetch = fetch, now: () => number = Date.now,
+): Promise<Tokens> {
+  if (!jwtPattern.test(refreshToken)) throw new AccessCodeReadError("login_required");
+  const url = new URL(tokenEndpoint);
+  const subject = playtomicJwtPayload(refreshToken.split(".")[1])?.sub;
+  if (typeof subject === "string" && /^[1-9]\d{0,15}$/.test(subject)) url.searchParams.set("user_id", subject);
+
   let response: Response;
   try {
-    response = await fetcher(tokenEndpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken, requested_user_roles: ["ROLE_CUSTOMER"] }),
-      redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+    response = await fetcher(url, {
+      method: "GET",
+      headers: { Cookie: `${refreshCookieName}=${refreshToken}`, Accept: "text/html" },
+      redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
     });
   } catch {
     throw new AccessCodeReadError("unavailable");
   }
-  if ([400, 401, 403].includes(response.status)) {
-    await response.body?.cancel();
-    // A rejected or already used refresh token needs a new manual session.
+  void response.body?.cancel().catch(() => {});
+  if ([400, 401, 403].includes(response.status) || isLoginRedirect(response, url)) {
     throw new AccessCodeReadError("login_required");
   }
-  if (!response.ok || Number(response.headers.get("content-length")) > maxBytes) {
-    await response.body?.cancel();
-    throw new AccessCodeReadError("unavailable");
-  }
-  let body: Record<string, unknown>;
-  try {
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > maxBytes) throw new Error();
-    body = JSON.parse(text);
-  } catch {
-    throw new AccessCodeReadError("unavailable");
-  }
-  const accessToken = body?.access_token, nextRefresh = body?.refresh_token;
-  if (typeof accessToken !== "string" || !jwtPattern.test(accessToken)
-    || typeof nextRefresh !== "string" || !jwtPattern.test(nextRefresh)) throw new AccessCodeReadError("unavailable");
+  if (!response.ok) throw new AccessCodeReadError("unavailable");
+
+  const { accessToken, refreshToken: nextRefresh } = playtomicIssuedCookies(response.headers);
+  if (!accessToken || !nextRefresh) throw new AccessCodeReadError("unavailable");
   const accessExpiry = jwtExpiry(accessToken);
-  if (accessExpiry === null) throw new AccessCodeReadError("unavailable");
   const refreshExpiry = jwtExpiry(nextRefresh);
+  const checkedAt = now();
+  if (accessExpiry === null || accessExpiry <= checkedAt || (refreshExpiry !== null && refreshExpiry <= checkedAt)) {
+    throw new AccessCodeReadError("unavailable");
+  }
   return {
     accessToken, refreshToken: nextRefresh, accessExpiresAt: new Date(accessExpiry).toISOString(),
     refreshExpiresAt: refreshExpiry === null ? null : new Date(refreshExpiry).toISOString(),
@@ -80,8 +101,8 @@ export async function currentPlaytomicCookie(secretCookie: string | undefined, s
   const now = options.now || Date.now;
   const wait = options.wait || (ms => new Promise(done => setTimeout(done, ms)));
   const secret = normalizePlaytomicSessionCookie(secretCookie);
-  const secretRefresh = cookieToken(secret, "pt_auth_refresh_token");
-  const secretAccess = cookieToken(secret, "pt_auth_access_token")!;
+  const secretRefresh = cookieToken(secret, refreshCookieName);
+  const secretAccess = cookieToken(secret, accessCookieName)!;
   // Without a refresh token the secret behaves as before: a single session.
   if (!secretRefresh) return secret;
   const seedHash = await sha256(secretRefresh);
@@ -102,7 +123,7 @@ export async function currentPlaytomicCookie(secretCookie: string | undefined, s
     }
     let tokens: Tokens;
     try {
-      tokens = await refreshPlaytomicTokens(claim.refreshToken || secretRefresh, options.fetcher);
+      tokens = await refreshPlaytomicTokens(claim.refreshToken || secretRefresh, options.fetcher, now);
     } catch (error) {
       await store.finish(seedHash, leaseId, null);
       throw error;

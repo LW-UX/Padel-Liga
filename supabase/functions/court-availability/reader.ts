@@ -54,14 +54,33 @@ async function getClub() {
   return metadataRequest;
 }
 
+// Short shared cache per date so many visitors cause few Playtomic requests.
+// Failures are cached shorter, so a block is not hammered but recovery shows soon.
+const SUCCESS_TTL_MS = 5 * 60 * 1000;
+const FAILURE_TTL_MS = 60 * 1000;
+const recent = new Map<string, { expires: number; value?: ReturnType<typeof normalizeAvailability>; error?: unknown }>();
+
+function remember(date: string, entry: { value?: ReturnType<typeof normalizeAvailability>; error?: unknown }, ttl: number) {
+  recent.delete(date);
+  recent.set(date, { ...entry, expires: Date.now() + ttl });
+  while (recent.size > 60) recent.delete(recent.keys().next().value!);
+}
+
 export async function availability(date: string) {
+  const cached = recent.get(date);
+  if (cached && cached.expires > Date.now()) {
+    if (cached.error) throw cached.error;
+    return cached.value!;
+  }
   if (!pending.has(date)) {
     const operation = (async () => {
       const url = new URL("https://playtomic.com/api/clubs/availability");
       url.search = new URLSearchParams({ tenant_id: CLUB_ID, date, sport_id: "PADEL" }).toString();
       const [club, raw] = await Promise.all([getClub(), read(url.href).then(response => providerData(() => response.json()))]);
       return providerData(() => normalizeAvailability(raw, club, date));
-    })().finally(() => pending.delete(date));
+    })().then(value => { remember(date, { value }, SUCCESS_TTL_MS); return value; },
+      error => { remember(date, { error }, FAILURE_TTL_MS); throw error; })
+      .finally(() => pending.delete(date));
     pending.set(date, operation);
   }
   return await pending.get(date)!;

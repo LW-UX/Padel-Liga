@@ -1105,7 +1105,7 @@
     .player-profile-racket { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-sm); }
     .player-profile-racket > span { text-wrap: balance; }
     .player-profile-handedness-icon { width: 1em; height: 1.6em; margin-block: -0.3em; flex: none; fill: currentColor; }
-    .player-profile-racket-icon { width: 0.8em; height: 1.6em; margin-block: -0.3em; flex: none; fill: currentColor; }
+    .player-profile-racket-icon { width: 0.93em; height: 1.6em; margin-block: -0.3em; flex: none; fill: currentColor; }
     .player-profile-identity h2 {
       font-size: clamp(var(--text-heading) * 1.2, 4vw, var(--text-heading) * 2);
       margin-bottom: 0;

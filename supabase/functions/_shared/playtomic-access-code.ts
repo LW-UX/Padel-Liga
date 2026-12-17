@@ -61,10 +61,14 @@ export function playtomicAccessCookie(input: string): string {
 // undecided so Playtomic itself remains the authority.
 export function accessTokenExpiresAt(cookie: string): number | null {
   const payload = /(?:^|; )pt_auth_access_token=[A-Za-z0-9_-]+\.([A-Za-z0-9_-]+)\./.exec(cookie)?.[1];
+  const exp = playtomicJwtPayload(payload)?.exp;
+  return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
+}
+
+export function playtomicJwtPayload(payload: string | undefined): { exp?: unknown; sub?: unknown } | null {
   if (!payload) return null;
   try {
-    const exp = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "="))).exp;
-    return Number.isFinite(exp) ? exp * 1000 : null;
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(payload.length / 4) * 4, "=")));
   } catch { return null; }
 }
 

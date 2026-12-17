@@ -743,7 +743,7 @@ function hydrateSeasonData(rawSeason) {
     if (!player?.id || playersById.has(player.id)) {
       throw new Error(`Doppelte oder ungültige Spieler-ID ${player?.id || ''}.`);
     }
-    if (!player.name || !player.initials || !player.firma || !['👨', '👩'].includes(player.profileEmoji) || !['left', 'right'].includes(player.handedness) || !player.racket) {
+    if (!player.name || !player.initials || !player.firma || !['👨', '👩'].includes(player.profileEmoji) || !['left', 'right'].includes(player.handedness) || !player.racket || !['round', 'teardrop', 'diamond'].includes(player.racketShape)) {
       throw new Error(`Unvollständige Stammdaten für ${player.id}.`);
     }
     playersById.set(player.id, player);
@@ -3288,8 +3288,15 @@ function renderHandednessIcon(handedness) {
   return `<svg class="player-profile-handedness-icon" viewBox="4 0 15 24" aria-hidden="true" focusable="false"><g${mirror}><rect x="7.4" y="5.8" width="2.5" height="8" rx="1.25"/><rect x="10.4" y="4.4" width="2.5" height="9" rx="1.25"/><rect x="13.4" y="5.2" width="2.5" height="8" rx="1.25"/><rect x="16.4" y="7.5" width="2.2" height="6" rx="1.1"/><path d="M7.4 12H18.6V14.2A6.2 6.2 0 0 1 12.4 20.4H11.6C9.8 20.4 8.6 19.8 7.5 18.7L4.3 15.5A1.42 1.42 0 0 1 6.3 13.5L7.4 14.6Z"/></g></svg>`;
 }
 
-function renderRacketIcon() {
-  return '<svg class="player-profile-racket-icon" viewBox="6 0 12 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 1.5c3.4 0 5.6 2.7 5.6 6.2 0 3.6-2.4 6.6-5.6 6.6s-5.6-3-5.6-6.6c0-3.5 2.2-6.2 5.6-6.2ZM9.15 5.4a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM13.15 5.4a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM11.15 7.6a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM9.15 9.8a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0ZM13.15 9.8a.85.85 0 1 0 1.7 0a.85.85 0 1 0-1.7 0Z"/><path d="M9.9 13.3 11 16.8h2l1.1-3.5Z"/><rect x="10.7" y="16.4" width="2.6" height="6" rx="1.2"/></svg>';
+const RACKET_SHAPE_PATHS = {
+  round: 'M12 1.4C16.3 1.4 18.6 4.4 18.6 8C18.6 11.3 16.6 13.6 14.4 15C13.7 15.6 13.4 16.6 13.4 17.6V21.8Q13.4 22.6 12.6 22.6H11.4Q10.6 22.6 10.6 21.8V17.6C10.6 16.6 10.3 15.6 9.6 15C7.4 13.6 5.4 11.3 5.4 8C5.4 4.4 7.7 1.4 12 1.4ZM10.7 14.2H13.3L12 16.4ZM9.15 5.80a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 5.80a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM11.15 8.00a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM9.15 10.20a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 10.20a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0Z',
+  teardrop: 'M12 1.4C16.2 1.4 18.6 3.8 18.6 7.2C18.6 10.6 16.4 13.4 14.2 15.2C13.6 15.8 13.4 16.7 13.4 17.6V21.8Q13.4 22.6 12.6 22.6H11.4Q10.6 22.6 10.6 21.8V17.6C10.6 16.7 10.4 15.8 9.8 15.2C7.6 13.4 5.4 10.6 5.4 7.2C5.4 3.8 7.8 1.4 12 1.4ZM10.7 14.2H13.3L12 16.4ZM9.15 5.10a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 5.10a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM11.15 7.30a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM9.15 9.50a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 9.50a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0Z',
+  diamond: 'M12 1.4C15.8 1.4 18.2 2.4 18.5 4.2C18.7 5.6 18.2 7 17.4 8.8L14.7 14.4C14 15.8 13.4 16.6 13.4 17.6V21.8Q13.4 22.6 12.6 22.6H11.4Q10.6 22.6 10.6 21.8V17.6C10.6 16.6 10 15.8 9.3 14.4L6.6 8.8C5.8 7 5.3 5.6 5.5 4.2C5.8 2.4 8.2 1.4 12 1.4ZM10.7 14.2H13.3L12 16.4ZM9.15 4.40a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 4.40a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM11.15 6.60a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM9.15 8.80a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0ZM13.15 8.80a0.85 0.85 0 1 0 1.7 0a0.85 0.85 0 1 0 -1.7 0Z',
+};
+
+function renderRacketIcon(shape) {
+  const path = RACKET_SHAPE_PATHS[shape] || RACKET_SHAPE_PATHS.round;
+  return `<svg class="player-profile-racket-icon" viewBox="5 0 14 24" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="${path}"/></svg>`;
 }
 
 function renderPlayerProfile(profile) {
@@ -3323,8 +3330,9 @@ function renderPlayerProfile(profile) {
   profileHandednessElement.hidden = !profileHandednessLabel;
   const profileRacket = String(knownPlayer?.racket || '').trim();
   const profileRacketElement = document.getElementById('player-profile-racket');
-  profileRacketElement.innerHTML = profileRacket ? `${renderRacketIcon()}<span>${escapeHtml(profileRacket)}</span>` : '';
-  profileRacketElement.title = profileRacket ? `Schläger: ${profileRacket}` : '';
+  profileRacketElement.innerHTML = profileRacket ? `${renderRacketIcon(knownPlayer?.racketShape)}<span>${escapeHtml(profileRacket)}</span>` : '';
+  const profileRacketShapeLabel = { round: 'rund', teardrop: 'Tropfen', diamond: 'Diamant' }[knownPlayer?.racketShape];
+  profileRacketElement.title = profileRacket ? `Schläger: ${profileRacket}${profileRacketShapeLabel ? ` (${profileRacketShapeLabel})` : ''}` : '';
   profileRacketElement.hidden = !profileRacket;
   document.getElementById('player-profile-meta').hidden = !profileCompanyHasLogo && !profileHandednessLabel && !profileRacket;
   configurePlayerProfileImage(
