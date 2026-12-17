@@ -25,19 +25,25 @@ Zugriffstoken als einzigem Cookie. Weiterleitungen, Scripts, Formulare,
 Loginversuche mit Zugangsdaten und sämtliche Buchungs- oder Stornierungsaktionen
 sind ausgeschlossen.
 
-Das Zugriffstoken gilt etwa eine Stunde. Ist es abgelaufen, sendet
-`_shared/playtomic-session.ts` das Erneuerungstoken per
-`POST https://api.app.playtomic.io/v3/auth/token`
-(`{ "refresh_token": …, "requested_user_roles": ["ROLE_CUSTOMER"] }`).
-Playtomic tauscht dabei auch das Erneuerungstoken aus; das neue Paar liegt
-ausschließlich in `private.playtomic_session` (Migration
+Das Zugriffstoken gilt etwa eine Stunde. Bei Bedarf sendet
+`_shared/playtomic-session.ts` das Erneuerungscookie per
+`GET https://app.playtomic.com/app_tabs/profile`. Eine numerische Profilkennung
+stammt aus dem hinterlegten Token. Die Function liest das neue Tokenpaar aus
+`Set-Cookie`. Bei einer eindeutigen Antwort ohne neu ausgestellte Anmelde-Cookies
+kann derselbe Auftrag den bisherigen App-Endpunkt
+`POST https://api.app.playtomic.io/v3/auth/token` verwenden. Beide Aufrufe
+teilen sich ein Zeitlimit von 15 Sekunden und folgen keinen Weiterleitungen.
+Teilantworten mit neuen Cookies, Zeitüberschreitungen, Drosselung und Serverfehler
+beenden den Auftrag. Abgewiesene App-Erneuerungen (400/401/403) ergeben
+`login_required`.
+
+Das neue Paar liegt ausschließlich in `private.playtomic_session` (Migration
 `20261111160000_playtomic_session_refresh.sql`). `claim_playtomic_session`
-vergibt genau einen 30-Sekunden-Erneuerungsauftrag, parallele Aufrufe warten.
-Ein SHA-256-Fingerabdruck des Secret-Erneuerungstokens erkennt ein neu
-hinterlegtes Secret und verwirft dann den gespeicherten Stand. Abgewiesene
-Erneuerungen (400/401/403) gelten als `login_required`. Playtomic beantwortet
-ein abgelaufenes Zugriffstoken auf der Buchungsseite mit HTTP 500; der Leser
-erkennt den Ablauf deshalb vorab am `exp`-Wert und meldet `login_required`.
+vergibt einen 30-Sekunden-Erneuerungsauftrag. Parallele Aufrufe warten auf das
+Ergebnis. Ein SHA-256-Fingerabdruck des Secret-Erneuerungstokens erkennt ein neu
+hinterlegtes Secret und verwirft den gespeicherten Stand. Playtomic beantwortet
+ein abgelaufenes Zugriffstoken auf der Buchungsseite mit HTTP 500. Der Leser
+erkennt den Ablauf vorab am `exp`-Wert und meldet `login_required`.
 
 ## Einrichtung durch Codex
 

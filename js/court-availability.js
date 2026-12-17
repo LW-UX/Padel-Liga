@@ -13,7 +13,7 @@
   const outlookHint = 'Für mindestens eine Person ist in diesem Zeitraum ein Outlook-Termin eingetragen.';
   const calendarNoticeIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.25" y="5.25" width="17.5" height="16" rx="2.25"/><path d="M7.5 3.5v3.75m9-3.75v3.75M3.5 9.5h17M12 12.5v3.1"/><circle cx="12" cy="18.2" r=".85" fill="currentColor" stroke="none"/></svg>`;
   const racketHint = 'Schläger bereits belegt. Platzzeit trotzdem auswählbar.';
-  const racketIcon = `<span class="court-racket-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><g transform="rotate(40 12 12)"><path d="M12 1.5c3.4 0 5.6 2.7 5.6 6.2 0 3.6-2.4 6.6-5.6 6.6s-5.6-3-5.6-6.6c0-3.5 2.2-6.2 5.6-6.2Z"/><path d="M9.6 13.6 11 16.6h2l1.4-3"/><rect x="10.8" y="16.6" width="2.4" height="5.6" rx="1.1"/><path d="M10 6h.01M14 6h.01M12 8h.01M10 10h.01M14 10h.01"/></g><path d="m3 3 18 18"/></svg></span>`;
+  const racketIcon = `<span class="court-racket-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><g transform="rotate(40 12 12)"><path d="M12 1.4C16.3 1.4 18.6 4.4 18.6 8C18.6 11.3 16.6 13.6 14.4 15C13.7 15.6 13.4 16.6 13.4 17.6V21.8Q13.4 22.6 12.6 22.6H11.4Q10.6 22.6 10.6 21.8V17.6C10.6 16.6 10.3 15.6 9.6 15C7.4 13.6 5.4 11.3 5.4 8C5.4 4.4 7.7 1.4 12 1.4Z"/><path d="M10 5.8h.01M14 5.8h.01M12 8h.01M10 10.2h.01M14 10.2h.01"/></g><path d="m3 3 18 18"/></svg></span>`;
 
   function isRacketBusy(time, starts = []) {
     return starts.includes(timeLabel(Math.floor(minute(time) / 30) * 30));

@@ -14,8 +14,8 @@
          erzeugt tools/build-cursors.mjs in jeder Branding-Datei. */
       --cursor-default: default;
       --cursor-text: url('assets/cursors/text.svg?v=5') 10 10, text;
-      --cursor-zoom-in: url('assets/cursors/zoom-in.svg?v=5') 8 8, zoom-in;
-      --cursor-zoom-out: url('assets/cursors/zoom-out.svg?v=5') 8 8, zoom-out;
+      --cursor-zoom-in: url('assets/cursors/zoom-in.svg?v=6') 8 8, zoom-in;
+      --cursor-zoom-out: url('assets/cursors/zoom-out.svg?v=6') 8 8, zoom-out;
     }
     html { cursor: var(--cursor-default); }
     :where(a[href], input[type="range"]) { cursor: var(--cursor-pointer); }

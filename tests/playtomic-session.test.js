@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const modulePromise = import('../supabase/functions/_shared/playtomic-session.ts');
 
-const jwt = (exp, tag = 'a') => `${tag}${tag}${tag}.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.sig`;
+const subject = '123456';
+const jwt = (exp, tag = 'a', sub = subject) => `${tag}${tag}${tag}.${Buffer.from(JSON.stringify({ exp, sub })).toString('base64url')}.sig`;
 const NOW = 1_800_000_000_000;
 const secret = (accessExp = NOW / 1000 - 60) => `pt_auth_access_token=${jwt(accessExp)}; pt_auth_refresh_token=${jwt(NOW / 1000 + 86400, 'r')}`;
 
@@ -32,20 +33,37 @@ function memoryStore() {
   };
 }
 
-const tokenResponse = (accessExp, refreshTag = 'n') => new Response(JSON.stringify({
+const appTokenResponse = (accessExp, refreshTag = 'n') => new Response(JSON.stringify({
   access_token: jwt(accessExp, 'x'), refresh_token: jwt(NOW / 1000 + 5_000_000, refreshTag), user_id: 'ignored',
 }), { status: 200, headers: { 'content-type': 'application/json' } });
+
+function webTokenResponse(accessExp, refreshTag = 'n') {
+  const headers = new Headers();
+  headers.append('Set-Cookie', 'unrelated_cookie=ignored; HttpOnly');
+  headers.append('Set-Cookie', `pt_auth_access_token=${jwt(accessExp, 'x')}; HttpOnly`);
+  headers.append('Set-Cookie', `pt_auth_refresh_token=${jwt(NOW / 1000 + 5_000_000, refreshTag)}; HttpOnly`);
+  const response = new Response('Privates HTML', { headers });
+  response.text = () => assert.fail('der Webabruf verwendet nur die Antwort-Header');
+  return response;
+}
 
 test('abgelaufene Sitzung wird mit dem Erneuerungstoken verlängert und das neue Paar gespeichert', async () => {
   const { currentPlaytomicCookie, tokenEndpoint } = await modulePromise;
   const store = memoryStore();
   const requests = [];
-  const fetcher = async (url, init) => { requests.push({ url, init }); return tokenResponse(NOW / 1000 + 3600); };
+  const fetcher = async (url, init) => {
+    requests.push({ url, init });
+    return webTokenResponse(NOW / 1000 + 3600, requests.length === 1 ? 'n' : 'm');
+  };
   const cookie = await currentPlaytomicCookie(secret(), store, { fetcher, now: () => NOW });
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, tokenEndpoint);
-  assert.equal(requests[0].init.method, 'POST');
-  assert.deepEqual(JSON.parse(requests[0].init.body), { refresh_token: jwt(NOW / 1000 + 86400, 'r'), requested_user_roles: ['ROLE_CUSTOMER'] });
+  assert.equal(String(requests[0].url), `${tokenEndpoint}?user_id=${subject}`);
+  assert.equal(requests[0].init.method, 'GET');
+  assert.equal(requests[0].init.redirect, 'manual');
+  assert.equal(requests[0].init.body, undefined);
+  assert.deepEqual(requests[0].init.headers, {
+    Cookie: `pt_auth_refresh_token=${jwt(NOW / 1000 + 86400, 'r')}`, Accept: 'text/html',
+  });
   assert.equal(cookie, `pt_auth_access_token=${jwt(NOW / 1000 + 3600, 'x')}`, 'nur das Zugriffstoken geht an die Buchungsseite');
   assert.equal(store.state.row.refreshToken, jwt(NOW / 1000 + 5_000_000, 'n'));
 
@@ -56,7 +74,54 @@ test('abgelaufene Sitzung wird mit dem Erneuerungstoken verlängert und das neue
   // Nach Ablauf wird das zuletzt gespeicherte (rotierte) Erneuerungstoken verwendet.
   store.state.row.accessExpiresAt = new Date(NOW).toISOString();
   await currentPlaytomicCookie(secret(), store, { fetcher, now: () => NOW });
-  assert.equal(JSON.parse(requests[1].init.body).refresh_token, jwt(NOW / 1000 + 5_000_000, 'n'));
+  assert.equal(requests[1].init.headers.Cookie, `pt_auth_refresh_token=${jwt(NOW / 1000 + 5_000_000, 'n')}`);
+  assert.equal(store.state.row.refreshToken, jwt(NOW / 1000 + 5_000_000, 'm'));
+});
+
+test('eindeutig abgelehnter Webabruf nutzt den bisherigen App-Endpunkt im selben Erneuerungsauftrag', async () => {
+  const { currentPlaytomicCookie, appTokenEndpoint } = await modulePromise;
+  const store = memoryStore();
+  const requests = [];
+  const fetcher = async (url, init) => {
+    requests.push({ url, init });
+    if (requests.length === 1) return new Response(null, { status: 307, headers: { Location: '/login' } });
+    return appTokenResponse(NOW / 1000 + 3600);
+  };
+
+  assert.equal(await currentPlaytomicCookie(secret(), store, { fetcher, now: () => NOW }),
+    `pt_auth_access_token=${jwt(NOW / 1000 + 3600, 'x')}`);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].url, appTokenEndpoint);
+  assert.equal(requests[1].init.method, 'POST');
+  assert.equal(requests[1].init.redirect, 'error');
+  assert.equal(requests[0].init.signal, requests[1].init.signal);
+  assert.deepEqual(JSON.parse(requests[1].init.body), {
+    refresh_token: jwt(NOW / 1000 + 86400, 'r'), requested_user_roles: ['ROLE_CUSTOMER'],
+  });
+  assert.equal(store.state.finishes.length, 1);
+  assert.equal(store.state.row.refreshToken, jwt(NOW / 1000 + 5_000_000, 'n'));
+});
+
+test('ein möglicherweise ausgetauschtes Erneuerungstoken wird nicht erneut verwendet', async () => {
+  const { currentPlaytomicCookie } = await modulePromise;
+  for (const response of [
+    new Response(null, { headers: { 'Set-Cookie': `pt_auth_refresh_token=${jwt(NOW / 1000 + 8000, 'n')}` } }),
+    webTokenResponse(NOW / 1000 - 20),
+    new Response(null, { status: 429 }),
+    new Response(null, { status: 503 }),
+  ]) {
+    const store = memoryStore();
+    let attempts = 0;
+    await assert.rejects(currentPlaytomicCookie(secret(), store, {
+      now: () => NOW,
+      fetcher: async () => {
+        attempts += 1;
+        return response;
+      },
+    }), { reason: 'unavailable' });
+    assert.equal(attempts, 1);
+    assert.deepEqual(store.state.finishes, [null]);
+  }
 });
 
 test('ein noch gültiges neues Secret wird ohne Erneuerung verwendet', async () => {

@@ -5,7 +5,7 @@ import { createHandler } from "../court-access-code/handler.ts";
 import {
   readHallAccessCode, parseHallAccessCode, AccessCodeReadError, playtomicAccessCookie,
 } from "../_shared/playtomic-access-code.ts";
-import { currentPlaytomicCookie, playtomicSessionStore } from "../_shared/playtomic-session.ts";
+import { currentPlaytomicCookie, playtomicIssuedCookies, playtomicSessionStore } from "../_shared/playtomic-session.ts";
 import { readRenewalRejection } from "./renewal-error.ts";
 
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -77,21 +77,30 @@ Deno.serve(async request => {
 
     if (input.diagnoseOnly === true) {
       // Die gezielte Sitzungsprüfung funktioniert auch nach Ende des Buchungsfensters.
-      const renewal: Record<string, unknown> | undefined = input.withSession === true ? {} : undefined;
+      const attempts: Record<string, unknown>[] = [];
+      const renewal: Record<string, unknown> | undefined = input.withSession === true ? { attempts } : undefined;
       let session: string | null = configuredCookie;
       if (renewal) {
         try {
           session = (await currentPlaytomicCookie(configuredCookie, playtomicSessionStore(admin), {
             fetcher: async (target, options) => {
               const response = await fetch(target, options);
-              renewal.status = response.status;
-              renewal.json = /^application\/(?:[a-z0-9.+-]+\+)?json\s*(?:;|$)/i.test(response.headers.get("content-type") || "");
-              if (renewal.json && [400, 401, 403].includes(response.status)) {
-                renewal.rejection = await readRenewalRejection(response);
-                renewal.authChallenge = response.headers.has("www-authenticate");
+              const { accessToken, refreshToken } = playtomicIssuedCookies(response.headers);
+              const requestCookie = new Headers(options?.headers).get("cookie");
+              const attempt: Record<string, unknown> = {
+                method: options?.method, status: response.status,
+                accessCookieIssued: accessToken !== null, refreshCookieIssued: refreshToken !== null,
+                refreshRotated: refreshToken !== null && requestCookie !== null
+                  && requestCookie !== `pt_auth_refresh_token=${refreshToken}`,
+              };
+              attempts.push(attempt);
+              if (/^application\/(?:[a-z0-9.+-]+\+)?json\s*(?:;|$)/i.test(response.headers.get("content-type") || "")
+                && [400, 401, 403].includes(response.status) && !accessToken && !refreshToken) {
+                attempt.rejection = await readRenewalRejection(response);
+                attempt.authChallenge = response.headers.has("www-authenticate");
                 const requestId = response.headers.get("x-request-id") ?? response.headers.get("x-correlation-id") ?? "";
-                renewal.requestId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId) ? requestId : null;
-                return new Response(null, { status: response.status });
+                attempt.requestId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId) ? requestId : null;
+                return new Response(null, { status: response.status, headers: response.headers });
               }
               return response;
             },
