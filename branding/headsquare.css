@@ -124,11 +124,11 @@ html:root .article-card h2 {
 }
 
 /* Wortmarke ganz in Textfarbe, am Ende steht das rote Viereck auf der Grundlinie wie ein Punkt. */
-html:root :is(.hero h1, .site-footer-brand, #whats-new-dialog h2) em {
+html:root :is(.hero h1, .home-hero h1, .app-bar-logo, .site-footer-brand, #whats-new-dialog h2) em {
   color: var(--text);
 }
 
-html:root :is(.hero h1, .site-footer-brand, #whats-new-dialog h2) em::after {
+html:root :is(.hero h1, .home-hero h1, .app-bar-logo, .site-footer-brand, #whats-new-dialog h2) em::after {
   content: '';
   display: inline-block;
   width: 0.22em;

@@ -536,9 +536,12 @@
       }
       if (key === 'players' && item.playerId) {
         row.classList.add('site-search-player');
+        const details = document.createElement('div');
+        details.className = 'site-search-player-details';
+        details.append(...row.childNodes);
         const identity = document.createElement('div');
         identity.className = 'site-search-player-identity';
-        identity.append(...row.childNodes);
+        identity.append(renderPlayerAvatar(item.playerId), details);
         row.append(identity, renderPlayerStats(item.playerId));
       }
       results.append(row);
@@ -551,6 +554,28 @@
       more.textContent = `Weitere Treffer (${items.length - limit})`;
       results.append(more);
     }
+  }
+
+  function renderPlayerAvatar(playerId) {
+    const player = window.PADEL_PLAYERS.find(player => player.id === playerId);
+    const avatar = document.createElement('span');
+    avatar.className = 'site-search-player-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.dataset.playerImage = playerId;
+    image.dataset.playerImageVariant = 'thumb';
+    const fallback = document.createElement('span');
+    fallback.textContent = player?.profileEmoji || '👤';
+    image.addEventListener('error', () => {
+      image.hidden = true;
+      fallback.hidden = false;
+    });
+    avatar.append(image, fallback);
+    window.PadelPlayerImages.apply(avatar);
+    return avatar;
   }
 
   function loadSearchPlayerProfile(playerId) {

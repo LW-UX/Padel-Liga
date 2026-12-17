@@ -198,7 +198,7 @@ test('PadelTipp starts season, module and account together without blocking on a
     document: {
       getElementById() { return null; },
       querySelectorAll() { return []; },
-      querySelector() { return { innerHTML: '' }; }
+      querySelector() { return { innerHTML: '', setAttribute() {} }; }
     },
     console,
     getSelectedSeason: () => ({ id: '2026-sommer', file: 'data/season.js' }),

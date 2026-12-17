@@ -5,12 +5,15 @@
   let liveActive = false;
   const seasonPicker = document.getElementById('season-picker');
   const viewerPicker = document.getElementById('viewer-picker');
-  const desktopPickers = [viewerPicker, seasonPicker].filter(Boolean);
-  const mobilePickers = [...desktopPickers].reverse();
-  const pickerHome = desktopPickers[0]?.parentElement;
   const releaseButton = document.getElementById('whats-new-button');
   const searchButton = document.querySelector('[data-site-search-open]');
   const liveButton = document.querySelector('[data-live-open-active]');
+  const gameLink = document.getElementById('external-game-link');
+  const tippLink = document.getElementById('tipp-link');
+  const ligaLink = document.getElementById('liga-link');
+  const websiteLinkHome = document.getElementById('app-bar-website-links');
+  const desktopActions = new Map(roots.map(root => [root, [...getList(root).children]
+    .filter(action => action !== viewerPicker && action !== gameLink)]));
 
   function getToggle(root) {
     return root.querySelector('[data-global-actions-toggle]');
@@ -96,15 +99,14 @@
       const list = getList(root);
       const account = list?.querySelector('[data-auth-open]');
       if (mobileViewport.matches) {
-        if (searchButton) list?.prepend(searchButton);
-        if (liveButton) searchButton?.after(liveButton);
-        account?.before(...mobilePickers);
+        const websiteLinks = tippLink ? [gameLink, tippLink] : [ligaLink, gameLink];
+        list.append(...[searchButton, liveButton, releaseButton, ...websiteLinks,
+          seasonPicker, viewerPicker, account].filter(Boolean));
         setListInteractive(root, root.classList.contains('open'));
       } else {
         close(root);
-        if (liveButton) releaseButton?.after(liveButton);
-        if (searchButton) account?.before(searchButton);
-        pickerHome?.append(...desktopPickers);
+        list.append(...desktopActions.get(root));
+        if (websiteLinkHome && (tippLink || ligaLink)) websiteLinkHome.append(tippLink || ligaLink);
         setListInteractive(root, true);
       }
     });

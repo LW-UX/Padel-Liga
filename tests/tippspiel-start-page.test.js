@@ -29,12 +29,12 @@ const tipperCompanyMigration = fs.readFileSync(
   'utf8'
 );
 
-test('PadelTipp opens on the start page without adding a start menu item', () => {
+test('PadelTipp opens on the start page and lists Start first on desktop', () => {
   assert.match(page, /data-tip-nav="tippstart" aria-label="Zur PadelTipp-Startseite"/);
   const navigation = page.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   assert.match(
     navigation,
-    /data-section="tippuebersicht">Tipprangliste<\/a>[\s\S]*data-section="tippen">Tippabgabe<\/a>[\s\S]*data-section="tippinfos">Infos<\/a>/
+    /class="site-nav-start"[^>]*data-section="tippstart">Start<\/a>[\s\S]*data-section="tippuebersicht">Tipprangliste<\/a>[\s\S]*data-section="tippen">Tippabgabe<\/a>[\s\S]*data-section="tippinfos">Infos<\/a>/
   );
   assert.doesNotMatch(navigation, /data-tip-nav="tippstart"|>Start<\/button>/);
   assert.match(page, /<section id="tippstart" class="section active">[\s\S]*id="prediction-overview"/);

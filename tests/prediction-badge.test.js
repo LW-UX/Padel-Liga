@@ -49,14 +49,17 @@ test('badge excludes own, locked, cancelled, completed, empty and future-window 
   assert.equal(countOpenPredictions(scheduled), 1);
 });
 
-test('badge uses all season matches across league filters and removes counts on logout', async () => {
+test('menu and entry show the same count across league filters and clear it on logout', async () => {
   const data = input();
   data.season.allMatches = data.season.matches;
   data.season.matches = [];
   assert.equal(countOpenPredictions(data), 1);
   const listeners = new Map();
-  const badge = { hidden: true, textContent: '' };
-  const link = { querySelector: () => badge, setAttribute() {} };
+  const badges = Array.from({ length: 2 }, () => ({ hidden: true, textContent: '' }));
+  const link = { setAttribute() {} };
+  const toggle = {};
+  const menuHint = { textContent: 'Menü öffnen' };
+  const elements = { 'tipp-link': link, 'app-bar-logo': toggle, 'app-bar-logo-hint': menuHint };
   let session = { user: { id: 'first' } };
   let resolveBonus;
   const context = vm.createContext({
@@ -69,7 +72,11 @@ test('badge uses all season matches across league filters and removes counts on 
       PadelPreviewWindow: { availability: preview.availability },
       addEventListener: (event, handler) => listeners.set(event, handler)
     },
-    document: { getElementById: () => link, addEventListener() {} },
+    document: {
+      getElementById: id => elements[id],
+      querySelectorAll: () => badges,
+      addEventListener() {}
+    },
     Date: class extends Date { static now() { return now; } }, setInterval() {}, console
   });
   vm.runInContext(fs.readFileSync(require.resolve('../js/prediction-badge'), 'utf8'), context);
@@ -77,13 +84,13 @@ test('badge uses all season matches across league filters and removes counts on 
   await new Promise(resolve => setImmediate(resolve));
   resolveBonus({ data: [] });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(badge.hidden, false);
-  assert.equal(badge.textContent, '1');
+  assert.ok(badges.every(badge => !badge.hidden && badge.textContent === '1'));
+  assert.match(menuHint.textContent, /1 offener Tipp/);
   listeners.get('focus')();
   session = null;
   listeners.get('padel:auth-state-changed')();
   resolveBonus({ data: [] });
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(badge.hidden, true);
-  assert.equal(badge.textContent, '');
+  assert.ok(badges.every(badge => badge.hidden && badge.textContent === ''));
+  assert.equal(menuHint.textContent, 'Menü öffnen');
 });

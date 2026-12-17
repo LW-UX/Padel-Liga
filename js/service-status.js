@@ -96,17 +96,20 @@
   }
 
   // Tageszustand aus Störungszeiträumen: grün ohne Störung, gelb unter einer
-  // Stunde, rot ab einer Stunde, grau ohne Prüfung.
+  // Stunde Störung oder bei Backup-Zeit, rot ab einer Stunde, grau ohne Prüfung.
   function serviceDays(service, now, count) {
     var observed = {};
     (service.observedDays || []).forEach(function (date) { observed[String(date).slice(0, 10)] = true; });
+    var sum = function (list, day) {
+      return (list || []).reduce(function (total, incident) { return total + overlap(incident, day.start, day.end, now); }, 0);
+    };
     return dayList(now, count).map(function (day) {
-      var outage = (service.incidents || []).reduce(function (sum, incident) {
-        return sum + overlap(incident, day.start, day.end, now);
-      }, 0);
-      var state = !observed[day.date] && outage === 0 ? 'none'
-        : outage === 0 ? 'ok' : outage < HOUR_MS ? 'minor' : 'major';
-      return { date: day.date, state: state, outageMs: outage, durationMs: Math.max(0, day.end - day.start) };
+      var outage = sum(service.incidents, day);
+      var degraded = sum(service.degradedIncidents, day);
+      var state = !observed[day.date] && outage === 0 && degraded === 0 ? 'none'
+        : outage >= HOUR_MS ? 'major' : outage > 0 || degraded > 0 ? 'minor' : 'ok';
+      return { date: day.date, state: state, outageMs: outage, degradedMs: degraded,
+        durationMs: Math.max(0, day.end - day.start) };
     });
   }
 
@@ -169,7 +172,10 @@
     if (day.expected !== undefined) {
       return label + ': ' + day.runs + ' von ' + day.expected + (day.expected === 1 ? ' Prüflauf' : ' Prüfläufen');
     }
-    return label + ': ' + (day.outageMs ? 'Störung ' + formatDuration(day.outageMs) : 'keine Störung');
+    var parts = [];
+    if (day.outageMs) parts.push('Störung ' + formatDuration(day.outageMs));
+    if (day.degradedMs) parts.push('Backup ' + formatDuration(day.degradedMs));
+    return label + ': ' + (parts.length ? parts.join(', ') : 'keine Störung');
   }
 
   function summary(services, unreachable) {
@@ -186,17 +192,54 @@
     return parts.length ? { state: 'minor', text: parts.join(' · ') } : { state: 'ok', text: 'Alle Dienste laufen' };
   }
 
-  // Gestörte Live-Abfrage der freien Plätze mit gültiger Backup-Datei der Cloud-Aufgabe: gelb statt rot.
-  // Der Verlauf misst weiterhin nur die Live-Abfrage.
+  // Backup-Zeiträume der Cloud-Aufgabe aus der Backup-Datei, als Millisekunden-Paare.
+  function backupSpans(backup) {
+    if (!backup) return [];
+    var spans = Array.isArray(backup.coverage) ? backup.coverage : [{ start: backup.fetchedAt, end: backup.validUntil }];
+    return spans.map(function (span) { return [Date.parse(span && span.start), Date.parse(span && span.end)]; })
+      .filter(function (span) { return isFinite(span[0]) && isFinite(span[1]) && span[0] < span[1]; })
+      .sort(function (a, b) { return a[0] - b[0]; });
+  }
+
+  // Teilt Live-Störungen in Zeit mit gültigem Backup (gelb) und ohne (rot).
+  function splitIncidents(incidents, spans, now) {
+    var red = [], yellow = [];
+    var iso = function (ms) { return new Date(ms).toISOString(); };
+    (incidents || []).forEach(function (incident) {
+      var from = Date.parse(incident.start);
+      var to = incident.end ? Date.parse(incident.end) : now;
+      if (!isFinite(from) || !isFinite(to) || from >= to) return;
+      var cursor = from;
+      spans.forEach(function (span) {
+        var start = Math.max(span[0], cursor), end = Math.min(span[1], to);
+        if (start >= end) return;
+        if (start > cursor) red.push({ start: iso(cursor), end: iso(start), category: incident.category });
+        yellow.push({ start: iso(start), end: iso(end), category: 'backup_active' });
+        cursor = end;
+      });
+      if (cursor < to) red.push({ start: iso(cursor), end: incident.end ? iso(to) : null, category: incident.category });
+    });
+    return { red: red, yellow: yellow };
+  }
+
+  // Freie Plätze mit Backup-Datei der Cloud-Aufgabe: Backup-Zeit zählt im Verlauf gelb und als
+  // verfügbar; eine gestörte Live-Abfrage mit gültigem Backup ist aktuell gelb statt rot.
   function withBackup(services, backup, now) {
+    var spans = backupSpans(backup);
     var fetchedAt = Date.parse(backup && backup.fetchedAt);
-    if (!(Date.parse(backup && backup.validUntil) > now) || !isFinite(fetchedAt)) return services;
+    var valid = Date.parse(backup && backup.validUntil) > now && isFinite(fetchedAt);
+    if (!spans.length && !valid) return services;
     return services.map(function (service) {
-      if (service.id !== 'court_availability' || service.state !== 'outage') return service;
+      if (service.id !== 'court_availability') return service;
       var copy = {};
       Object.keys(service).forEach(function (key) { copy[key] = service[key]; });
-      copy.state = 'degraded';
-      copy.backupFetchedAt = new Date(fetchedAt).toISOString();
+      var parts = splitIncidents(service.incidents, spans, now);
+      copy.incidents = parts.red;
+      copy.degradedIncidents = parts.yellow;
+      if (service.state === 'outage' && valid) {
+        copy.state = 'degraded';
+        copy.backupFetchedAt = new Date(fetchedAt).toISOString();
+      }
       return copy;
     });
   }
@@ -357,6 +400,10 @@
       return;
     }
     loading = true;
+    // Die Backup-Datei liefert auch außerhalb einer Störung den gelben Verlauf.
+    var backupRequest = fetch(BACKUP_URL, { cache: 'no-store' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .catch(function () { return null; });
     fetch(config.url.replace(/\/$/, '') + '/rest/v1/rpc/get_public_service_status', {
       method: 'POST', cache: 'no-store',
       headers: { apikey: config.publishableKey, 'Content-Type': 'application/json' },
@@ -366,12 +413,7 @@
       return response.json();
     }).then(function (data) {
       if (!data || !Array.isArray(data.services)) throw new Error('status_unavailable');
-      var live = data.services.filter(function (service) { return service.id === 'court_availability'; })[0];
-      if (!live || live.state !== 'outage') return render(data, false, null);
-      return fetch(BACKUP_URL, { cache: 'no-store' })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .catch(function () { return null; })
-        .then(function (backup) { render(data, false, backup); });
+      return backupRequest.then(function (backup) { render(data, false, backup); });
     }).catch(function () {
       render(null, true);
     }).finally(function () {

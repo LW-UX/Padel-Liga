@@ -99,7 +99,8 @@ export function parsePlaytomicBookingMail(input: { subject: string; text: string
     court = requireValue(location.slice(separator + 1));
   } else if (subject === "Buchung storniert") {
     state = "cancelled";
-    const match = text.match(/^(.+) hat ein Match von Padel abgebrochen\s*\n+Die Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar\.\s*\n+Sport[ \t\n]+Padel\s*\n+Datum und Uhrzeit[ \t\n]+(\d{2}\.\d{2}\.\d{2,4}),\s*(\d{2}:\d{2})\s*\n+Ort[ \t\n]+([^\n]+)\nCourt[ \t\n]+([^\n]+)\nDauer[ \t\n]+(\d+) Minuten\b/m);
+    // Playtomic sometimes separates the cancellation heading and notice with a row of asterisks.
+    const match = text.match(/^(.+) hat ein Match von Padel abgebrochen\s*(?:\n\*{3,}\s*)?\n+Die Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar\.\s*\n+Sport[ \t\n]+Padel\s*\n+Datum und Uhrzeit[ \t\n]+(\d{2}\.\d{2}\.\d{2,4}),\s*(\d{2}:\d{2})\s*\n+Ort[ \t\n]+([^\n]+)\nCourt[ \t\n]+([^\n]+)\nDauer[ \t\n]+(\d+) Minuten\b/m);
     if (!match) throw new Error("Unvollständige Playtomic-Stornierung.");
     [, organizer, date, time, club, court] = match.map(normalize);
     date = dateValue(date);

@@ -25,7 +25,9 @@
   if (typeof document === 'undefined' || document.documentElement?.classList.contains('is-detail-embed')) return;
   const link = document.getElementById('tipp-link');
   if (!link) return;
-  const badge = link.querySelector('[data-open-predictions-count]');
+  const menuToggle = document.getElementById('app-bar-logo');
+  const menuHint = document.getElementById('app-bar-logo-hint');
+  const badges = document.querySelectorAll('[data-open-predictions-count]');
   let season = null;
   let databaseSeasonId = null;
   let request = 0;
@@ -37,11 +39,16 @@
       ...snapshot, season, playerId: window.PadelKonto?.getProfile?.()?.player_id,
       availability: window.PadelPreviewWindow.availability
     }) : 0;
-    badge.hidden = !count;
-    badge.textContent = count ? String(count) : '';
-    const label = count ? `PadelTipp öffnen · ${count} ${count === 1 ? 'offener Tipp' : 'offene Tipps'}` : 'PadelTipp öffnen';
+    badges.forEach(badge => {
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+    });
+    const description = count ? `${count} ${count === 1 ? 'offener Tipp' : 'offene Tipps'}` : '';
+    const label = count ? `PadelTipp öffnen · ${description}` : 'PadelTipp öffnen';
     link.setAttribute('aria-label', label);
     link.title = count ? label : 'PadelTipp';
+    if (menuHint) menuHint.textContent = count ? `Menü öffnen · ${description}` : 'Menü öffnen';
+    if (menuToggle) menuToggle.title = description || 'Menü öffnen';
   }
 
   async function refresh() {

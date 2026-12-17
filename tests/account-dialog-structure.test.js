@@ -55,9 +55,9 @@ const tippspielPage = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'ut
 const pages = [ligaPage, tippspielPage];
 
 test('pages keep their intended context links and account dialogs group private actions in settings', () => {
-  assert.match(ligaPage, /class="context-actions global-actions"[\s\S]*data-auth-open[\s\S]*class="hero-title-row"/);
+  assert.match(ligaPage, /class="app-bar-context"[\s\S]*id="tipp-link"[\s\S]*class="context-actions global-actions"[\s\S]*data-auth-open/);
   assert.doesNotMatch(ligaPage, /id="tippspiel-link"/);
-  assert.match(tippspielPage, /class="context-actions global-actions"[\s\S]*id="liga-link"[\s\S]*data-auth-open[\s\S]*class="hero-title-row"/);
+  assert.match(tippspielPage, /class="app-bar-context"[\s\S]*id="liga-link"[\s\S]*class="context-actions global-actions"[\s\S]*data-auth-open/);
 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);

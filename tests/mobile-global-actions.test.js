@@ -31,10 +31,12 @@ test('Liga and PadelTipp share the accessible mobile global action shell', () =>
     assert.match(page, /data-site-search-open[^>]*>[\s\S]*?<\/button>\s*<button[^>]*data-auth-open/);
   });
 
-  assert.match(liga, /data-global-actions-list[\s\S]*id="whats-new-button"[\s\S]*data-live-open-active[\s\S]*id="external-game-link"[\s\S]*id="tipp-link"[\s\S]*data-site-search-open/);
+  assert.match(liga, /class="app-bar-context"[\s\S]*id="tipp-link"[\s\S]*id="season-picker"[\s\S]*<nav class="site-nav"/);
+  assert.match(liga, /data-global-actions-list[\s\S]*id="external-game-link"[\s\S]*data-live-open-active[\s\S]*id="whats-new-button"[\s\S]*id="viewer-picker"[\s\S]*data-site-search-open/);
   assert.match(liga, /class="secondary-button secondary-button--with-icon global-action" id="tipp-link"[^>]*aria-label="PadelTipp öffnen"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*<span class="global-action-label">PadelTipp<\/span>/);
-  assert.match(tipp, /data-global-actions-list[\s\S]*id="liga-link"[\s\S]*id="external-game-link"[\s\S]*data-site-search-open/);
-  assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span>Zurück zur Liga<\/span>/);
+  assert.match(tipp, /class="app-bar-context"[\s\S]*id="liga-link"[\s\S]*id="season-picker"[\s\S]*<nav class="site-nav"/);
+  assert.match(tipp, /data-global-actions-list[\s\S]*id="external-game-link"[\s\S]*data-site-search-open/);
+  assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span class="liga-link-label-desktop">PadelLiga<\/span>[\s\S]*<span class="liga-link-label-mobile">Zurück zur Liga<\/span>/);
   assert.doesNotMatch(tipp.match(/id="liga-link"[^>]*>[\s\S]*?<\/a>/)?.[0] || '', /<svg[^>]+class=/);
   assert.match(style, /\.secondary-button--icon svg,\s*\.global-actions \.text-link svg \{ width: 20px; height: 20px;/);
   assert.match(style, /\.global-actions \.text-link svg \{ display: none; \}[\s\S]*@media \(max-width: 768px\)[\s\S]*\.global-actions \.text-link svg \{ display: block; \}/);
@@ -54,7 +56,7 @@ test('the mobile speed dial stays separate from the local navigation', () => {
   assert.match(style, /\.auth-button\.global-action:not\(\.is-authenticated\)\s*\{[\s\S]*background: var\(--accent\);[\s\S]*color: var\(--bg\);/);
   assert.match(style, /\.auth-button\.global-action\.is-authenticated\s*\{[\s\S]*background: var\(--surface\);[\s\S]*color: var\(--text\);/);
   assert.doesNotMatch(`${liga}\n${tipp}\n${account}`, /auth-login-icon/);
-  assert.doesNotMatch(liga, /<nav class="site-nav"[^>]*>[\s\S]*data-global-actions-toggle/);
+  assert.doesNotMatch(liga.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)[0], /data-global-actions-toggle/);
 });
 
 test('the account button stays icon-only until the session check and updates before private data loads', async () => {
@@ -147,7 +149,7 @@ test('choosing a player closes the mobile dial and restores its button focus, wh
     const calls = [];
     const picker = {
       classList: { contains: () => true },
-      closest: () => mobile ? {} : null,
+      closest: () => ({}),
       querySelector: () => ({ focus: () => calls.push('picker-focus') })
     };
     const context = {
@@ -159,6 +161,7 @@ test('choosing a player closes the mobile dial and restores its button focus, wh
       selectedViewerId: 'previous',
       storeViewerId: id => calls.push(`store:${id}`),
       closeViewerMenu: () => calls.push('picker-close'),
+      isMobileViewport: () => mobile,
       isParticipantView: () => true,
       updateViewerPicker: () => calls.push('picker-update'),
       updateChartViewerFocus() {},

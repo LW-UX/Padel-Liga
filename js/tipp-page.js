@@ -77,12 +77,8 @@
   function renderSeasonPicker(selected) {
     const picker = document.getElementById('season-picker');
     const toggle = picker.querySelector('[data-season-toggle]');
-    const label = document.getElementById('season-picker-label');
     const menu = document.getElementById('season-menu');
-    label.textContent = selected.shortLabel || selected.label;
-    menu.innerHTML = getSeasonOptions().map(option =>
-      `<button type="button" class="picker-option ${option.id === selected.id ? 'active' : ''}" role="option" aria-selected="${option.id === selected.id}" data-season-id="${option.id}"><span>${option.label}</span></button>`
-    ).join('');
+    window.PadelSiteNavigation?.setSeasonOptions(getSeasonOptions(), selected);
 
     toggle.addEventListener('click', () => {
       const isOpen = picker.classList.toggle('open');
@@ -110,9 +106,10 @@
       toggle.setAttribute('aria-expanded', 'false');
     });
     document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || !picker.classList.contains('open')) return;
       picker.classList.remove('open');
       toggle.setAttribute('aria-expanded', 'false');
+      toggle.focus({ preventScroll: true });
     });
     const ligaLink = document.getElementById('liga-link');
     const ligaUrl = window.PadelSeasonRouting.getSeasonUrl(selected.id, 'league').href;
@@ -122,7 +119,8 @@
   function showSection(id) {
     closePredictionTableHelp();
     // Wie auf der Ligaseite bleibt eine bereits oben angeheftete Navigation stehen.
-    const navigation = document.querySelector('nav.site-nav');
+    const mobile = window.matchMedia('(max-width: 768px)').matches;
+    const navigation = document.querySelector(mobile ? 'nav.site-nav' : '.site-app-bar');
     const navigationPinned = Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
     if (id !== 'tippen' && ligaDetailFrame.element) closeLigaDetail();
     document.querySelectorAll('main > .section').forEach(section => section.classList.toggle('active', section.id === id));
@@ -132,7 +130,10 @@
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
-    if (navigationPinned) window.scrollTo({ top: document.querySelector('.site-header')?.offsetHeight || 0, behavior: 'instant' });
+    if (navigationPinned) window.scrollTo({
+      top: mobile ? document.querySelector('.site-header')?.offsetHeight || 0 : 0,
+      behavior: 'instant'
+    });
     window.PadelTippspiel?.onSectionShown?.(id);
   }
 
@@ -225,7 +226,9 @@
     const sectionUrl = (id, options) => routing.getSectionUrl(selected.id, id, { area: 'tipp', ...options });
     const links = document.querySelectorAll('nav.site-nav a[data-section]');
     links.forEach(link => { link.href = sectionUrl(link.dataset.section).href; });
-    document.querySelector('a[data-tip-nav="tippstart"]').href = sectionUrl('tippstart').href;
+    document.querySelectorAll('a[data-tip-nav="tippstart"]').forEach(link => {
+      link.href = sectionUrl('tippstart').href;
+    });
 
     function navigate(id) {
       const current = document.querySelector('main > .section.active')?.id;
@@ -268,7 +271,7 @@
       onSwipe: step => {
         const sections = [
           'tippstart',
-          ...[...links].filter(link => !link.hidden).map(link => link.dataset.section)
+          ...[...links].filter(link => !link.hidden && link.dataset.section !== 'tippstart').map(link => link.dataset.section)
         ];
         const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
         const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
@@ -538,9 +541,11 @@
       document.querySelectorAll('[data-season-label]').forEach(node => { node.textContent = season.label; });
       renderBonusSeasonInfo(season);
       if (!window.PadelTippspiel?.init) throw new Error('Das Tippspiel-Modul ist nicht verfügbar.');
+      document.querySelector('main').setAttribute('aria-busy', 'false');
       await window.PadelTippspiel.init(season, { accountReady });
     } catch (error) {
       document.querySelector('main').innerHTML = `<div class="hint">Die Tippspiel-Daten konnten nicht geladen werden.</div>`;
+      document.querySelector('main').setAttribute('aria-busy', 'false');
       console.error(error);
     }
   }

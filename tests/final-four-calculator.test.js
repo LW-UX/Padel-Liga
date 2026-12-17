@@ -22,6 +22,7 @@ function setup() {
     let activeCalculatorMatchId = null, calculatorAutoTip = false;
     const compareMatchesByNumber = (a, b) => a.id.localeCompare(b.id);
     const renderCalculator = () => {}, updateCalculatorAutoTipUi = () => {};
+    const withCalculatorNumberMotion = update => update();
     const PADEL_DATA = { players: [], matches: [
       { id: 'ff1', stage: 'final-four', format: 'single-set', countsForRanking: false, team1: { spieler: ['A', 'B'] }, team2: { spieler: ['C', 'D'] }, sieger: null },
       { id: 'ff2', stage: 'final-four', format: 'single-set', countsForRanking: false, team1: { spieler: ['A', 'D'] }, team2: { spieler: ['B', 'C'] }, sieger: null },

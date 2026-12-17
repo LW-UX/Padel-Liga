@@ -96,7 +96,19 @@ test('Umleitung nimmt keine Buchung für fremde Empfänger oder direkt an Resend
 const assignmentAlias = { mailbox: 'bookings@gmail.com', account: 'admin@example.com' };
 
 test('Gmail-Umleitungen importieren Bestätigung und Stornierung mit Originalzeit und ohne Partieanweisung', async () => {
-  const cancellation = 'Testgruppe hat ein Match von Padel abgebrochen\n\nDie Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar.\n\nSport Padel\nDatum und Uhrzeit 06.10.26, 12:30\nOrt Lucky Star Padel @ Das Anders\nCourt Indoor H2\nDauer 60 Minuten';
+  const cancellation = [
+    'Buchung storniert',
+    'Testgruppe hat ein Match von Padel abgebrochen',
+    '*********',
+    '',
+    'Die Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar.',
+    '',
+    'Sport Padel',
+    'Datum und Uhrzeit 06.10.26, 12:30',
+    'Ort Lucky Star Padel @ Das Anders',
+    'Court  Indoor H2 - aktuell ungeheizt',
+    'Dauer 60 Minuten',
+  ].join('\n');
   for (const cancelled of [false, true]) {
     const date = cancelled ? '2026-10-05T09:21:00.000Z' : '2026-10-01T08:55:40.000Z';
     const ctx = await setup({ config: { forwarders: ['no-reply@playtomic.io'], assignmentAlias },
@@ -108,6 +120,7 @@ test('Gmail-Umleitungen importieren Bestätigung und Stornierung mit Originalzei
     assert.equal((await ctx.send()).body.status, 'processed');
     assert.equal(ctx.writes[0].p_cancelled, cancelled);
     assert.equal(ctx.writes[0].p_source_occurred_at, date);
+    assert.equal(ctx.writes[0].p_court_name, cancelled ? 'Indoor H2 - aktuell ungeheizt' : 'Indoor H2');
     assert.equal(ctx.writes[0].p_forwarder_email, null);
     assert.equal(ctx.writes[0].p_match_number, null);
   }

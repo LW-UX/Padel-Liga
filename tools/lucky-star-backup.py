@@ -11,8 +11,9 @@ vergangene Tage aus der Datei; scheitert der eigene Abruf, wird die Datei zusaet
 sofort ungueltig. Der Branch `main`, die Arbeitskopie und die Website-Bereitstellung
 bleiben unberuehrt.
 
-Gespeichert werden nur Abrufzeitpunkt, Gueltigkeit und je Tag und Platzkennung die
-Berliner Startzeiten, keine Preise. Nur Python-Standardbibliothek.
+Gespeichert werden nur Abrufzeitpunkt, Gueltigkeit, je Tag und Platzkennung die
+Berliner Startzeiten (keine Preise) und unter `coverage` die gueltigen Backup-Zeitraeume
+der letzten 90 Tage, aus denen die Statusseite ihren gelben Verlauf bildet. Nur Python-Standardbibliothek.
 
     python3 -B tools/lucky-star-backup.py                       # normaler Lauf der Cloud-Aufgabe
     python3 -B tools/lucky-star-backup.py --force --output X    # lokaler Test: ohne Uhrzeitpruefung, nur Datei X schreiben
@@ -37,6 +38,7 @@ STATUS_URL = "https://ufpaeluwcqynzudhmrro.supabase.co/rest/v1/rpc/get_public_se
 PUBLISHABLE_KEY = "sb_publishable_hJ7yeyd5UjycA2v421J7qg_8GD4jqpM"
 TENANT_ID = "a8db215f-b515-443c-b4f6-83a4abc046e4"  # Lucky Star Padel
 DAYS = 14
+HISTORY_DAYS = 90
 # Die Cloud-Zeitplaene laufen in UTC; massgeblich sind diese Berliner Stunden.
 RUN_HOURS = [7, 9, 11, 13, 15, 17]
 RUN_MINUTE = 10
@@ -155,20 +157,45 @@ def serialize(backup):
     return json.dumps(backup, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-def kept(current, now, invalidate):
-    """Vorhandenes Backup ohne vergangene Tage; bei invalidate sofort ungueltig. None, wenn nichts bleibt."""
+def parse(current):
     try:
         backup = json.loads(current) if current else None
     except ValueError:
         return None
-    if not isinstance(backup, dict) or not isinstance(backup.get("days"), dict):
+    return backup if isinstance(backup, dict) else None
+
+
+def coverage(backup, now):
+    """Backup-Zeitraeume der letzten 90 Tage, aelteste zuerst; die Statusseite faerbt sie gelb statt rot."""
+    if not backup:
+        return []
+    spans = backup.get("coverage")
+    if not isinstance(spans, list):  # Dateien ohne Verlauf: der aktuelle Gueltigkeitszeitraum
+        spans = [{"start": backup.get("fetchedAt"), "end": backup.get("validUntil")}]
+    oldest = utc(now - timedelta(days=HISTORY_DAYS))
+    clean = [{"start": span["start"], "end": span["end"]} for span in spans
+             if isinstance(span, dict) and isinstance(span.get("start"), str) and isinstance(span.get("end"), str)
+             and span["start"] < span["end"] and span["end"] >= oldest]
+    return sorted(clean, key=lambda span: span["start"])
+
+
+def kept(previous, now, invalidate):
+    """Vorhandenes Backup ohne vergangene Tage; bei invalidate sofort ungueltig. None, wenn nichts bleibt."""
+    if not previous:
         return None
     today = now.date().isoformat()
-    backup["days"] = {day: courts for day, courts in sorted(backup["days"].items()) if day >= today}
-    if not backup["days"]:
+    days = previous.get("days") if isinstance(previous.get("days"), dict) else {}
+    backup = {**previous, "days": {day: courts for day, courts in sorted(days.items()) if day >= today},
+              "coverage": coverage(previous, now)}
+    if invalidate:
+        stop = utc(now)
+        if backup.get("validUntil", "") > stop:
+            backup["validUntil"] = stop
+        for span in backup["coverage"]:
+            span["end"] = min(span["end"], stop)
+        backup["coverage"] = [span for span in backup["coverage"] if span["start"] < span["end"]]
+    if not backup["days"] and not backup["coverage"]:
         return None
-    if invalidate and backup.get("validUntil", "") > utc(now):
-        backup["validUntil"] = utc(now)
     return backup
 
 
@@ -184,6 +211,7 @@ def main(argv):
         current = output.read_text(encoding="utf-8") if output.exists() else None
     else:
         current = read_branch()
+    previous = parse(current)
 
     def store(backup, message):
         content = serialize(backup) if backup else None
@@ -200,7 +228,7 @@ def main(argv):
     state = live_state()
     if state != "outage":
         # Die Liga nutzt die Datei nur bei gestoerter Live-Abfrage; vergangene Tage fallen trotzdem weg.
-        result = store(kept(current, now, invalidate=False), f"Backup ohne vergangene Tage {stamp}")
+        result = store(kept(previous, now, invalidate=False), f"Backup ohne vergangene Tage {stamp}")
         print(f"{stamp}: Live-Abfrage {state}, kein Playtomic-Abruf. Backup-Datei {result}.")
         return 0
 
@@ -214,11 +242,17 @@ def main(argv):
             days[day] = free_slots(raw, day, now)
     except Exception as error:  # noqa: BLE001 - ein gescheiterter Abruf macht das alte Backup sofort ungueltig
         detail = f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else type(error).__name__
-        result = store(kept(current, now, invalidate=True), f"Backup ungueltig {stamp}")
+        result = store(kept(previous, now, invalidate=True), f"Backup ungueltig {stamp}")
         print(f"{stamp}: Live-Abfrage gestoert, Playtomic-Abruf gescheitert ({detail}). Backup-Datei {result}, nicht mehr gueltig.")
         return 1
 
-    backup = {"club": "Lucky Star Padel", "fetchedAt": utc(now), "validUntil": utc(valid_until(now)), "days": days}
+    start, until = utc(now), utc(valid_until(now))
+    spans = coverage(previous, now)
+    if spans and spans[-1]["end"] >= start:  # lueckenlos weiter
+        spans[-1]["end"] = max(spans[-1]["end"], until)
+    else:
+        spans.append({"start": start, "end": until})
+    backup = {"club": "Lucky Star Padel", "fetchedAt": start, "validUntil": until, "days": days, "coverage": spans}
     total = sum(len(times) for courts in days.values() for times in courts.values())
     result = store(backup, f"Backup freie Plaetze {stamp}")
     print(f"{stamp}: Live-Abfrage gestoert, {len(days)} Tage mit {total} freien Stunden. Backup-Datei {result}.")

@@ -398,7 +398,9 @@ test('a player found through another season opens over the current league', () =
   const summer = { id: 'summer' };
   const trigger = { matches: () => false };
   const createElement = () => ({
-    dataset: {}, childNodes: [], classList: { add() {} }, append(...children) { this.childNodes.push(...children); }
+    dataset: {}, childNodes: [], classList: { add() {} },
+    setAttribute() {}, addEventListener(type, handler) { this[type] = handler; },
+    append(...children) { this.childNodes.push(...children); }
   });
   const results = createElement();
   const calls = [];
@@ -407,6 +409,11 @@ test('a player found through another season opens over the current league', () =
   const context = vm.createContext({
     window: {
       PADEL_SEASONS: [summer, winter], PADEL_PLAYERS: players,
+      PadelPlayerImages: { apply(avatar) {
+        const [image, fallback] = avatar.childNodes;
+        image.hidden = false;
+        fallback.hidden = true;
+      } },
       PadelLigaGetSeasonData: () => winter,
       PadelLigaOpenPlayerProfile: (id, opener) => calls.push(['profile', id, opener])
     },
@@ -430,6 +437,15 @@ test('a player found through another season opens over the current league', () =
   context.renderGroup('players', 'Spieler', items);
   const link = results.childNodes[1];
   assert.equal(link.href, 'https://liga.test/winter/spieler/irene_w/');
+  const [avatar, details] = link.childNodes.at(-2).childNodes;
+  const [image, fallback] = avatar.childNodes;
+  assert.equal(image.dataset.playerImage, 'irene_w');
+  assert.equal(image.dataset.playerImageVariant, 'thumb');
+  assert.equal(details.childNodes[0].textContent, 'Irene W.');
+  image.error();
+  assert.equal(image.hidden, true);
+  assert.equal(fallback.hidden, false);
+  assert.equal(fallback.textContent, '👩');
 
   const click = {
     button: 0, target: { closest: () => link }, preventDefault: () => calls.push(['prevent navigation'])

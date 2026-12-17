@@ -401,11 +401,34 @@ span.site-search-pairing-separator,
 }
 
 .site-search-player-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.site-search-player-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  block-size: 32px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--surface2);
+}
+
+.site-search-player-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.site-search-player-details {
   display: grid;
   min-width: 0;
 }
 
-.site-search-player-identity > span {
+.site-search-player-details > span {
   color: var(--muted);
   font-size: var(--text-sm);
 }

@@ -80,6 +80,39 @@ test('Freie Plätze: gültige Backup-Datei macht nur die gestörte Live-Abfrage 
   assert.match(status.BACKUP_URL, /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Liga\/lucky-star-backup\/lucky-star-backup\.json$/);
 });
 
+test('Freie Plätze: Backup-Zeiträume färben Verlaufstage gelb und zählen als verfügbar', () => {
+  const now = at('2026-12-17T21:00:00Z');
+  const service = { id: 'court_availability', state: 'outage', category: 'playtomic_access_denied',
+    observedDays: ['2026-12-15', '2026-12-16', '2026-12-17'],
+    incidents: [
+      { start: '2026-12-15T08:00:00Z', end: '2026-12-15T08:30:00Z', category: 'playtomic_timeout' },
+      { start: '2026-12-16T06:00:00Z', end: '2026-12-16T16:00:00Z', category: 'playtomic_access_denied' },
+      { start: '2026-12-17T08:00:00Z', end: null, category: 'playtomic_access_denied' }] };
+  const backup = { fetchedAt: '2026-12-17T20:10:00Z', validUntil: '2026-12-18T06:40:00Z', days: {},
+    coverage: [{ start: '2026-12-16T06:10:00Z', end: '2026-12-16T16:00:00Z' }, { start: '2026-12-17T10:10:00Z', end: '2026-12-18T06:40:00Z' }] };
+  const [entry] = status.withBackup([service], backup, now);
+  assert.equal(entry.state, 'degraded');
+  assert.deepEqual(entry.incidents.map(incident => [incident.start, incident.end]), [
+    ['2026-12-15T08:00:00.000Z', '2026-12-15T08:30:00.000Z'],
+    ['2026-12-16T06:00:00.000Z', '2026-12-16T06:10:00.000Z'],
+    ['2026-12-17T08:00:00.000Z', '2026-12-17T10:10:00.000Z']], 'nur Zeit ohne gültiges Backup bleibt rot');
+  assert.deepEqual(entry.degradedIncidents.map(incident => [incident.start, incident.end]), [
+    ['2026-12-16T06:10:00.000Z', '2026-12-16T16:00:00.000Z'],
+    ['2026-12-17T10:10:00.000Z', '2026-12-17T21:00:00.000Z']]);
+  const days = status.serviceDays(entry, now, 3);
+  assert.deepEqual(days.map(day => day.state), ['minor', 'minor', 'major']);
+  assert.equal(status.dayLabel(days[1]).endsWith('Störung 10 Min., Backup 9 Std. 50 Min.'), true);
+  const observed = days.reduce((sum, day) => sum + day.durationMs, 0);
+  assert.equal(status.availabilityPercent(days), 1 - (30 + 10 + 130) * 60000 / observed, 'nur rote Zeit senkt die Verfügbarkeit');
+
+  const recovered = status.withBackup([{ ...service, state: 'operational',
+    incidents: [{ start: '2026-12-16T06:00:00Z', end: '2026-12-16T16:00:00Z' }] }], { ...backup, validUntil: '2026-12-17T16:40:00Z' }, now)[0];
+  assert.equal(recovered.state, 'operational');
+  assert.equal(recovered.degradedIncidents.length, 1, 'abgelaufene Datei liefert weiter den gelben Verlauf');
+  const legacy = status.withBackup([service], { fetchedAt: '2026-12-17T20:10:00Z', validUntil: '2026-12-18T06:40:00Z', days: {} }, now)[0];
+  assert.deepEqual(legacy.degradedIncidents.map(incident => incident.start), ['2026-12-17T20:10:00.000Z'], 'Datei ohne Zeiträume');
+});
+
 function fakeDeps(overrides = {}) {
   const calls = [];
   const deps = {

@@ -1033,7 +1033,6 @@ function applySeasonMetadata() {
   const title = String(PADEL_DATA.title || `PadelLiga ${label}`).replaceAll('Padel-Liga', 'PadelLiga');
   const organizations = PADEL_DATA.organizations || [];
   const organizationLabel = organizations.join('  ×  ');
-  const heroOrganizations = document.getElementById('hero-orgs');
   const cupSeason = isCupSeason();
   const displayPhase = getSeasonDisplayPhase();
   const calculatorUnavailable = cupSeason || displayPhase === 'completed';
@@ -1042,7 +1041,9 @@ function applySeasonMetadata() {
   document.querySelectorAll('[data-season-label]').forEach(element => {
     element.textContent = label;
   });
-  if (heroOrganizations) heroOrganizations.textContent = organizationLabel;
+  document.querySelectorAll('#hero-orgs, [data-home-organizations]').forEach(element => {
+    element.textContent = organizationLabel;
+  });
   document.body.classList.toggle('is-test-season', Boolean(PADEL_DATA.resultsEntryEnabled));
   document.body.classList.toggle('is-cup-season', cupSeason);
 
@@ -1052,6 +1053,7 @@ function applySeasonMetadata() {
     heroButton.dataset.navTarget = cupSeason ? 'partien' : 'start';
     heroButton.setAttribute('aria-label', cupSeason ? 'Zum Turnierbaum' : 'Zur Startseite');
   }
+  window.PadelSiteNavigation?.setLeagueLogo(cupSeason);
   document.querySelectorAll('nav [data-section]').forEach(button => {
     button.hidden = (cupSeason && !['partien', 'infos'].includes(button.dataset.section))
       || (button.dataset.section === 'rechner' && calculatorUnavailable);
@@ -1073,8 +1075,6 @@ function applySeasonMetadata() {
   const viewerPicker = document.getElementById('viewer-picker');
   if (viewerPicker) viewerPicker.hidden = cupSeason;
 
-  const seasonLabel = document.getElementById('season-picker-label');
-  const seasonMenu = document.getElementById('season-menu');
   const tippLink = document.getElementById('tipp-link');
   const tippUrl = window.PadelSeasonRouting.getSeasonUrl(selectedSeason.id, 'tipp').href;
   if (tippLink) tippLink.href = tippUrl;
@@ -1091,20 +1091,7 @@ function applySeasonMetadata() {
       tippHref: tippLink?.href || 'tipp/'
     }
   }));
-  if (seasonLabel && seasonMenu) {
-    seasonLabel.textContent = selectedSeason.shortLabel || selectedSeason.label;
-    seasonMenu.innerHTML = getSeasonOptions().map(season => `
-      <button
-        type="button"
-        class="picker-option ${season.id === selectedSeason.id ? 'active' : ''}"
-        role="option"
-        aria-selected="${season.id === selectedSeason.id}"
-        data-season-id="${season.id}"
-      >
-        <span>${season.label}</span>
-      </button>
-    `).join('');
-  }
+  window.PadelSiteNavigation?.setSeasonOptions(getSeasonOptions(), selectedSeason);
   const sortToggle = document.getElementById('match-sort-toggle');
   const scopeToggle = document.getElementById('match-scope-toggle');
   if (sortToggle) sortToggle.hidden = cupSeason;
@@ -1421,7 +1408,7 @@ function selectViewer(id) {
   invalidateSections(['start', 'rangliste', 'partien', 'rechner', 'verlauf']);
   renderActiveSection();
   if (restoreToggleFocus) {
-    if (picker.closest('[data-global-actions]')) {
+    if (isMobileViewport() && picker.closest('[data-global-actions]')) {
       window.PadelGlobalActions?.close({ restoreFocus: true });
     } else {
       picker.querySelector('[data-viewer-toggle]')?.focus({ preventScroll: true });
@@ -2673,7 +2660,7 @@ function setPlayerProfileComparePickerOpen(open) {
 
 function selectPlayerProfileCompare(playerId) {
   playerProfileCompareId = playerId;
-  renderPlayerProfileCompare(playerProfileData);
+  window.PadelNumberMotion.update(document.getElementById('player-profile-compare'), () => renderPlayerProfileCompare(playerProfileData));
   document.querySelector('[data-profile-compare-toggle]')?.focus({ preventScroll: true });
 }
 
@@ -3960,7 +3947,7 @@ document.addEventListener('click', event => {
     if (calculatorResetControl.dataset.calculatorReset === 'final-four') {
       finalFourCalculatorResults = new Map();
       activeCalculatorMatchId = null;
-      renderFinalFourCalculator();
+      withCalculatorNumberMotion(renderFinalFourCalculator);
       syncCalculatorActiveMatchCard();
     } else resetCalculator();
     return;
@@ -3972,8 +3959,10 @@ document.addEventListener('click', event => {
     getCalculatorEntry(matchId).set1 = finalFourOutcome.dataset.finalFourScore.split(':');
     setActiveCalculatorMatch(matchId, false);
     syncCalculatorScoreInputs(matchId);
-    renderCalculatorMatchStatus(matchId);
-    renderFinalFourCalculatorRanking();
+    withCalculatorNumberMotion(() => {
+      renderCalculatorMatchStatus(matchId);
+      renderFinalFourCalculatorRanking();
+    });
     return;
   }
 
@@ -4243,8 +4232,10 @@ function setAllTimeRankingSort(mode) {
 }
 
 function setAllTimeRankingScope(scope) {
-  allTimeRankingScope = ALL_TIME_RANKING_SCOPES.includes(scope) ? scope : 'league';
-  renderAllTimeRanking();
+  const nextScope = ALL_TIME_RANKING_SCOPES.includes(scope) ? scope : 'league';
+  if (nextScope === allTimeRankingScope) return;
+  allTimeRankingScope = nextScope;
+  window.PadelNumberMotion.update(document.getElementById('all-time-ranking-body'), renderAllTimeRanking);
 }
 
 function updateAllTimeRankingViewToggle() {
@@ -4410,7 +4401,7 @@ window.PadelLigaOpenLiveTicker = openLiveTicker;
 window.PadelLigaCloseLiveTicker = closeLiveTicker;
 
 function isNavigationPinned() {
-  const navigation = document.querySelector('.site-nav');
+  const navigation = document.querySelector(isMobileViewport() ? '.site-nav' : '.site-app-bar');
   return Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
 }
 
@@ -4418,7 +4409,7 @@ function scrollToTopInstantly() {
   const root = document.documentElement;
   const navigation = document.querySelector('.site-nav');
   const header = document.querySelector('.site-header');
-  const targetTop = header ? header.offsetHeight : 0;
+  const targetTop = isMobileViewport() ? header?.offsetHeight || 0 : 0;
 
   if (!navigation) return;
 
@@ -6259,6 +6250,9 @@ function renderStatisticsMatchLink(match) {
   return `<button type="button" class="text-link inline-link stat-match-link" ${attributes}>${escapeHtml(label)}</button>`;
 }
 
+// Auf der Statistikseite zählen nur mittlere und große Zahlen, nicht die kleinen Unterzeilen.
+const STATISTICS_NUMBER_MOTION_IGNORE = '.hint, .stat-meta-line, .sh-meta';
+
 function renderStatisticsModeState({ loading = false } = {}) {
   document.querySelectorAll('[data-statistics-mode]').forEach(button => {
     const active = button.dataset.statisticsMode === statisticsMode;
@@ -6305,7 +6299,7 @@ async function setStatisticsMode(mode) {
   placementChart?.destroy();
   chart = null;
   placementChart = null;
-  renderStatistik();
+  window.PadelNumberMotion.update(document.getElementById('verlauf'), renderStatistik, { ignore: STATISTICS_NUMBER_MOTION_IGNORE });
   if (document.getElementById('verlauf')?.classList.contains('active')) initChart();
 }
 
@@ -6676,7 +6670,7 @@ function updateDrawLuckFact(target) {
   const byName = (a, b) => a.player.name.localeCompare(b.player.name, 'de');
   const unlucky = items.filter(item => item.diff < 0).sort((a, b) => a.diff - b.diff || byName(a, b)).slice(0, 3);
   const lucky = items.filter(item => item.diff > 0).sort((a, b) => b.diff - a.diff || byName(a, b)).slice(0, 3);
-  const renderItem = item => `<div class="stat-shift-item">
+  const renderItem = item => `<div class="stat-shift-item" data-motion-key="${escapeHtml(item.player.id)}">
     <div class="stat-shift-head">
       ${renderPlayerProfileLink(item.player, `stat-shift-name ${isSelectedPlayer(item.player.name) ? 'viewer-player' : ''}`)}
       <span class="stat-shift-value ${getDeltaClass(item.diff)}">${formatSignedInteger(item.diff)}</span>
@@ -6695,7 +6689,7 @@ function setDrawLuckEloMode(mode) {
   if (nextMode === drawLuckEloMode) return;
   drawLuckEloMode = nextMode;
   const target = document.getElementById('stats-points-draw-factor-deviation');
-  if (target) updateDrawLuckFact(target);
+  if (target) window.PadelNumberMotion.update(target, () => updateDrawLuckFact(target), { ignore: STATISTICS_NUMBER_MOTION_IGNORE });
 }
 
 function getMatchLeaguePoints(match, teamIndex) {
@@ -6907,7 +6901,7 @@ function renderTimePerformance() {
             ${renderPlayerProfileLink(earliest.player, `mini-rank-name ${isSelectedPlayer(earliest.player.name) ? 'viewer-player' : ''}`)}
             <div class="hint stat-meta-line">Ø-Spielbeginn aus ${earliest.count} Partien</div>
           </div>
-          <span class="stat-split-value">${formatAverageMatchTime(earliest.averageMinutes)}</span>
+          <span class="stat-split-value" data-number-motion="time">${formatAverageMatchTime(earliest.averageMinutes)}</span>
         </div>
       </div>
       <div class="stat-shift-group">
@@ -6917,7 +6911,7 @@ function renderTimePerformance() {
             ${renderPlayerProfileLink(latest.player, `mini-rank-name ${isSelectedPlayer(latest.player.name) ? 'viewer-player' : ''}`)}
             <div class="hint stat-meta-line">Ø-Spielbeginn aus ${latest.count} Partien</div>
           </div>
-          <span class="stat-split-value">${formatAverageMatchTime(latest.averageMinutes)}</span>
+          <span class="stat-split-value" data-number-motion="time">${formatAverageMatchTime(latest.averageMinutes)}</span>
         </div>
       </div>
     </div>
@@ -7728,23 +7722,27 @@ function updateCalculatorAutoTipUi() {
 
 function setCalculatorAutoTip(on) {
   calculatorAutoTip = on;
-  if (on) {
-    applyCalculatorAutoTip();
-  } else {
-    // Manuelles Abschalten des Switch: alle Ergebnisse löschen, Default herstellen
-    calculatorResults = new Map();
-    calculatorManualMatchIds = new Set();
-    activeCalculatorMatchId = null;
-    renderCalculator();
-  }
+  withCalculatorNumberMotion(() => {
+    if (on) {
+      applyCalculatorAutoTip();
+    } else {
+      // Manuelles Abschalten des Switch: alle Ergebnisse löschen, Default herstellen
+      calculatorResults = new Map();
+      calculatorManualMatchIds = new Set();
+      activeCalculatorMatchId = null;
+      renderCalculator();
+    }
+  });
   updateCalculatorAutoTipUi();
 }
 
 function setCalculatorEloMode(mode) {
   if (!['current', 'progressive'].includes(mode) || mode === calculatorEloMode) return;
   calculatorEloMode = mode;
-  if (calculatorAutoTip) applyCalculatorAutoTip();
-  else renderCalculator();
+  withCalculatorNumberMotion(() => {
+    if (calculatorAutoTip) applyCalculatorAutoTip();
+    else renderCalculator();
+  });
 }
 
 function deactivateCalculatorAutoTip(matchId) {
@@ -7927,6 +7925,11 @@ function getCalculatorSimulatedMatches() {
   return PADEL_DATA.matches.map(match => simulatedById.get(match.id) || match);
 }
 
+// Zahlen in Rechner-Tabellen und Partiekarten zählen nach jeder Eingabe zum neuen Wert.
+function withCalculatorNumberMotion(update) {
+  return window.PadelNumberMotion.update(document.getElementById('rechner'), update);
+}
+
 function updateCalculatorScore(input) {
   deactivateCalculatorAutoTip(input.dataset.calculatorMatchId);
   setActiveCalculatorMatch(input.dataset.calculatorMatchId, false);
@@ -7938,9 +7941,11 @@ function updateCalculatorScore(input) {
   input.value = value;
   entry[part][teamIndex] = value;
   initializeCalculatorPairDefaults(input.dataset.calculatorMatchId, part, teamIndex);
-  renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
-  refreshCalculatorEloChain();
-  renderCalculatorRanking();
+  withCalculatorNumberMotion(() => {
+    renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
+    refreshCalculatorEloChain();
+    renderCalculatorRanking();
+  });
 }
 
 function clearCalculatorScoreInput(input) {
@@ -7953,9 +7958,11 @@ function clearCalculatorScoreInput(input) {
 
   input.value = '';
   entry[part][teamIndex] = '';
-  renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
-  refreshCalculatorEloChain();
-  renderCalculatorRanking();
+  withCalculatorNumberMotion(() => {
+    renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
+    refreshCalculatorEloChain();
+    renderCalculatorRanking();
+  });
 }
 
 function initializeCalculatorPairDefaults(matchId, part, changedTeamIndex) {
@@ -7987,9 +7994,11 @@ function stepCalculatorScore(button) {
   entry[part][teamIndex] = value;
   if (input) input.value = value;
   initializeCalculatorPairDefaults(matchId, part, teamIndex);
-  renderCalculatorMatchStatus(matchId);
-  refreshCalculatorEloChain();
-  renderCalculatorRanking();
+  withCalculatorNumberMotion(() => {
+    renderCalculatorMatchStatus(matchId);
+    refreshCalculatorEloChain();
+    renderCalculatorRanking();
+  });
 }
 
 function syncCalculatorScoreInputs(matchId) {
@@ -8018,9 +8027,11 @@ function applyCalculatorStraightSetsPreset(matchId, winnerTeamIndex) {
 
   setActiveCalculatorMatch(matchId, false);
   syncCalculatorScoreInputs(matchId);
-  renderCalculatorMatchStatus(matchId);
-  refreshCalculatorEloChain();
-  renderCalculatorRanking();
+  withCalculatorNumberMotion(() => {
+    renderCalculatorMatchStatus(matchId);
+    refreshCalculatorEloChain();
+    renderCalculatorRanking();
+  });
 }
 
 function resetCalculator() {
@@ -8028,7 +8039,7 @@ function resetCalculator() {
   activeCalculatorMatchId = null;
   calculatorAutoTip = false;
   calculatorManualMatchIds = new Set();
-  renderCalculator();
+  withCalculatorNumberMotion(renderCalculator);
 }
 
 function setActiveCalculatorMatch(matchId, rerender = true) {
@@ -9885,7 +9896,7 @@ document.querySelectorAll('.played-match-list').forEach(matchList => {
 // Mobil per horizontalem Wischen zwischen den Hauptbereichen wechseln.
 function getSwipeableSections() {
   const sections = [...document.querySelectorAll('nav.site-nav [data-section]')]
-    .filter(button => !button.hidden)
+    .filter(button => !button.hidden && button.dataset.section !== 'start')
     .map(button => button.dataset.section);
   if (!document.body.classList.contains('is-cup-season')) sections.unshift('start');
   return sections;

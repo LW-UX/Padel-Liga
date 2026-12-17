@@ -68,11 +68,15 @@ test('season changes and cross-page links use the shared short-path routing', ()
   assert.match(tipPage, /PadelSeasonRouting\.getSeasonUrl\(selected\.id, 'league'\)/);
 });
 
-test('season buttons use short labels while their menus retain full labels', () => {
-  assert.match(app, /seasonLabel\.textContent = selectedSeason\.shortLabel \|\| selectedSeason\.label/);
-  assert.match(app, /<span>\$\{season\.label\}<\/span>/);
-  assert.match(tipPage, /label\.textContent = selected\.shortLabel \|\| selected\.label/);
-  assert.match(tipPage, /<span>\$\{option\.label\}<\/span>/);
+test('season buttons use the full name on desktop and a short label on mobile', () => {
+  const navigation = fs.readFileSync(path.join(root, 'js/site-navigation.js'), 'utf8');
+  const routing = fs.readFileSync(path.join(root, 'js/season-routing.js'), 'utf8');
+  assert.match(routing, /label\.textContent = season\.shortLabel \|\| season\.label/);
+  assert.match(navigation, /routing\.setSeasonPickerLabel\(selectedSeason\)/);
+  assert.match(navigation, /if \(desktop\.matches && selectedSeason\) seasonLabel\.textContent = selectedSeason\.label/);
+  assert.match(navigation, /querySelector\('\.season-option-label'\)\.textContent = season\.label/);
+  assert.match(app, /PadelSiteNavigation\?\.setSeasonOptions\(getSeasonOptions\(\), selectedSeason\)/);
+  assert.match(tipPage, /PadelSiteNavigation\?\.setSeasonOptions\(getSeasonOptions\(\), selected\)/);
 });
 
 test('database migration renames every season and cascades all references', () => {

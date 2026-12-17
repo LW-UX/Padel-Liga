@@ -95,3 +95,62 @@ test('unavailable sections do not change the URL or history', () => {
   assert.equal(window.location.pathname, '/rechner/');
   assert.equal(entries.length, 1);
 });
+
+test('desktop selection lists open in available space and the player list expands to the right', () => {
+  const source = fs.readFileSync(path.join(root, 'js/site-navigation.js'), 'utf8');
+  const position = source.slice(source.indexOf('  function positionWebsiteSelections()'), source.indexOf('  function closeWebsiteSelections('));
+
+  for (const [top, bottom, viewportHeight, expectedTop, expectedHeight] of [
+    [170, 208, 400, '44px', '120px'],
+    [42, 80, 400, '86px', '120px'],
+    [79, 117, 180, '8px', '65px']
+  ]) {
+    const list = {
+      style: {}, scrollHeight: 118,
+      get offsetWidth() { return this.style.width === 'max-content' ? 152 : Number.parseInt(this.style.width, 10); },
+      get clientHeight() { return this.offsetHeight - 2; },
+      get offsetHeight() { return Number.parseInt(this.style.maxHeight || '120', 10); }
+    };
+    let left = 700;
+    const picker = {
+      classList: { contains: () => true },
+      getBoundingClientRect: () => ({ top, bottom, left, width: 138 })
+    };
+    const context = vm.createContext({
+      websiteMenu: { hidden: false }, websitePickers: [{ picker, list }],
+      seasonPicker: picker, viewerPicker: null,
+      document: { documentElement: { clientWidth: 800, clientHeight: viewportHeight } }
+    });
+    vm.runInContext(position, context);
+    context.positionWebsiteSelections();
+    assert.equal(list.style.top, expectedTop);
+    assert.equal(list.style.maxHeight, expectedHeight);
+    assert.equal(list.style.width, '152px');
+    assert.equal(list.style.left, '640px');
+
+    context.viewerPicker = picker;
+    context.positionWebsiteSelections();
+    assert.equal(list.style.width, '170px');
+    assert.equal(list.style.left, '622px');
+
+    left = 500;
+    context.positionWebsiteSelections();
+    assert.equal(list.style.left, '500px');
+  }
+});
+
+test('desktop menu hover passages allow diagonal paths in both directions', () => {
+  const source = fs.readFileSync(path.join(root, 'js/site-navigation.js'), 'utf8');
+  const shape = source.match(/^  function isInMenuHoverTriangle\([^]*?^  }/m)[0];
+  const context = vm.createContext({});
+  vm.runInContext(shape, context);
+
+  const towardMenu = { originX: 550, originY: 40, left: 390, right: 790, edgeY: 54 };
+  assert.equal(context.isInMenuHoverTriangle(490, 47, towardMenu), true);
+  assert.equal(context.isInMenuHoverTriangle(420, 42, towardMenu), false);
+  assert.equal(context.isInMenuHoverTriangle(550, 32, towardMenu), false);
+
+  const towardTrigger = { originX: 470, originY: 48, left: 525, right: 585, edgeY: 32 };
+  assert.equal(context.isInMenuHoverTriangle(510, 40, towardTrigger), true);
+  assert.equal(context.isInMenuHoverTriangle(600, 42, towardTrigger), false);
+});

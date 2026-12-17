@@ -3685,19 +3685,6 @@ Dein Hanako-Leben-Squad`;
     }
   }
 
-  async function copyBookingEmail(button) {
-    const panel = button.closest('.account-booking-help-panel');
-    const address = panel.querySelector('[data-booking-email]').textContent.trim();
-    const status = panel.querySelector('[data-booking-email-status]');
-    status.textContent = '';
-    try {
-      await writeClipboardText(address);
-      status.textContent = 'Kopiert.';
-    } catch (_error) {
-      status.textContent = 'Kopieren fehlgeschlagen.';
-    }
-  }
-
   function renderInvitePlayerOptions() {
     const select = document.getElementById('player-invite-player');
     if (!select) return;
@@ -4560,11 +4547,6 @@ Dein Hanako-Leben-Squad`;
       renderResultTasks();
     });
     document.addEventListener('click', async event => {
-      const bookingEmailCopy = event.target.closest('[data-booking-email-copy]');
-      if (bookingEmailCopy) {
-        await copyBookingEmail(bookingEmailCopy);
-        return;
-      }
       if (!event.target.closest('[data-training-picker]')) closeTrainingPickerMenus();
       openDateTimePickerOnTap(event.target);
       const courtOpen = event.target.closest('[data-court-match-open]');

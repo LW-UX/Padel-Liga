@@ -150,12 +150,12 @@ html:root:root .home-matchday-header > :last-child {
 }
 
 /* Titel und Wortmarke stehen in normaler Schreibweise statt in Großbuchstaben */
-html:root :is(h1, h2, .site-footer-brand) {
+html:root :is(h1, h2, .app-bar-logo, .site-footer-brand) {
   text-transform: none;
 }
 
 /* Wortmarke: LIGA und TIPP in Hanako-Blau statt Orange */
-html:root .hero h1 em,
+html:root :is(.hero h1, .home-hero h1, .app-bar-logo) em,
 html:root .site-footer-brand em,
 html:root #whats-new-title em {
   color: var(--hanako);
