@@ -53,7 +53,7 @@ als `RESEND_RECEIVING_API_KEY` hinterlegt werden. Für das automatische Einricht
 von Webhooks wird Full access benötigt. Ein solcher Schlüssel wird niemals im
 Repository oder Chat hinterlegt.
 
-`list-booking-mail` zeigt ausschließlich die jüngsten Buchungs- und
+`list-booking-mail` zeigt ausschließlich die jüngsten Buchungs-, Einladungs- und
 Stornierungsmails an die konfigurierte Empfangsadresse. Die Ausgabe enthält
 ID, Absender, Betreff und Eingangszeit der Buchungsmails sowie einen Hinweis auf
 Gmails Weiterleitungsbestätigung. Rohinhalte und Bestätigungslinks werden nicht ausgegeben.
@@ -124,6 +124,15 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
   Zeit mit 60 Sekunden Genauigkeit übergeben; überlappende widersprüchliche
   Ereignisse werden in der RPC zur Prüfung zurückgestellt. Empfangszeitpunkt
   und Datum der Weiterleitung ersetzen nie den ursprünglichen Zeitpunkt.
+- Neben Bestätigung und Stornierung wird die deutsche `Match-Einladung`
+  gelesen, die ein als Mitspieler hinzugefügtes Konto erhält. Sie hat weder
+  Kalenderanhang noch Buchungsnummer; der Klicklink „Buchung anzeigen“ wird nicht
+  geöffnet. Platz, Beginn und Dauer identifizieren die Buchung, der einladende
+  Name wird als Buchername übergeben. Aus berechtigten Importwegen gehen
+  Einladungen an `record_court_booking_invitation`
+  (Migration `20261217180000_court_booking_invitations.sql`). Die Funktion
+  markiert die Buchung, bevorzugt ein eindeutiges Training zum gleichen Beginn
+  und nutzt sonst die automatische Liga-/Cup-Zuordnung.
 - Nur die aktuellen deutschen Textformate und Lucky Star werden gelesen.
   HTML-only wird mit `html-to-text` ohne Ausführen von Mailcode dekodiert.
   Mehrere Original-/Kalenderanhänge, unbekannte Formate, uneindeutige

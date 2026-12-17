@@ -1,4 +1,4 @@
-import { parsePlaytomicBookingMail, type BookingMail } from "../_shared/playtomic-booking-mail.ts";
+import { isPlaytomicInvitationSubject, parsePlaytomicBookingMail, type BookingMail } from "../_shared/playtomic-booking-mail.ts";
 import { gmailForwardMarker, outlookFromHeader, readBookingForward } from "./outlook-forward.ts";
 
 type MimeMail = {
@@ -14,6 +14,7 @@ type Dependencies = {
   parseMime: (raw: Uint8Array) => Promise<MimeMail>;
   record: (params: Record<string, unknown>) => Promise<unknown>;
   recordManualConfirmation: (params: Record<string, unknown>) => Promise<unknown>;
+  recordInvitation: (params: Record<string, unknown>) => Promise<unknown>;
   syncRacket?: (matchId: string, actorUserId: string) => Promise<unknown>;
   hasRegisteredEmail?: (emails: string[]) => Promise<boolean>;
   fetch: typeof fetch;
@@ -206,10 +207,13 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       const calendar = calendars.length ? new TextDecoder().decode(bytes(calendars[0].content)) : undefined;
       let params: Record<string, unknown>;
       let cancelled: boolean;
+      let invitation: boolean;
       try {
         const forwarded = !direct ? readBookingForward(mail.text || "") : null;
-        const booking = parsePlaytomicBookingMail({ subject: forwarded?.subject || mail.subject || "",
+        const bookingSubject = forwarded?.subject || mail.subject || "";
+        const booking = parsePlaytomicBookingMail({ subject: bookingSubject,
           text: forwarded?.text || mail.text || "", calendar });
+        invitation = isPlaytomicInvitationSubject(bookingSubject);
         cancelled = booking.state === "cancelled";
         if (manualConfirmation && cancelled) {
           return json({ status: "needs_review", reason: "cancellation_sender" });
@@ -226,13 +230,20 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       if (manualConfirmation) {
         return json({ status: "processed", result: await deps.recordManualConfirmation(params) });
       }
-      const result = await deps.record({
-        ...params, p_cancelled: cancelled,
+      const assignment = {
         p_forwarder_email: redirected ? null : fromAssignmentAlias ? alias.account : sender,
         // An invalid explicit instruction must not fall back to time matching.
         p_match_number: invalidAssignmentReference ? -1 : assignmentReference?.matchNumber ?? null,
         p_season_hint: assignmentReference?.seasonHint ?? null,
-      }) as Record<string, unknown> | null;
+      };
+      // Invitations have no booking ID; the RPC prefers an exactly matching
+      // training before the automatic league/cup assignment.
+      const result = (invitation ? await deps.recordInvitation({
+        p_court_name: params.p_court_name, p_organizer: params.p_organizer,
+        p_starts_at: params.p_starts_at, p_ends_at: params.p_ends_at,
+        p_source_occurred_at: params.p_source_occurred_at, p_source_precision_seconds: params.p_source_precision_seconds,
+        ...assignment,
+      }) : await deps.record({ ...params, p_cancelled: cancelled, ...assignment })) as Record<string, unknown> | null;
       const actorUserId = typeof result?.actorUserId === "string" ? result.actorUserId : null;
       const matchId = typeof result?.matchId === "string" ? result.matchId : null;
       let racket: unknown;

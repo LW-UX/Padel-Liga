@@ -37,6 +37,8 @@ Deno.serve(async request => {
         fetch, parseMime, hasRegisteredEmail,
         record: async params => summarize(params),
         recordManualConfirmation: async params => summarize(params, true),
+        recordInvitation: async params => ({ ...summarize({ ...params, p_cancelled: false }), invitation: true,
+          matchNumber: params.p_match_number }),
       });
       const response = await handler(new Request(request.url, { method: "POST",
         body: JSON.stringify({ type: "email.received", data: { email_id: input.emailId } }) }));
@@ -46,7 +48,7 @@ Deno.serve(async request => {
       const list = await api("/emails/receiving?limit=25");
       const incoming = (list.data || []).filter((mail: any) =>
         [...(mail.to || []), ...(mail.received_for || [])].some((to: string) => to.toLowerCase() === recipient));
-      const mails = incoming.filter((mail: any) => /Buchungsbestätigung|Buchung storniert/i.test(mail.subject || ""))
+      const mails = incoming.filter((mail: any) => /Buchungsbestätigung|Buchung storniert|Match-Einladung/i.test(mail.subject || ""))
         .map((mail: any) => ({ id: mail.id, from: mail.from, subject: mail.subject, receivedAt: mail.created_at }));
       const gmailVerificationReceived = incoming.some((mail: any) =>
         /^(?:forwarding-noreply@google\.com|[^<>]*<forwarding-noreply@google\.com>)$/i.test(mail.from || ""));
@@ -94,6 +96,28 @@ Deno.serve(async request => {
         const mail = await api(`/emails/receiving/${id}`);
         const addresses = [...(mail.to || []), ...(mail.received_for || [])].map((value: string) => value.toLowerCase());
         if (!addresses.includes(recipient)) return respond({ error: "wrong_recipient" }, 400);
+        if (input.mode === "inspect" && /^(?:(?:fwd?|wg):\s*)?Match-Einladung$/i.test(mail.subject || "")) {
+          const { parseMime } = await import("../receive-court-booking/runtime.ts");
+          const url = new URL(mail.raw.download_url);
+          if (url.protocol !== "https:" || url.username || url.password) return respond({ error: "invalid_download" }, 400);
+          const response = await fetch(url.toString(), { redirect: "error", signal: AbortSignal.timeout(15000) });
+          if (!response.ok || Number(response.headers.get("content-length")) > 2097152) return respond({ error: "raw_unavailable" }, 503);
+          const bytes = await response.arrayBuffer();
+          if (bytes.byteLength > 2097152) return respond({ error: "raw_unavailable" }, 503);
+          const mime = await parseMime(bytes);
+          const redact = (value: string) => value
+            .replace(/https?:\/\/[^\s<>"']+/g, value => {
+              try {
+                const url = new URL(value);
+                return /(^|\.)playtomic\.(io|com)$/.test(url.hostname)
+                  ? `${url.hostname}${url.pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>")}` : "<link>";
+              } catch { return "<link>"; }
+            })
+            .replace(/\b(?!no-reply@playtomic\.io\b)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "<mailbox>");
+          mails.push({ id, subject: mime.subject, dmarc: mail.authentication?.dmarc, text: redact(mime.text || "").slice(0, 4500),
+            attachments: mime.attachments?.map(file => file.mimeType) });
+          continue;
+        }
         if (input.mode === "access") {
           const find = (text: string) => [...text.matchAll(/\b(?:Zugang(?:s(?:code|daten))?|Zutritt(?:s(?:code|daten))?|Einlass|Tür(?:code)?|PIN|Code|access|entry|door|QR(?:-Code)?)\b/gi)]
             .slice(0, 30).map(match => text.slice(Math.max(0, match.index - 90), match.index + 180).replace(/\s+/g, " ").trim());

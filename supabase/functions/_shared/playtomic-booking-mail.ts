@@ -70,6 +70,10 @@ function calendarId(calendar: string, booking: BookingMail) {
   return uid[1].toLowerCase();
 }
 
+// Invitations confirm that the league account plays in someone else's booking.
+export const isPlaytomicInvitationSubject = (subject: string) =>
+  normalize(subject).replace(/^(?:(?:fwd?|wg|re|aw):\s*)+/i, "") === "Match-Einladung";
+
 export function parsePlaytomicBookingMail(input: { subject: string; text: string; calendar?: string }): BookingMail {
   const subject = normalize(input.subject).replace(/^(?:(?:fwd?|wg|re|aw):\s*)+/i, "");
   const text = normalize(input.text).replace(/\r\n?/g, "\n").replace(/^[ \t]+/gm, "");
@@ -97,6 +101,18 @@ export function parsePlaytomicBookingMail(input: { subject: string; text: string
     state = "cancelled";
     const match = text.match(/^(.+) hat ein Match von Padel abgebrochen\s*\n+Die Reservierung wurde vom Veranstalter abgesagt und ist nicht mehr verfügbar\.\s*\n+Sport[ \t\n]+Padel\s*\n+Datum und Uhrzeit[ \t\n]+(\d{2}\.\d{2}\.\d{2,4}),\s*(\d{2}:\d{2})\s*\n+Ort[ \t\n]+([^\n]+)\nCourt[ \t\n]+([^\n]+)\nDauer[ \t\n]+(\d+) Minuten\b/m);
     if (!match) throw new Error("Unvollständige Playtomic-Stornierung.");
+    [, organizer, date, time, club, court] = match.map(normalize);
+    date = dateValue(date);
+    duration = Number(match[6]);
+  } else if (subject === "Match-Einladung") {
+    // Sent to an invited player (e.g. the league account) of someone else's
+    // booking. It carries no booking ID; the slot itself identifies it, like
+    // a cancellation. The inviter is only the display name of the booker.
+    state = "confirmed";
+    const invitations = text.match(/^.+ hat dich für ein Spiel von Padel angemeldet\s*$/gm) || [];
+    if (invitations.length !== 1) throw new Error("Unvollständige Playtomic-Einladung.");
+    const match = text.match(/^(.+) hat dich für ein Spiel von Padel angemeldet\s*\n(?:[^\n]*\n){0,8}?Sport[ \t\n]+Padel\s*\n+Datum und Uhrzeit[ \t\n]+(\d{2}\.\d{2}\.\d{2,4}),\s*(\d{2}:\d{2})\s*\n+Ort[ \t\n]+([^\n]+)\nCourt[ \t\n]+([^\n]+)\nDauer[ \t\n]+(\d+) Minuten\b/m);
+    if (!match) throw new Error("Unvollständige Playtomic-Einladung.");
     [, organizer, date, time, club, court] = match.map(normalize);
     date = dateValue(date);
     duration = Number(match[6]);

@@ -9,7 +9,7 @@ const mail = () => ({ from: { address: 'no-reply@playtomic.io' }, date: '2026-10
 
 async function setup(overrides = {}) {
   const { createBookingWebhook } = await modulePromise;
-  const writes = [], manualWrites = [], requests = [];
+  const writes = [], manualWrites = [], invitationWrites = [], requests = [];
   const received = { to: [recipient], from: 'Forwarder <booker@example.com>',
     authentication: { dmarc: 'pass' }, raw: { download_url: 'https://download.example.com/mail' } };
   const config = { apiKey: 'test-key', signingSecret: 'test-secret', recipient, forwarders: ['booker@example.com'] };
@@ -18,6 +18,7 @@ async function setup(overrides = {}) {
     parseMime: async () => mail(),
     record: async params => { writes.push(params); return { status: 'active' }; },
     recordManualConfirmation: async params => { manualWrites.push(params); return { status: 'active' }; },
+    recordInvitation: async params => { invitationWrites.push(params); return { status: 'active' }; },
     fetch: async (url, options) => {
       requests.push({ url, options });
       return new Response(url.startsWith('https://api.resend.com/') ? JSON.stringify(received) : 'raw mail');
@@ -31,7 +32,7 @@ async function setup(overrides = {}) {
     }));
     return { status: response.status, body: await response.json() };
   };
-  return { handler, send, writes, manualWrites, requests, received };
+  return { handler, send, writes, manualWrites, invitationWrites, requests, received };
 }
 
 test('signierter Eingang lädt Mail und schreibt ausschließlich normalisierte RPC-Werte', async () => {
@@ -173,6 +174,29 @@ test('deutscher Outlook-Weiterleitungskopf liefert Originaldatum und minütliche
   assert.equal((await ctx.send()).body.status, 'processed');
   assert.equal(ctx.writes[0].p_source_occurred_at, '2026-10-01T08:56:00.000Z');
   assert.equal(ctx.writes[0].p_source_precision_seconds, 60);
+});
+
+test('weitergeleitete Match-Einladung nutzt den Einladungsimport mit Trainingsvorrang und Partiezuordnung', async () => {
+  const invitation = 'Testperson hat dich für ein Spiel von Padel angemeldet\n\nSport Padel\nDatum und Uhrzeit 23.12.26, 13:00\nOrt Lucky Star Padel @ Das Anders\nCourt Indoor H2 - aktuell ungeheizt\nDauer 60 Minuten';
+  const forwarded = { ...mail(), from: { address: 'booker@example.com' }, subject: 'WG: Match-Einladung',
+    date: '2026-12-17T16:44:00Z', text: `Testsignatur\nVon: Playtomic <no-reply@playtomic.io>\nDatum: Donnerstag, 17. Dezember 2026 um 17:41\nAn: Test <booker@example.com>\nBetreff: Match-Einladung\n\n${invitation}` };
+  const ctx = await setup({ deps: { parseMime: async () => forwarded } });
+  assert.equal((await ctx.send()).body.status, 'processed');
+  assert.equal(ctx.writes.length, 0);
+  assert.deepEqual(ctx.invitationWrites, [{ p_court_name: 'Indoor H2 - aktuell ungeheizt', p_organizer: 'Testperson',
+    p_starts_at: '2026-12-23T12:00:00.000Z', p_ends_at: '2026-12-23T13:00:00.000Z',
+    p_source_occurred_at: '2026-12-17T16:41:00.000Z', p_source_precision_seconds: 60,
+    p_forwarder_email: 'booker@example.com', p_match_number: null, p_season_hint: null }]);
+
+  const instructed = await setup({ deps: { parseMime: async () => ({ ...forwarded, text: `Partie 12 | Winter 2026\n\n${forwarded.text}` }) } });
+  assert.equal((await instructed.send()).body.status, 'processed');
+  assert.equal(instructed.invitationWrites[0].p_match_number, 12);
+
+  const anonymous = await setup({ config: { forwarders: [] }, deps: { parseMime: async () => forwarded,
+    hasRegisteredEmail: async () => false } });
+  assert.equal((await anonymous.send()).body.status, 'processed');
+  assert.equal(anonymous.invitationWrites.length, 0, 'private Absender behalten den manuellen Eingang');
+  assert.equal(anonymous.manualWrites.length, 1);
 });
 
 test('Outlook-Weiterleitung mit englischer Datumsreihenfolge und Partie 5 wird importiert', async (context) => {

@@ -94,3 +94,38 @@ test('eingerückte Original-Buchungsmail mit Trennlinien wird aus Klartext geles
   assert.equal(booking.time, '12:30');
   assert.equal(booking.court, 'Indoor H2');
 });
+
+const invitation = (date = '06.10.26', time = '12:30', court = 'Indoor H2 - aktuell ungeheizt', duration = 60) => ({
+  subject: 'Match-Einladung',
+  text: `[Playtomic]\nTestperson hat dich für ein Spiel von Padel angemeldet\n\nBestätige, dass du spielst, und du kannst die anderen Spieler sehen.\n\nSport Padel\nDatum und Uhrzeit ${date}, ${time}\nOrt Lucky Star Padel @ Das Anders\nCourt ${court}\nDauer ${duration} Minuten\n\nBuchung anzeigen`,
+});
+
+test('Match-Einladung liefert den Slot einer fremden Buchung ohne Buchungsnummer', async () => {
+  const { parsePlaytomicBookingMail: parse, sameBookingSlot } = await modulePromise;
+  const booking = parse(invitation());
+  assert.deepEqual(booking, { state: 'confirmed', club: 'Lucky Star Padel @ Das Anders',
+    court: 'Indoor H2 - aktuell ungeheizt', organizer: 'Testperson', date: '2026-10-06', time: '12:30',
+    duration: 60, timezone: 'Europe/Berlin', providerId: null });
+  assert.equal(sameBookingSlot(booking, parse(cancellation(undefined, undefined, 'Indoor H2 - aktuell ungeheizt'))), true);
+  // Outlook-Weiterleitungsbetreff und HTML-Umwandlung mit getrennten Beschriftungen
+  const html = invitation('23.12.2026', '13:00', 'Indoor H2', 90);
+  assert.deepEqual(parse({ subject: 'WG: Match-Einladung',
+    text: html.text.replace(/^(Sport|Datum und Uhrzeit|Ort|Court|Dauer) /gm, '$1\n').replace(/\n/g, '\r\n') }),
+  { ...parse(html) });
+  assert.equal(parse(html).date, '2026-12-23');
+  assert.equal(parse(html).duration, 90);
+});
+
+test('unvollständige, fremde oder mehrfache Match-Einladungen werden abgewiesen', async () => {
+  const { parsePlaytomicBookingMail: parse } = await modulePromise;
+  const text = invitation().text;
+  for (const message of [
+    { ...invitation(), text: text.replace('Sport Padel', 'Sport Tennis') },
+    { ...invitation(), text: text.replace('Lucky Star', 'Anderer Club') },
+    { ...invitation(), text: text.replace(/^Dauer .*$/m, '') },
+    { ...invitation(), text: text.replace(' hat dich für ein Spiel von Padel angemeldet', ' lädt dich ein') },
+    { ...invitation(), text: `${text}\n\nAndere hat dich für ein Spiel von Padel angemeldet` },
+    { ...invitation(), subject: 'Match-Einladung angenommen' },
+    invitation('31.02.26'), invitation(undefined, '25:00'),
+  ]) assert.throws(() => parse(message));
+});

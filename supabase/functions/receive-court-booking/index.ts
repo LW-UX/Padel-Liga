@@ -15,6 +15,11 @@ Deno.serve(withReceiptStatus(createBookingWebhook(config, {
     if (error) throw new Error("booking_storage_unavailable");
     return data;
   },
+  recordInvitation: async params => {
+    const { data, error } = await admin().rpc("record_court_booking_invitation", params);
+    if (error) throw new Error("booking_storage_unavailable");
+    return data;
+  },
   record: async params => {
     const { data, error } = await admin().rpc("record_court_booking_with_match", params);
     if (error) throw new Error("booking_storage_unavailable");
