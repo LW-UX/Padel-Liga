@@ -200,7 +200,7 @@ html:root .text-link:is(:hover, :focus-visible) {
 html:root .primary-button,
 html:root .danger-button,
 html:root .help-icon,
-html:root .global-actions-toggle-badge,
+html:root .site-nav-badge,
 html:root .auth-task-badge,
 html:root .form-chip:not(.form-training, .form-draw, .form-unfinished),
 html:root .prediction-option.active,

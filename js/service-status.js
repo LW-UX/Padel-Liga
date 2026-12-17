@@ -300,11 +300,20 @@
       if (service.since) facts.push('seit ' + formatMoment(service.since, now));
     }
     if (state === 'degraded') facts.push('Backup-Stand ' + formatMoment(service.backupFetchedAt, now));
-    if (service.parts) {
+    // Versand und Empfang nur aufschlüsseln, wenn E-Mail nicht betriebsbereit ist.
+    if (service.parts && state !== 'operational') {
       facts.push('Versand: ' + (STATES[service.parts.send] || STATES.unknown)
         + ' · Empfang: ' + (STATES[service.parts.receive] || STATES.unknown));
     }
-    if (facts.length) row.appendChild(element('p', 'status-service-facts hint', facts.join(' · ')));
+    // Zusatzinfos als Hinweiskasten in Zustandsfarbe; die Fehlerart steht
+    // hervorgehoben vorn.
+    if (facts.length) {
+      var factBox = element('p', 'status-service-facts status-service-facts--' + state);
+      var lead = (state === 'outage' || state === 'degraded') && service.category ? facts.shift() : null;
+      if (lead) factBox.appendChild(element('strong', '', lead));
+      if (facts.length) factBox.appendChild(document.createTextNode((lead ? ' · ' : '') + facts.join(' · ')));
+      row.appendChild(factBox);
+    }
 
     if (history) {
       var long = history(90), short = long.slice(-30);

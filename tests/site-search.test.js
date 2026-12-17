@@ -162,8 +162,9 @@ test('visitors and all account roles can open search and reveal filters by mouse
   const content = { replaceChildren() {}, contains: () => false, addEventListener() {} };
   const mobileClose = { addEventListener: on('mobile-close') };
   const mobile = { matches: false };
-  let speedDialFocused = false;
-  const speedDial = { matches: () => false, focus: () => { speedDialFocused = true; } };
+  // Mobil liegt der Suchauslöser im Menü-Bereich; Schließen gibt ihm den Fokus zurück.
+  let openerFocused = false;
+  const opener = { matches: () => false, focus: () => { openerFocused = true; } };
   const output = { dataset: {}, contains: () => false, addEventListener: on('output') };
   let runSearch;
   let filterWidth = '';
@@ -208,8 +209,9 @@ test('visitors and all account roles can open search and reveal filters by mouse
   const document = {
     body: { classList: { contains: () => false }, append() {} },
     documentElement: { classList: { contains: () => false } },
+    activeElement: opener,
     querySelector: selector => ({
-      '[data-site-search-open]': button, '[data-global-actions-toggle]': speedDial, 'dialog:modal': otherModal
+      '[data-site-search-open]': button, 'dialog:modal': otherModal
     })[selector] ?? null,
     getElementById: id => id === 'external-game-link' ? { after() {} } : null,
     createElement: () => dialog
@@ -325,7 +327,7 @@ test('visitors and all account roles can open search and reveal filters by mouse
   assert.equal(output.dataset.expanded, 'true');
   listeners.get('mobile-close:click')();
   assert.equal(dialog.open, false);
-  assert.equal(speedDialFocused, true);
+  assert.equal(openerFocused, true);
   listeners.get('button:click')();
 
   session = null;

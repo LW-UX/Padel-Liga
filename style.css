@@ -153,7 +153,7 @@
     /* Auswahlgruppen zeigen die Rückmeldung über ihre eigene Auswahlfläche. */
     @media (prefers-reduced-motion: no-preference) {
       :is(
-        :is(button, a[href]):is(.primary-button, .secondary-button, .danger-button, .global-actions-toggle, .viewer-profile-button, .text-link:not(:where(.inline-link, .player-profile-link))),
+        :is(button, a[href]):is(.primary-button, .secondary-button, .danger-button, .viewer-profile-button, .text-link:not(:where(.inline-link, .player-profile-link))),
         .toggle--sort > button,
         button.ranking-sort-header
       ):where(:not(:disabled, [aria-disabled="true"], :is(.site-nav, .toggle:not(.toggle--sort), .toggle.disabled, .auth-mode-toggle) *)) {
@@ -176,7 +176,7 @@
       }
     }
     @media (prefers-reduced-motion: reduce) {
-      :is(button, a[href]):is(.primary-button, .secondary-button, .danger-button, .global-actions-toggle, .viewer-profile-button):where(:not(:disabled, [aria-disabled="true"], :is(.site-nav, .toggle, .auth-mode-toggle) *)):is(:active, .is-pressing) {
+      :is(button, a[href]):is(.primary-button, .secondary-button, .danger-button, .viewer-profile-button):where(:not(:disabled, [aria-disabled="true"], :is(.site-nav, .toggle, .auth-mode-toggle) *)):is(:active, .is-pressing) {
         box-shadow: inset 0 0 0 2px currentColor;
         transition: none;
       }
@@ -282,12 +282,6 @@
       html:root .text-link:where(:not(.inline-link, .player-profile-link)) {
         transition: opacity 160ms ease, background-size 300ms ease, color 150ms ease,
           scale var(--press-scale-duration, 160ms) ease-out;
-      }
-      @media (max-width: 768px) {
-        html:root .global-actions-list > .text-link.global-action {
-          transition-property: opacity, transform, visibility, scale;
-          transition-duration: 150ms, 180ms, 180ms, var(--press-scale-duration, 160ms);
-        }
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -883,6 +877,21 @@
         max-height: none;
         padding: 1.1rem 1rem;
       }
+      /* Eingeloggt ist das Konto eine Seite im Menü: nicht modal, unter der unteren Leiste und ohne Schließen-Kreuz. */
+      #auth-dialog[data-mobile-page] {
+        position: fixed;
+        z-index: 1100;
+        inset: 0;
+      }
+      #auth-dialog[data-mobile-page] .modal-close-button { display: none; }
+      #auth-dialog[data-mobile-page]:has(#auth-account-view) .dialog-card {
+        padding: calc(1.75rem + env(safe-area-inset-top)) 1rem calc(90px + env(safe-area-inset-bottom));
+      }
+    }
+    html:has(#auth-dialog[data-mobile-page][open]),
+    body:has(#auth-dialog[data-mobile-page][open]) {
+      overflow: hidden;
+      overscroll-behavior: none;
     }
     /* Profil und Partiedetails enthalten selbst Widgets; ihr Außenradius ist deshalb die nächsthöhere Stufe. */
     .player-profile-dialog {
@@ -6123,8 +6132,9 @@
 
     /* Globale Aktionen: Desktop-Zeile, mobil als Speed Dial. */
     .global-actions-list { display: contents; }
-    .global-actions-toggle,
-    .global-actions-dismiss { display: none; }
+    .site-nav-icon,
+    .site-nav-menu,
+    .site-nav-label-short { display: none; }
     .global-action-label,
     .auth-button.is-authenticated .auth-button-label { display: none; }
     .home-hero,
@@ -6202,7 +6212,7 @@
       .app-bar-logo[aria-expanded="true"] .app-bar-logo-indicators .app-bar-logo-chevron {
         inset-inline-start: 0;
       }
-      .app-bar-logo .auth-task-badge { position: static; box-shadow: none; }
+      .app-bar-logo .auth-task-badge { position: static; }
       .app-bar-logo[aria-expanded="true"] [data-open-predictions-count] { visibility: hidden; }
       .app-bar-context [data-open-predictions-count] { pointer-events: none; }
       .site-nav-more-pages,
@@ -6368,7 +6378,7 @@
         display: grid;
         justify-items: start;
         gap: 0.65rem;
-        margin-bottom: calc(var(--section-gap) * 0.6);
+        margin-bottom: 2.5rem;
       }
       .home-hero h1 { margin: 0; }
       main[aria-busy="true"] .initial-section-skeleton,
@@ -6428,9 +6438,6 @@
     }
 
     @media (max-width: 768px) {
-      main { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
-      .global-actions .liga-link-label-desktop { display: none; }
-      .site-nav-start { display: none; }
       .site-footer-line {
         flex-wrap: wrap;
         row-gap: 0.45rem;
@@ -6442,290 +6449,357 @@
         padding-left: 0;
       }
 
-      .context-actions.global-actions {
+      .context-actions.global-actions { display: none; }
+      /* Dachzeile und Wortmarke stehen mobil nur über der Startseite, im Cup über dem Turnierbaum. */
+      body:not(.is-cup-season):has(main > .section.active:not(#start, #tippstart)) .site-header--mobile,
+      body.is-cup-season:has(main > .section.active:not(#partien)) .site-header--mobile { display: none; }
+      body:not(.is-cup-season):has(main > .section.active:not(#start, #tippstart)) main,
+      body.is-cup-season:has(main > .section.active:not(#partien)) main { padding-top: calc(1.75rem + env(safe-area-inset-top)); }
+
+      /* Untere Tab-Leiste: schwebende, einfarbige Pille mit Symbol und kleiner Beschriftung. */
+      .site-app-bar > .site-nav {
         position: fixed;
         z-index: 1200;
-        inset: 0;
-        display: block;
+        top: auto;
+        right: max(12px, env(safe-area-inset-right));
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        left: max(12px, env(safe-area-inset-left));
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 2px;
         width: auto;
-        pointer-events: none;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 5px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-full);
+        background: var(--surface);
+        box-shadow: 0 10px 30px var(--shadow-color);
       }
-      body:has(dialog[open]) .context-actions.global-actions { display: none; }
-      .global-actions-dismiss {
-        position: fixed;
-        z-index: 0;
-        inset: 0;
-        display: block;
-        width: 100%;
-        height: 100%;
-        border: 0;
-        background: var(--shadow-color);
-        cursor: var(--cursor-default);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 160ms ease;
-      }
-      .global-actions.open .global-actions-dismiss {
-        opacity: 1;
-        pointer-events: auto;
-      }
-      .global-actions-list {
-        position: absolute;
-        z-index: 1;
-        right: max(16px, env(safe-area-inset-right));
-        bottom: calc(130px + env(safe-area-inset-bottom) + var(--global-actions-keyboard-offset, 0px));
+      .site-app-bar > .site-nav > a[data-section] {
+        position: relative;
         display: flex;
         flex-direction: column;
-        align-items: flex-end;
-        gap: 10px;
-        max-height: calc(var(--global-actions-viewport-height, 100dvh) - 98px - env(safe-area-inset-bottom));
-        pointer-events: none;
-      }
-      .global-actions-list > * {
-        opacity: 0;
-        transform: translateY(10px) scale(0.96);
-        transform-origin: right bottom;
-        transition: opacity 150ms ease, transform 180ms ease, visibility 180ms,
-          scale var(--press-scale-duration, 160ms) ease-out;
-        visibility: hidden;
-      }
-      .global-actions-list > .global-action {
-        --press-hit-area: calc(-3.1% - 1px) -1px -1px calc(-3.1% - 1px);
-      }
-      .global-actions.open .global-actions-list {
-        pointer-events: auto;
-      }
-      .global-actions.open .global-actions-list > * {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        visibility: visible;
-        transition-delay: var(--global-action-delay, 0ms), var(--global-action-delay, 0ms), var(--global-action-delay, 0ms), 0ms;
-      }
-      .global-actions.open .global-actions-list > :nth-last-child(1) { --global-action-delay: 25ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(2) { --global-action-delay: 50ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(3) { --global-action-delay: 75ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(4) { --global-action-delay: 100ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(5) { --global-action-delay: 125ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(6) { --global-action-delay: 150ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(7) { --global-action-delay: 175ms; }
-      .global-actions.open .global-actions-list > :nth-last-child(8) { --global-action-delay: 200ms; }
-
-      .global-actions .viewer-picker { max-width: calc(100vw - 32px); }
-      .global-actions .viewer-split-button {
-        display: flex;
-        min-height: 44px;
-        min-width: 160px;
-        background: var(--surface);
-        box-shadow: 0 10px 30px var(--shadow-color);
-      }
-      .global-actions .viewer-profile-button {
-        flex-basis: 45px;
-        width: 45px;
-        min-height: 46px;
-      }
-      .global-actions .viewer-combobox { flex: 1; }
-      .global-actions .viewer-split-button .secondary-button {
-        width: 100%;
-        min-height: 44px;
-        min-width: 127px;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-height: 52px;
+        padding: 6px 2px 5px;
+        border-radius: var(--radius-full);
+        font-size: 0.68rem;
         font-weight: 600;
+        line-height: 1.1;
       }
-      .global-actions .viewer-label-full { display: inline; }
-      .global-actions .viewer-label-short { display: none; }
-      .global-actions .viewer-picker--empty .viewer-label-full { display: none; }
-      .global-actions .viewer-picker--empty .viewer-label-short { display: inline; }
-      .global-actions-list:has(.viewer-picker.open) > :not(.viewer-picker) {
+      .site-app-bar > .site-nav > a[data-section][hidden] { display: none; }
+      /* Offene Dialoge decken die Seite ab; bei geöffneter Tastatur gibt die Leiste den Platz frei. Die Kontoseite behält die Leiste. */
+      body:has(dialog[open]:not([data-mobile-page])) .site-app-bar > .site-nav,
+      body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"]), textarea, [contenteditable="true"]):focus) .site-app-bar > .site-nav {
         display: none;
       }
-      .global-actions .viewer-picker.open {
-        display: flex;
-        flex-direction: column-reverse;
-        gap: 8px;
+      .site-nav-icon {
+        display: block;
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
       }
-      .global-actions .viewer-picker.open .viewer-split-button { flex-shrink: 0; }
-      .global-actions .viewer-picker .picker-menu {
-        position: static;
-        width: 100%;
-        max-height: 260px;
-        min-height: 0;
-        overscroll-behavior: contain;
-      }
-      .global-action,
-      .global-actions .auth-button.global-action,
-      .global-actions .auth-button.is-authenticated,
-      .global-actions .auth-button.is-authenticated.secondary-button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 9px;
-        width: auto;
-        min-width: 160px;
-        min-height: 44px;
-        border: 1px solid var(--border);
-        border-radius: var(--button-radius);
-        background: var(--surface);
-        color: var(--text);
-        box-shadow: 0 10px 30px var(--shadow-color);
-        font-family: var(--font-body);
-        font-size: var(--text-sm);
-        font-weight: 600;
-        line-height: 1;
-        padding: 0.65rem 1rem;
-        text-decoration: none;
+      .site-nav-icon--cup,
+      .is-cup-season .site-nav-icon--league { display: none; }
+      .is-cup-season .site-nav-icon--cup { display: block; }
+      .site-nav-label {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .global-action.secondary-button--dropdown { border-radius: var(--dropdown-radius); }
-      .global-actions .auth-button.global-action:not(.is-authenticated) {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: var(--bg);
-      }
-      .global-actions .auth-button.global-action.is-authenticated {
-        border-color: var(--border);
-        background: var(--surface);
-        color: var(--text);
-      }
-      .global-actions .auth-button.global-action.is-auth-pending {
-        justify-content: center;
-        width: 44px;
-        min-width: 44px;
-        padding: 0;
-      }
-      .global-actions .season-picker { display: block; }
-      .global-action-label,
-      .global-actions .auth-button.is-authenticated .auth-button-label { display: inline; }
-      .global-action-icon {
-        display: inline-grid;
+      .site-nav-label-long { display: none; }
+      .site-nav-label-short { display: inline; }
+      .site-nav-badge {
+        position: absolute;
+        top: 2px;
+        left: calc(50% + 5px);
+        display: grid;
         min-width: 18px;
-        place-items: center;
-        color: var(--accent);
-        font-weight: 800;
-      }
-      .global-actions #external-game-link svg,
-      .global-actions .secondary-button--with-icon > svg {
-        width: 20px;
-        height: 20px;
-      }
-      .global-actions .text-link svg { display: block; }
-      .global-actions .auth-user-icon { width: 19px; height: 19px; }
-      .global-actions.has-account-tasks .auth-button {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent), 0 10px 30px var(--shadow-color);
-      }
-      .global-action--live {
-        border-color: var(--negativ);
-        color: var(--negativ);
-      }
-      .global-action--live .global-action-icon { color: currentColor; }
-
-      .global-actions-toggle {
-        position: absolute;
-        z-index: 2;
-        right: max(16px, env(safe-area-inset-right));
-        bottom: calc(64px + env(safe-area-inset-bottom) + var(--global-actions-keyboard-offset, 0px));
-        display: grid;
-        width: 56px;
-        height: 56px;
-        border: 1px solid var(--muted);
-        border-radius: var(--button-radius);
-        background: var(--surface2);
-        color: var(--text);
-        box-shadow: 0 12px 34px var(--shadow-color);
-        cursor: var(--cursor-pointer);
-        padding: 0;
-        place-items: center;
-        pointer-events: auto;
-        transition: border-color 160ms ease, color 160ms ease, transform 160ms ease,
-          scale var(--press-scale-duration, 160ms) ease-out;
-      }
-      .global-actions-toggle:hover,
-      .global-actions-toggle:focus-visible {
-        border-color: var(--accent);
-        color: var(--accent);
-        outline: none;
-      }
-      .global-actions-toggle svg {
-        grid-area: 1 / 1;
-        width: 24px;
-        height: 24px;
-        fill: currentColor;
-        transition: opacity 140ms ease, transform 180ms ease;
-      }
-      .global-actions-toggle-close {
-        fill: none !important;
-        stroke: currentColor;
-        stroke-linecap: round;
-        stroke-width: 2;
-        opacity: 0;
-        transform: rotate(-45deg) scale(0.8);
-      }
-      .global-actions.open .global-actions-toggle-menu {
-        opacity: 0;
-        transform: rotate(45deg) scale(0.8);
-      }
-      .global-actions.open .global-actions-toggle-close {
-        opacity: 1;
-        transform: rotate(0) scale(1);
-      }
-      .global-actions-toggle-badge {
-        position: absolute;
-        top: -5px;
-        right: -5px;
-        display: grid;
-        min-width: 20px;
-        height: 20px;
+        height: 18px;
         border-radius: var(--radius-full);
         background: var(--accent);
         color: var(--bg);
-        box-shadow: 0 0 0 2px var(--bg);
+        box-shadow: 0 0 0 2px var(--surface);
         font-family: var(--font-mono);
-        font-size: 0.68rem;
+        font-size: 0.64rem;
         font-weight: 700;
+        line-height: 1;
         padding: 0 5px;
         place-items: center;
       }
-      .global-actions.open .global-actions-toggle-badge {
-        display: none;
-      }
-      .global-actions.has-account-tasks:not(.has-live) .global-actions-toggle {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent), 0 12px 34px var(--shadow-color);
-      }
-      .global-actions.has-live .global-actions-toggle {
-        border-color: var(--negativ);
-        color: var(--negativ);
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--negativ) 48%, transparent), 0 12px 34px var(--shadow-color);
-      }
-      .global-actions.has-live .global-actions-toggle-badge {
+      .site-nav-badge[hidden] { display: none; }
+      .site-nav-badge.is-live {
+        top: 6px;
+        left: calc(50% + 8px);
+        width: 10px;
+        min-width: 10px;
+        height: 10px;
+        padding: 0;
         background: var(--negativ);
+        animation: live-pulse 1.15s ease-in-out infinite;
+      }
+      main { padding-bottom: 2.5rem; }
+      .site-footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+      /* Mobil steht die Fußzeile nur unter dem Menü; dessen Gruppe „Status und Recht“ ersetzt die Linkzeile. */
+      body:has(.site-menu) .site-footer-links { display: none; }
+      body:has(.site-menu):not(:has(.site-menu.active)) .site-footer { display: none; }
+      body:has(.site-menu):not(:has(.site-menu.active)) main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+
+      /* Menü-Bereich: ganze Seite mit gruppierten Listenzeilen. */
+      .site-menu.active {
+        display: flex;
+        flex-direction: column;
+        gap: 1.6rem;
+      }
+      .site-menu .sh { margin-bottom: 0; }
+      .site-menu [hidden] { display: none !important; }
+      .site-menu-slot { display: contents; }
+      .site-menu-group {
+        display: grid;
+        gap: 0.7rem;
+      }
+      .site-menu-group h3 { margin: 0; }
+      .site-menu-list {
+        display: grid;
+        gap: 2px;
+        overflow: clip;
+        border-radius: var(--container-radius-sm);
+      }
+      .site-menu-list :is(.site-menu-row, .site-menu-slot > :is(a, button):not(.primary-button)),
+      .site-menu-live > button,
+      .site-menu .season-picker > [data-season-toggle] {
+        background: var(--surface);
         color: var(--text);
       }
-
-      .global-actions .season-menu {
-        top: 50%;
-        right: calc(100% + 8px);
-        width: min(140px, calc(100vw - 155px));
-        max-height: min(420px, calc(100vh - 32px));
-        transform: translateY(-50%);
+      .site-menu-list :is(.site-menu-row, .site-menu-slot > :is(a, button)),
+      .site-menu-live > button,
+      .site-menu .season-picker > [data-season-toggle] {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.85rem;
+        width: 100%;
+        min-width: 0;
+        min-height: 56px;
+        margin: 0;
+        padding: 0.75rem 1.1rem;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        font-family: var(--font-body);
+        font-size: var(--text-base);
+        font-weight: 500;
+        line-height: 1.2;
+        text-align: left;
+        text-decoration: none;
+        white-space: nowrap;
       }
+      .site-menu-live > button { border-radius: var(--container-radius-sm); }
+      .site-menu-list :is(.site-menu-row, .site-menu-slot > :is(a, button)):not([target="_blank"])::after,
+      .site-menu-live > button::after {
+        content: "";
+        flex: 0 0 auto;
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-inline: auto 0.2rem;
+        border: solid var(--dim);
+        border-width: 1.5px 1.5px 0 0;
+        transform: rotate(45deg);
+      }
+      .site-menu-list :is(.site-menu-row, .site-menu-slot > :is(a, button)) > svg,
+      .site-menu-live .global-action-icon,
+      .site-menu .season-picker-trophy {
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+      }
+      .site-menu-list :is(.site-menu-row, .site-menu-slot > :is(a, button)) > svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .site-menu-list :is(.site-menu-external, .site-nav-more-external) {
+        display: block;
+        flex-basis: 18px;
+        width: 18px;
+        height: 18px;
+        margin-left: auto;
+        color: var(--dim);
+      }
+      .site-menu .global-action-label,
+      .site-menu .auth-button-label,
+      .site-menu .liga-link-label-mobile { display: inline; }
+      .site-menu .liga-link-label-desktop { display: none; }
+      .site-menu .auth-task-badge {
+        position: static;
+        margin-left: auto;
+        box-shadow: none;
+      }
+      .site-menu .auth-task-badge:not([hidden]) + * { margin-left: 0; }
+      .site-menu .auth-task-badge:not([hidden]) ~ ::after { margin-left: 0.6rem; }
+      .site-menu .auth-button.is-auth-pending .auth-user-icon { opacity: 0.55; }
+      /* Angemeldet ersetzt die Namenszeile den Konto-Button. */
+      .site-menu .auth-button.is-authenticated { display: none; }
+      .site-menu-list .site-menu-row:has(> .site-menu-count:not([hidden]))::after { margin-left: 0.6rem; }
+      .site-menu-list .site-menu-profile {
+        gap: 0.9rem;
+        min-height: 72px;
+        padding-block: 0.85rem;
+      }
+      .site-menu-list .site-menu-profile:disabled { cursor: default; opacity: 1; }
+      .site-menu-list .site-menu-profile:disabled::after { display: none; }
+      .site-menu-avatar {
+        display: grid;
+        flex: 0 0 44px;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        overflow: hidden;
+        border-radius: var(--radius-full);
+        background: var(--bg);
+        font-size: 1.35rem;
+        line-height: 1;
+      }
+      .site-menu-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .site-menu-profile-text {
+        display: grid;
+        gap: 0.2rem;
+        min-width: 0;
+      }
+      .site-menu-profile-text strong {
+        overflow: hidden;
+        font-size: var(--text-base);
+        font-weight: 600;
+        text-overflow: ellipsis;
+      }
+      .site-menu-profile-text span {
+        overflow: hidden;
+        color: var(--dim);
+        font-size: var(--text-sm);
+        font-weight: 400;
+        text-overflow: ellipsis;
+      }
+      .site-menu-live > button {
+        color: var(--negativ);
+        font-weight: 700;
+      }
+      .site-menu-live .global-action-icon {
+        display: inline-grid;
+        place-items: center;
+        color: currentColor;
+      }
+
+      /* Suche wie ein Eingabefeld ganz oben. */
+      .site-menu-search > .site-search-trigger {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.65rem;
+        width: 100%;
+        min-height: 48px;
+        padding: 0.65rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--input-radius);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: var(--text-base);
+        font-weight: 400;
+        text-align: left;
+      }
+      .site-menu-search > .site-search-trigger svg { flex: 0 0 20px; width: 20px; height: 20px; }
+      .site-menu-search > .site-search-trigger kbd { display: none; }
+
+      /* Saison- und Spielerauswahl als Zeilen; ihre Listen schweben unterhalb der Zeile über dem Inhalt.
+         Die Gruppe schneidet deshalb nicht ab, die äußeren Zeilen runden ihre Ecken selbst. */
+      .site-menu-list:has(.season-picker, .viewer-picker) { overflow: visible; }
+      .site-menu-list:has(.season-picker, .viewer-picker) > .site-menu-slot:first-child :is(.viewer-split-button, [data-season-toggle]) {
+        border-top-left-radius: var(--container-radius-sm);
+        border-top-right-radius: var(--container-radius-sm);
+      }
+      .site-menu-list:has(.season-picker, .viewer-picker) > .site-menu-slot:last-child :is(.viewer-split-button, [data-season-toggle]) {
+        border-bottom-left-radius: var(--container-radius-sm);
+        border-bottom-right-radius: var(--container-radius-sm);
+      }
+      .site-menu .season-picker,
+      .site-menu .viewer-picker {
+        display: block;
+        width: 100%;
+        max-width: none;
+      }
+      .site-menu .season-picker > [data-season-toggle] { padding-right: 2.6rem; }
+      .site-menu .season-picker > [data-season-toggle]::after { right: 1.25rem; }
+      .site-menu .viewer-split-button {
+        display: flex;
+        width: 100%;
+        min-height: 56px;
+        border-radius: 0;
+        background: var(--surface);
+        box-shadow: none;
+      }
+      .site-menu .viewer-profile-button {
+        flex: 0 0 56px;
+        width: 56px;
+        min-height: 56px;
+        border: 0;
+        border-radius: 0;
+      }
+      .site-menu .viewer-combobox {
+        flex: 1;
+        border: 0;
+        border-left: 1px solid var(--border);
+        border-radius: 0;
+      }
+      .site-menu .viewer-combobox::after { right: 1.25rem; }
+      .site-menu .viewer-split-button .secondary-button {
+        width: 100%;
+        min-width: 0;
+        min-height: 56px;
+        padding-inline: 1rem 2.6rem;
+        font-size: var(--text-base);
+        font-weight: 500;
+      }
+      .site-menu .viewer-label-full { display: inline; }
+      .site-menu .viewer-label-short { display: none; }
+      .site-menu .viewer-picker--empty .viewer-label-full { display: none; }
+      .site-menu .viewer-picker--empty .viewer-label-short { display: inline; }
+      .site-menu .picker-menu {
+        left: 0;
+        width: auto;
+      }
+      .site-menu .picker-option {
+        padding: 0.7rem 0.8rem;
+        font-size: var(--text-base);
+      }
+      .site-menu .viewer-search-input { font-size: var(--text-base); }
+      .site-menu .picker-search-empty { font-size: var(--text-sm); }
+      .site-menu .season-option-trophy {
+        display: block;
+        flex: 0 0 18px;
+        width: 18px;
+        height: 18px;
+      }
+      .site-menu .season-menu .picker-option { justify-content: flex-start; }
     }
 
-    @media (max-width: 768px) and (max-height: 440px) {
-      .global-actions-list:not(:has(.viewer-picker.open, .season-picker.open)) {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 4px;
-        margin-right: -4px;
-      }
-      .global-actions-list > * { flex-shrink: 0; }
-      .global-actions .viewer-picker.open { flex-shrink: 1; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .global-actions-list > *,
-      .global-actions-dismiss,
-      .global-actions-toggle,
-      .global-actions-toggle svg { transition: none !important; }
+    @media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+      .site-nav-badge.is-live { animation: none; }
     }
 
 #tipp-link { position: relative; }

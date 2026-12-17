@@ -27,6 +27,24 @@
         "import functools,http.server as h;h.ThreadingHTTPServer(('127.0.0.1',8769),functools.partial(h.SimpleHTTPRequestHandler,directory='/private/tmp/claude-502/s/789648694199/scratchpad/site')).serve_forever()"
       ],
       "port": 8769
+    },
+    {
+      "name": "padel-liga-workdir",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-c",
+        "import functools,http.server as h;h.ThreadingHTTPServer((\"127.0.0.1\",8771),functools.partial(h.SimpleHTTPRequestHandler,directory=\"/private/tmp/claude-502/s/990492941713/scratchpad/site\")).serve_forever()"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "padel-liga-repo-root",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-c",
+        "import functools,http.server as h;h.ThreadingHTTPServer(('127.0.0.1',8773),functools.partial(h.SimpleHTTPRequestHandler,directory='/private/tmp/claude-502/s/925939465899/scratchpad/site')).serve_forever()"
+      ],
+      "port": 8773
     }
   ]
 }

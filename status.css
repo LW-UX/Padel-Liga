@@ -52,7 +52,21 @@
   color: var(--text);
 }
 .status-service-titles .hint { margin: 0; }
-.status-service-facts { margin: 0; }
+/* Zusatzinfos nur bei Abweichung: Hinweiskasten in der Farbe des Statuschips. */
+.status-service-facts {
+  --facts-color: var(--border);
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--facts-color) 50%, transparent);
+  border-radius: var(--container-radius-xs);
+  background: color-mix(in srgb, var(--facts-color) 8%, transparent);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.status-service-facts strong { font-weight: 600; }
+.status-service-facts--outage { --facts-color: var(--negativ); }
+.status-service-facts--degraded { --facts-color: var(--gold); }
 .status-service-meta {
   display: flex;
   flex-wrap: wrap;

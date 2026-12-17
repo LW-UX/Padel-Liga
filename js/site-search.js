@@ -21,7 +21,6 @@
   const isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgentData?.platform || navigator.platform);
   button.querySelector('kbd').textContent = isApple ? '⌘ K' : 'Strg K';
   button.setAttribute('aria-keyshortcuts', isApple ? 'Meta+K' : 'Control+K');
-  const mobile = matchMedia('(max-width: 768px)');
   const stackedFilters = matchMedia('(max-width: 768px), (hover: none), (any-pointer: coarse)');
 
   const dialog = document.createElement('dialog');
@@ -797,8 +796,7 @@
       input.focus();
       return;
     }
-    returnFocus = mobile.matches
-      ? document.querySelector('[data-global-actions-toggle]') : document.activeElement;
+    returnFocus = document.activeElement;
     window.PadelGlobalActions?.close();
     filtersRevealed = false;
     syncFilterTray();

@@ -62,10 +62,11 @@ test('pages keep their intended context links and account dialogs group private 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);
     assert.doesNotMatch(source, /name="displayName"/);
-    assert.match(source, /class="account-header"[\s\S]*data-account-player-profile[\s\S]*<div class="site-nav" role="tablist"/);
+    assert.match(source, /<div class="site-nav" role="tablist"[\s\S]*class="account-content">\s*<div class="account-header">[\s\S]*data-account-player-profile/);
     assert.doesNotMatch(source, /data-account-settings\s+aria-expanded/);
+    assert.match(source, /<nav class="account-section-nav site-nav" aria-label="Kontoabschnitte"><\/nav>\s*<div class="account-content">/);
     assert.match(source, /role="tablist"[^>]*>\s*<button[^>]*role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht<\/button>\s*<button[^>]*role="tab" aria-selected="false" aria-controls="account-settings-panel"[^>]*>Einstellungen<\/button>/);
-    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2>Einstellungen<\/h2><\/div>\s*<div class="account-settings">\s*<section class="account-profile-image match-group"[^>]*>\s*<h3[^>]*>Profilbild<\/h3>[\s\S]*data-account-play-time-row[\s\S]*data-account-absences[\s\S]*data-account-settings-message[^>]*><\/div>\s*<div class="auth-form-actions account-settings-footer">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/div>\s*<\/section>/);
+    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2 id="account-settings-title">Einstellungen<\/h2><\/div>\s*<div class="account-settings">\s*<section class="account-profile-image match-group"[^>]*>\s*<h3[^>]*>Profilbild<\/h3>[\s\S]*data-account-play-time-row[\s\S]*data-account-absences[\s\S]*data-account-settings-message[^>]*><\/div>\s*<div class="auth-form-actions account-settings-footer">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/div>\s*<\/section>/);
     assert.match(source, /<dialog class="dialog"[^>]*>\s*<button class="secondary-button modal-close-button"/);
   });
   assert.match(style, /\.modal-close-button \{[\s\S]*position: absolute;[\s\S]*top: \d+px;[\s\S]*right: \d+px;/);
@@ -95,7 +96,7 @@ test('both account dialogs expose one four-group game overview', () => {
     assert.doesNotMatch(source, /Gespielte Spiele/);
     assert.doesNotMatch(source, /id="admin-all-matches"/);
     assert.doesNotMatch(source, /id="training-history"/);
-    assert.match(source, /id="account-games-panel" role="tabpanel"[^>]*>\s*<div class="sh sh-with-control">\s*<h2 class="sh-title-with-help">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
+    assert.match(source, /id="account-games-panel" role="tabpanel"[^>]*>\s*<div class="sh sh-with-control">\s*<h2 class="sh-title-with-help" id="account-games-title">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
     assert.match(source, /class="toggle"[^>]*data-account-result-scope-toggle hidden/);
     assert.match(source, /data-account-result-scope="relevant"[^>]*>Relevant<\/button>/);
     assert.match(source, /data-account-result-scope="all"[^>]*>Alle<\/button>/);
@@ -148,7 +149,7 @@ test('both account dialogs expose one four-group game overview', () => {
   assert.match(accountScript, /state\.resultTaskScope = resultScopeButton\.dataset\.accountResultScope === 'all' \? 'all' : 'relevant'/);
   assert.match(accountScript, /function setTrainingToggleState\(open\)[\s\S]*?aria-expanded[\s\S]*?Training schließen[\s\S]*?group\.inert = !open/);
   assert.match(accountScript, /if \(trainingToggle\.getAttribute\('aria-expanded'\) === 'true'\) closeTrainingForm\(form\);\s*else openNewTrainingForm\(form\);/);
-  assert.match(accountScript, /closeAuthDialog\(\);[\s\S]*window\.PadelLigaOpenPlayerProfile\(playerId, document\.querySelector\('\[data-auth-open\]'\)\)/);
+  assert.match(accountScript, /async function openOwnPlayerProfile\(playerId\) \{[\s\S]*closeAuthDialog\(\);[\s\S]*window\.PadelLigaOpenPlayerProfile\(playerId, [\s\S]*?document\.querySelector\('\[data-auth-open\]'\)\)/);
   assert.match(accountScript, /searchParams\.set\('spielerprofil', playerId\)/);
   assert.match(appScript, /window\.PadelLigaOpenPlayerProfile = openPlayerProfile/);
   assert.match(appScript, /getRequestedPlayerProfileId\(window\.PADEL_PLAYERS \|\| \[\]\)[\s\S]*openPlayerProfile\(requestedPlayerProfile, null, \{ forceModal: true, fromHistory: true \}\)/);

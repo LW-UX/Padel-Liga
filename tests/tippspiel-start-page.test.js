@@ -34,7 +34,7 @@ test('PadelTipp opens on the start page and lists Start first on desktop', () =>
   const navigation = page.match(/<nav class="site-nav"[\s\S]*?<\/nav>/)?.[0] || '';
   assert.match(
     navigation,
-    /class="site-nav-start"[^>]*data-section="tippstart">Start<\/a>[\s\S]*data-section="tippuebersicht">Tipprangliste<\/a>[\s\S]*data-section="tippen">Tippabgabe<\/a>[\s\S]*data-section="tippinfos">Infos<\/a>/
+    /class="site-nav-start"[^>]*data-section="tippstart">[\s\S]*?>Start<\/span><\/a>[\s\S]*data-section="tippuebersicht">[\s\S]*?>Tipprangliste<[\s\S]*data-section="tippen">[\s\S]*?>Tippabgabe<[\s\S]*data-section="tippinfos">[\s\S]*?>Infos<\/span><\/a>/
   );
   assert.doesNotMatch(navigation, /data-tip-nav="tippstart"|>Start<\/button>/);
   assert.match(page, /<section id="tippstart" class="section active">[\s\S]*id="prediction-overview"/);
@@ -244,8 +244,9 @@ test('dashboard uses independent left and right columns and keeps the start page
   assert.doesNotMatch(overviewGridStyle, /grid-template-areas:/);
   assert.match(style, /\.prediction-overview-action \{ order: 1; \}[\s\S]*\.prediction-overview-stand \{ order: 2; \}[\s\S]*\.prediction-overview-latest \{ order: 4; \}[\s\S]*\.prediction-overview-balance \{ order: 5; \}[\s\S]*\.prediction-overview-leaders \{ order: 6; \}/);
   assert.match(style, /\.prediction-overview-grid\.is-guest \.prediction-overview-stand \{ order: 1; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-action \{ order: 2; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-community \{ order: 3; \}[\s\S]*\.prediction-overview-grid\.is-guest \.prediction-overview-leaders \{ order: 4; \}/);
-  assert.match(pageScript, /const sections = \[\s*'tippstart',/);
-  assert.match(decisions, /Startseite steht als nicht eigens beschrifteter erster Bereich davor/);
+  assert.match(pageScript, /const sections = \[\.\.\.document\.querySelectorAll\('nav\.site-nav > a\[data-section\]'\)\]/);
+  assert.match(page, /<nav class="site-nav"[^>]*>\s*<a class="site-nav-start"[^>]*data-section="tippstart"/);
+  assert.match(decisions, /Start, Rangliste, Übersicht, Tippen und Menü/);
 });
 
 test('tipping styles stay a separate stylesheet that only the tipping page loads', () => {

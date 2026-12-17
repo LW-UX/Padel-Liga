@@ -3,6 +3,7 @@
   const AUTH_MAIL_COOLDOWN_MS = 10 * 60 * 1000;
   const AUTH_MAIL_COOLDOWN_KEY = 'padel-auth-mail-sent-at';
   const ACCOUNT_TASK_PROMPT_SESSION_KEY = 'padel-account-task-prompts';
+  const accountDesktop = window.matchMedia('(width > 768px)');
   const initialSearch = String(window.location?.search || '');
   const initialHash = String(window.location?.hash || '');
   const readInitialUrlParam = (source, name) => {
@@ -637,8 +638,84 @@
       button.setAttribute('aria-selected', String(selected));
       button.tabIndex = selected ? 0 : -1;
       const panel = document.getElementById(button.getAttribute('aria-controls'));
-      if (panel) panel.hidden = !selected;
+      if (!panel) continue;
+      panel.hidden = !accountDesktop.matches && !selected;
+      if (accountDesktop.matches) {
+        panel.removeAttribute('role');
+        panel.setAttribute('aria-labelledby', `account-${button.dataset.accountTab}-title`);
+        panel.removeAttribute('tabindex');
+      } else {
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', button.id);
+        panel.tabIndex = 0;
+      }
     }
+  }
+
+  // Desktop-Konto: links unter „Konto“ der Menüpunkt „Profil“, darunter Partienübersicht und Einstellungen als kleine Zwischenüberschriften mit ihren Abschnitten.
+  function renderAccountSectionNav() {
+    const nav = document.querySelector('.account-section-nav');
+    if (!nav || !accountDesktop.matches) return;
+    // Im geöffneten Dialog zählen nur gezeichnete Überschriften; CSS blendet etwa eine leere Verfügbarkeit aus.
+    const visible = heading => heading?.id && !heading.closest('[hidden]')
+      && (!heading.closest('dialog')?.open || heading.getClientRects().length > 0);
+    // Der erste Punkt einer Gruppe springt zu deren Seitenüberschrift, damit „Einstellungen“ beziehungsweise „Partienübersicht“ sichtbar bleibt.
+    const item = (heading, anchor = '') => `<button type="button" data-account-section="${escapeHtml(heading.id)}"${anchor ? ` data-account-anchor="${anchor}"` : ''}>${escapeHtml(heading.textContent.trim())}</button>`;
+    const group = (title, headings, anchor) => `<h3>${escapeHtml(title)}</h3>${headings.map((heading, index) => item(heading, index ? '' : anchor)).join('')}`;
+    const profile = document.getElementById('account-display-name');
+    const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
+    const settings = Array.from(document.querySelectorAll('.account-settings > .match-group h3')).filter(visible);
+    const markup = [
+      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name">Profil</button>` : '',
+      group('Partienübersicht', games, 'account-games-title'),
+      visible(document.getElementById('account-settings-title')) ? group('Einstellungen', settings, 'account-settings-title') : ''
+    ].join('');
+    if (nav.dataset.markup !== markup) {
+      nav.dataset.markup = markup;
+      nav.innerHTML = markup;
+    }
+    syncAccountSectionNav();
+  }
+
+  // Markiert den Abschnitt, der das obere Drittel des Kontos erreicht hat. Ein angeklickter Punkt bleibt markiert, bis wieder selbst gescrollt wird.
+  let pinnedAccountSection = null;
+  function syncAccountSectionNav() {
+    const nav = document.querySelector('.account-section-nav');
+    const scroll = nav?.closest('.dialog-card');
+    if (!scroll || !accountDesktop.matches) return;
+    const buttons = Array.from(nav.querySelectorAll('[data-account-section]'));
+    let current = buttons.find(button => button.dataset.accountSection === pinnedAccountSection) || null;
+    if (!current) {
+      const line = scroll.getBoundingClientRect().top + scroll.clientHeight / 3;
+      current = buttons[0] || null;
+      buttons.forEach(button => {
+        const marker = document.getElementById(button.dataset.accountAnchor || button.dataset.accountSection);
+        if (marker?.getClientRects().length && marker.getBoundingClientRect().top <= line) current = button;
+      });
+      if (buttons.length && scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 2) current = buttons.at(-1);
+      if (scroll.scrollTop <= 1) current = buttons[0] || null;
+    }
+    buttons.forEach(button => {
+      const active = button === current;
+      if (button.classList.contains('active') !== active) button.classList.toggle('active', active);
+      if (active) button.setAttribute('aria-current', 'location');
+      else button.removeAttribute('aria-current');
+    });
+  }
+
+  function scrollToAccountHeading(id, { focus = false, anchor = '' } = {}) {
+    const heading = document.getElementById(id);
+    const scroll = heading?.closest('.dialog-card');
+    if (!scroll || heading.closest('[hidden]')) return;
+    if (focus) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+    const target = document.getElementById(anchor) || heading;
+    scroll.scrollTo({
+      top: scroll.scrollTop + target.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 40,
+      behavior: focus && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant'
+    });
   }
 
   function selectAccountTab(tab) {
@@ -978,6 +1055,58 @@
     button.classList.toggle('primary-button', !isLoggedIn);
     button.setAttribute('aria-label', isLoggedIn ? `Konto von ${displayName} öffnen` : 'Einloggen');
     button.title = isLoggedIn ? displayName : '';
+    renderMenuAccount(taskCount);
+  }
+
+  // Mobil ist das Konto Teil des Menüs: Name, Partienübersicht, E-Mails (Admins) und Einstellungen stehen dort als eigene Zeilen.
+  function renderMenuAccount(taskCount = 0) {
+    const isLoggedIn = Boolean(state.session?.user);
+    const playerId = isPlayerAccount() ? state.profile?.player_id || '' : '';
+    const profileRow = document.querySelector('[data-menu-account-profile]');
+    if (profileRow) {
+      profileRow.hidden = !isLoggedIn;
+      profileRow.disabled = !playerId;
+      profileRow.setAttribute('aria-label', playerId ? `Spielerprofil von ${getProfileDisplayName()} öffnen` : getProfileDisplayName());
+      profileRow.querySelector('[data-menu-account-name]').textContent = isLoggedIn ? getProfileDisplayName() : '';
+      profileRow.querySelector('[data-menu-account-email]').textContent = state.session?.user?.email || '';
+      const image = profileRow.querySelector('[data-menu-account-image]');
+      const emoji = profileRow.querySelector('[data-menu-account-emoji]');
+      const profileEmoji = (window.PADEL_PLAYERS || []).find(player => player.id === playerId)?.profileEmoji;
+      emoji.textContent = ['👨', '👩'].includes(profileEmoji) ? profileEmoji : '👤';
+      if (playerId && window.PadelPlayerImages) {
+        if (image.dataset.playerImage !== playerId) {
+          image.dataset.playerImage = playerId;
+          image.dataset.playerImageVariant = 'profile';
+        }
+        window.PadelPlayerImages.apply(profileRow);
+      } else {
+        delete image.dataset.playerImage;
+        image.removeAttribute('src');
+        image.hidden = true;
+      }
+      emoji.hidden = !image.hidden;
+    }
+    document.querySelectorAll('[data-menu-account-tab]').forEach(row => { row.hidden = !isLoggedIn; });
+    const invitesRow = document.querySelector('[data-menu-account-invites]');
+    if (invitesRow) invitesRow.hidden = !isLoggedIn || state.profile?.app_role !== 'admin';
+    const count = document.querySelector('[data-menu-account-count]');
+    if (count) {
+      count.textContent = taskCount || '';
+      count.hidden = !isLoggedIn || !taskCount;
+    }
+  }
+
+  async function openOwnPlayerProfile(playerId) {
+    if (!playerId) return;
+    closeAuthDialog();
+    if (typeof window.PadelLigaOpenPlayerProfile === 'function') {
+      await window.PadelLigaOpenPlayerProfile(playerId, document.querySelector('[data-menu-account-profile]:not([hidden])') || document.querySelector('[data-auth-open]'));
+    } else {
+      const seasonId = window.PadelSeasonRouting?.getRequestedSeasonId();
+      const ligaUrl = window.PadelSeasonRouting?.getSeasonUrl(seasonId, 'league') || new URL('../', window.location.href);
+      ligaUrl.searchParams.set('spielerprofil', playerId);
+      window.location.assign(ligaUrl);
+    }
   }
 
   function renderAuthState() {
@@ -992,6 +1121,7 @@
     const isLoggedIn = Boolean(state.session?.user);
     const isConfirmingLink = Boolean(state.confirmationUrl);
     const isSettingPassword = isLoggedIn && ['invite', 'recovery', 'change'].includes(state.passwordFlow);
+    const wasAccountHidden = accountView.hidden;
     const displayName = getProfileDisplayName();
     guestView.hidden = isLoggedIn || isConfirmingLink;
     accountView.hidden = !isLoggedIn || isSettingPassword || isConfirmingLink;
@@ -1105,6 +1235,12 @@
       }
     }
     renderPlayerAbsences();
+    renderAccountSectionNav();
+    syncAccountPresentation();
+    if (accountDesktop.matches && dialog?.open && wasAccountHidden && !accountView.hidden) {
+      if (getAccountTab() === 'settings') scrollToAccountHeading('account-settings-title');
+      else dialog.querySelector('.dialog-card').scrollTop = 0;
+    }
   }
 
   function renderBrandingPreview() {
@@ -1499,7 +1635,7 @@
     target.innerHTML = groupedItems
       .filter(group => group.items.length || (group.key !== 'review' && group.key !== 'past'))
       .map(group => `<section class="match-group" data-result-task-group="${group.key}">
-          <h3><span>${escapeHtml(group.label)}</span></h3>
+          <h3 id="account-games-${group.key}-title"><span>${escapeHtml(group.label)}</span></h3>
           ${group.items.length
             ? `<div class="account-task-list">${group.items.map(item => item.kind === 'training'
                 ? renderTrainingTaskCard(item.task, item.index)
@@ -1520,6 +1656,7 @@
       target.innerHTML = state.playerToolsLoading
         ? '<div class="hint" role="status">Partien werden geladen …</div>'
         : '<div class="hint" role="status">Partien konnten nicht geladen werden. <button class="text-link" type="button" data-account-tasks-retry>Erneut versuchen</button></div>';
+      renderAccountSectionNav();
       return;
     }
     target?.setAttribute('aria-busy', 'false');
@@ -1527,6 +1664,7 @@
     const groups = getPlayerResultTaskGroups(getVisibleResultTasks(), Date.now(), isAdmin);
     const visibleTrainingTasks = state.trainingTasks.filter(isTrainingTaskVisible);
     renderResultTaskGroups(document.getElementById('result-task-list'), groups, visibleTrainingTasks);
+    renderAccountSectionNav();
     visibleTrainingTasks.forEach(task => {
       if (isScheduledTrainingTask(task)) {
         const form = document.querySelector(`[data-training-scheduled="${CSS.escape(String(task.session_id))}"]`);
@@ -2904,13 +3042,42 @@
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
   }
 
+  // Mobil erscheint das eingeloggte Konto als eigene Seite unter der unteren Leiste: nicht modal und ohne Schließen-Kreuz.
+  // Login, Passwortmaske und Bestätigung bleiben Dialoge.
+  let accountPresentationSwitches = 0;
+  function isAccountPagePresentation() {
+    return !accountDesktop.matches && !document.getElementById('auth-account-view')?.hidden;
+  }
+
+  function showAuthDialog(dialog) {
+    const asPage = isAccountPagePresentation();
+    dialog.toggleAttribute('data-mobile-page', asPage);
+    if (asPage) dialog.show();
+    else dialog.showModal();
+  }
+
+  function syncAccountPresentation() {
+    const dialog = document.getElementById('auth-dialog');
+    if (!dialog?.open || isAccountPagePresentation() === dialog.hasAttribute('data-mobile-page')) return;
+    // Der Wechsel zwischen Seite und Dialog ist kein Schließen; das close-Ereignis darf den Kontozustand nicht zurücksetzen.
+    accountPresentationSwitches++;
+    dialog.close();
+    showAuthDialog(dialog);
+  }
+
   function openAuthDialog({ tab } = {}) {
     const dialog = document.getElementById('auth-dialog');
+    const wasOpen = dialog.open;
     if (tab) selectAccountTab(tab);
     renderAuthState();
     updateAuthMailCooldown();
     setAuthMessage(state.authMode === 'signup' ? 'Die Registrierung ist nur mit einer freigegebenen Firmen-E-Mail möglich.' : '');
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) showAuthDialog(dialog);
+    if (accountDesktop.matches && (!wasOpen || tab) && !document.getElementById('auth-account-view').hidden) {
+      if (getAccountTab() === 'settings') scrollToAccountHeading('account-settings-title');
+      else dialog.querySelector('.dialog-card').scrollTop = 0;
+      renderPlayerAbsences();
+    }
     void loadHallAccessCodes();
     void init().then(() => {
       void loadCourtAccessHealth();
@@ -3406,7 +3573,10 @@
       clearAbsenceView(section);
       playerAbsences = { userId, playerId, entries: [], loading: false, loaded: false, saving: false };
     }
-    if (getAccountTab() === 'settings' && !playerAbsences.loaded && !playerAbsences.loading
+    const settingsVisible = accountDesktop.matches
+      ? Boolean(section.closest('dialog[open]') && !section.closest('[hidden]'))
+      : getAccountTab() === 'settings';
+    if (settingsVisible && !playerAbsences.loaded && !playerAbsences.loading
       && section.querySelector('[data-absence-retry]').hidden) void loadPlayerAbsences(section);
   }
 
@@ -4533,6 +4703,23 @@ Dein Hanako-Leben-Squad`;
   }
 
   function bindEvents() {
+    const accountScroll = document.querySelector('#auth-dialog .dialog-card');
+    accountScroll?.addEventListener('scroll', syncAccountSectionNav, { passive: true });
+    ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(type => accountScroll?.addEventListener(type, event => {
+      if (type === 'pointerdown' && event.target.closest('.account-section-nav')) return;
+      if (type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) return;
+      pinnedAccountSection = null;
+    }, { passive: true }));
+    accountDesktop.addEventListener('change', () => {
+      renderAccountTabs();
+      renderAccountSectionNav();
+      renderPlayerAbsences();
+      syncAccountPresentation();
+      const dialog = document.getElementById('auth-dialog');
+      if (!dialog?.open || document.getElementById('auth-account-view').hidden) return;
+      if (accountDesktop.matches && getAccountTab() === 'settings') scrollToAccountHeading('account-settings-title');
+      else dialog.querySelector('.dialog-card').scrollTop = 0;
+    });
     document.addEventListener('pointerover', event => {
       const trigger = event.target.closest('.hall-code-help, .account-booking-help > .help-icon');
       if (trigger && event.pointerType === 'mouse') positionAccountHelpPopover(trigger.nextElementSibling);
@@ -4611,6 +4798,19 @@ Dein Hanako-Leben-Squad`;
         renderCourtBookingInbox();
         return;
       }
+      const menuAccountTab = event.target.closest('[data-menu-account-tab]');
+      if (menuAccountTab) {
+        openAuthDialog({ tab: menuAccountTab.dataset.menuAccountTab });
+        return;
+      }
+      if (event.target.closest('[data-menu-account-invites]')) {
+        await openPlayerInviteDialog();
+        return;
+      }
+      if (event.target.closest('[data-menu-account-profile]')) {
+        await openOwnPlayerProfile(isPlayerAccount() ? state.profile?.player_id : '');
+        return;
+      }
       const open = event.target.closest('[data-auth-open]');
       if (open) {
         event.preventDefault();
@@ -4685,6 +4885,16 @@ Dein Hanako-Leben-Squad`;
         selectAccountTab(accountTab.dataset.accountTab);
         return;
       }
+      const accountSection = event.target.closest('[data-account-section]');
+      if (accountSection) {
+        const id = accountSection.dataset.accountSection;
+        if (id !== 'account-display-name') state.accountTab = id.startsWith('account-games-') ? 'games' : 'settings';
+        pinnedAccountSection = id;
+        syncAccountSectionNav();
+        scrollToAccountHeading(id, { focus: true, anchor: accountSection.dataset.accountAnchor });
+        if (state.accountTab === 'games') maybeShowAccountTaskPrompt();
+        return;
+      }
       const absenceAction = event.target.closest('[data-absence-add], [data-absence-edit], [data-absence-cancel], [data-absence-delete], [data-absence-retry]');
       if (absenceAction) {
         const section = absenceAction.closest('[data-account-absences]');
@@ -4731,17 +4941,7 @@ Dein Hanako-Leben-Squad`;
       }
       const playerProfileButton = event.target.closest('[data-account-player-profile]');
       if (playerProfileButton) {
-        const playerId = playerProfileButton.dataset.playerId || state.profile?.player_id;
-        if (!playerId) return;
-        closeAuthDialog();
-        if (typeof window.PadelLigaOpenPlayerProfile === 'function') {
-          await window.PadelLigaOpenPlayerProfile(playerId, document.querySelector('[data-auth-open]'));
-        } else {
-          const seasonId = window.PadelSeasonRouting?.getRequestedSeasonId();
-          const ligaUrl = window.PadelSeasonRouting?.getSeasonUrl(seasonId, 'league') || new URL('../', window.location.href);
-          ligaUrl.searchParams.set('spielerprofil', playerId);
-          window.location.assign(ligaUrl);
-        }
+        await openOwnPlayerProfile(playerProfileButton.dataset.playerId || state.profile?.player_id);
         return;
       }
       if (event.target.closest('[data-auth-logout]')) {
@@ -5089,6 +5289,27 @@ Dein Hanako-Leben-Squad`;
     document.getElementById('auth-dialog')?.addEventListener('click', event => {
       if (event.target === event.currentTarget) closeAuthDialog();
     });
+    // Ein Tab der unteren Leiste verlässt die Kontoseite. Erst nach deren Zurück-Schritt wechselt die Navigation
+    // den Bereich, damit der Zurück-Schritt nicht den neuen Bereich zurücknimmt. Der darunterliegende Bereich bleibt dabei stehen.
+    document.addEventListener('click', event => {
+      const dialog = document.getElementById('auth-dialog');
+      if (!dialog?.open || !dialog.hasAttribute('data-mobile-page')) return;
+      const tab = event.target.closest('nav.site-nav > a[data-section]');
+      if (!tab || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const leavesHistoryEntry = Boolean(window.history.state?.mobileDialogPage);
+      let done = false;
+      const navigate = () => {
+        if (done) return;
+        done = true;
+        if (!document.getElementById(tab.dataset.section)?.classList.contains('active')) tab.click();
+      };
+      closeAuthDialog();
+      if (!leavesHistoryEntry) return navigate();
+      window.addEventListener('popstate', () => setTimeout(navigate), { once: true });
+      setTimeout(navigate, 600);
+    }, true);
     document.getElementById('account-task-prompt-dialog')?.addEventListener('click', event => {
       if (event.target === event.currentTarget) {
         event.currentTarget.close();
@@ -5103,6 +5324,10 @@ Dein Hanako-Leben-Squad`;
       window.setTimeout(maybeShowAccountTaskPrompt, 0);
     }, true);
     document.getElementById('auth-dialog')?.addEventListener('close', event => {
+      if (accountPresentationSwitches) {
+        accountPresentationSwitches--;
+        return;
+      }
       event.currentTarget.querySelectorAll('.account-booking-help-panel:popover-open').forEach(panel => {
         panel.hidePopover();
       });

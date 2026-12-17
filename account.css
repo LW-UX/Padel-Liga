@@ -39,6 +39,9 @@
       box-shadow: 0 0 0 2px var(--bg);
       font-family: var(--font-mono);
       font-size: 0.66rem;
+      font-weight: 700;
+      line-height: normal;
+      letter-spacing: normal;
     }
     .auth-mode-toggle {
       display: grid;
@@ -230,6 +233,55 @@
     .account-header > div { min-width: 0; }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .account-header h2 { margin-bottom: 0.1rem; }
+    .account-section-nav { display: none; }
+    @media (width > 768px) {
+      /* Links das Kontomenü, rechts der Inhalt in der früheren Breite; eine Linie setzt das Menü ab. */
+      #auth-dialog:has(#auth-account-view:not([hidden])) { --dialog-width: 900px; }
+      #auth-account-view > .site-nav[role="tablist"] { display: none; }
+      .account-layout {
+        display: grid;
+        grid-template-columns: 13rem minmax(0, 1fr);
+        align-items: stretch;
+      }
+      .account-content {
+        min-width: 0;
+        padding-left: 1.75rem;
+        border-left: 1px solid var(--border);
+      }
+      .account-section-nav.site-nav {
+        position: sticky;
+        top: 0;
+        z-index: auto;
+        display: flex;
+        flex-direction: column;
+        align-self: start;
+        gap: 2px;
+        width: auto;
+        max-width: none;
+        max-height: min(calc(100vh - 112px), 852px);
+        margin: 0;
+        padding: 0 1.75rem 0 0;
+        overflow-y: auto;
+        background: transparent;
+      }
+      .account-section-nav.site-nav > button {
+        padding: 0.5rem 0.75rem;
+        text-align: left;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .account-section-nav > h3 {
+        margin: 1.25rem 0 0.35rem;
+        padding-inline: 0.75rem;
+      }
+      /* first-of-type statt first-child: Die Auswahlanimation setzt kurz eine Markierungsebene vor die erste Überschrift. */
+      .account-section-nav > h3:first-of-type { margin-top: 0; }
+      /* Profil, Partienübersicht und Einstellungen sind Seitenabschnitte: Sie stehen weiter auseinander als Überschrift und erster Unterabschnitt. */
+      .account-content #account-settings-panel { margin-block-start: calc(var(--section-gap) + 2rem); }
+      /* Profil, Partienübersicht und Einstellungen sind eigene Seitenabschnitte und stehen gleich weit auseinander. */
+      .account-content > .account-header { margin-bottom: calc(var(--section-gap) + 2rem); }
+      .account-content .account-settings-actions { flex-wrap: wrap; }
+    }
     #auth-account-view > .site-nav {
       position: relative;
       z-index: auto;
@@ -1241,9 +1293,11 @@
       .auth-task-badge { position: unset; }
       .tipp-invitation-card { padding: 2.25rem 1.25rem 1.25rem; }
       .account-auth-message { bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 32px); }
-      .account-header { flex-wrap: wrap; gap: 12px; }
-      .account-header-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
-      .account-header h2 { font-size: 1.65rem; }
+      /* Auf der Kontoseite steht die Meldung über der unteren Leiste. */
+      #auth-dialog[data-mobile-page] .account-auth-message { bottom: calc(80px + env(safe-area-inset-bottom)); }
+      /* Mobil führt das Menü zu Partienübersicht, Einstellungen, Profil und E-Mails; Kopf und Tabs entfallen. */
+      #auth-account-view .account-header,
+      #auth-account-view > .site-nav[role="tablist"] { display: none; }
       .account-settings-actions { flex: 1 1 auto; }
       .account-settings-actions .secondary-button { flex: 1 1 0; }
       .profile-image-editor-actions .secondary-button,

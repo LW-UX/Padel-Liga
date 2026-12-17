@@ -68,10 +68,10 @@ test('season changes and cross-page links use the shared short-path routing', ()
   assert.match(tipPage, /PadelSeasonRouting\.getSeasonUrl\(selected\.id, 'league'\)/);
 });
 
-test('season buttons use the full name on desktop and a short label on mobile', () => {
+test('season buttons use the full name on desktop and in the mobile menu', () => {
   const navigation = fs.readFileSync(path.join(root, 'js/site-navigation.js'), 'utf8');
   const routing = fs.readFileSync(path.join(root, 'js/season-routing.js'), 'utf8');
-  assert.match(routing, /label\.textContent = season\.shortLabel \|\| season\.label/);
+  assert.match(routing, /label\.textContent = season\.label \|\| season\.shortLabel/);
   assert.match(navigation, /routing\.setSeasonPickerLabel\(selectedSeason\)/);
   assert.match(navigation, /if \(desktop\.matches && selectedSeason\) seasonLabel\.textContent = selectedSeason\.label/);
   assert.match(navigation, /querySelector\('\.season-option-label'\)\.textContent = season\.label/);

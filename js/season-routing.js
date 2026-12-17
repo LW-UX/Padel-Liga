@@ -26,7 +26,15 @@
   const SECTION_PATHS = Object.freeze({ start: '', rangliste: 'rangliste', partien: 'partien', rechner: 'rechner', verlauf: 'statistik', infos: 'infos', menu: 'menue' });
   const TIP_SECTION_PATHS = Object.freeze({ tippstart: '', tippuebersicht: 'rangliste', tipptabelle: 'uebersicht', tippen: 'tippabgabe', tippinfos: 'infos', tippmenu: 'menue' });
 
+  // Der Menü-Bereich ersetzt nur bis 768 Pixel Breite die globalen Aktionen; breite Ansichten zeigen die Startseite.
   function getRequestedSection(area = 'league') {
+    const section = getRequestedSectionFromUrl(area);
+    const desktop = window.matchMedia?.('(width > 768px)')?.matches;
+    if (desktop && ['menu', 'tippmenu'].includes(section)) return area === 'tipp' ? 'tippstart' : 'start';
+    return section;
+  }
+
+  function getRequestedSectionFromUrl(area) {
     const paths = area === 'tipp' ? TIP_SECTION_PATHS : SECTION_PATHS;
     const requested = new URLSearchParams(window.location.search).get('bereich');
     if (Object.hasOwn(paths, requested)) return requested;
@@ -85,7 +93,8 @@
 
   function setSeasonPickerLabel(season) {
     const label = document.getElementById?.('season-picker-label');
-    if (label && season) label.textContent = season.shortLabel || season.label;
+    // Seit die mobile Saisonwahl eine volle Menüzeile ist, zeigt sie wie der Desktop den vollständigen Namen.
+    if (label && season) label.textContent = season.label || season.shortLabel;
   }
 
   function usesQueryRoutes(url) {

@@ -1055,11 +1055,11 @@ function applySeasonMetadata() {
   }
   window.PadelSiteNavigation?.setLeagueLogo(cupSeason);
   document.querySelectorAll('nav [data-section]').forEach(button => {
-    button.hidden = (cupSeason && !['partien', 'infos'].includes(button.dataset.section))
+    button.hidden = (cupSeason && !['partien', 'infos', 'menu'].includes(button.dataset.section))
       || (button.dataset.section === 'rechner' && calculatorUnavailable);
   });
   document.querySelectorAll('main > .section').forEach(section => {
-    section.hidden = (cupSeason && !['partien', 'infos'].includes(section.id))
+    section.hidden = (cupSeason && !['partien', 'infos', 'menu'].includes(section.id))
       || (section.id === 'rechner' && calculatorUnavailable);
   });
 
@@ -1069,7 +1069,8 @@ function applySeasonMetadata() {
 
   const matchesNavButton = document.getElementById('partien-nav-button');
   const matchesTitle = document.getElementById('partien-title');
-  if (matchesNavButton) matchesNavButton.textContent = cupSeason ? 'Turnierbaum' : 'Partien';
+  const matchesNavLabel = matchesNavButton?.querySelector('.site-nav-label') || matchesNavButton;
+  if (matchesNavLabel) matchesNavLabel.textContent = cupSeason ? 'Turnierbaum' : 'Partien';
   if (matchesTitle) matchesTitle.textContent = cupSeason ? 'Turnierbaum' : 'Partien';
 
   const viewerPicker = document.getElementById('viewer-picker');
@@ -1407,13 +1408,7 @@ function selectViewer(id) {
   updateChartViewerFocus();
   invalidateSections(['start', 'rangliste', 'partien', 'rechner', 'verlauf']);
   renderActiveSection();
-  if (restoreToggleFocus) {
-    if (isMobileViewport() && picker.closest('[data-global-actions]')) {
-      window.PadelGlobalActions?.close({ restoreFocus: true });
-    } else {
-      picker.querySelector('[data-viewer-toggle]')?.focus({ preventScroll: true });
-    }
-  }
+  if (restoreToggleFocus) picker.querySelector('[data-viewer-toggle]')?.focus({ preventScroll: true });
 }
 
 function updateViewerProfileImage(playerId = '', profileEmoji = '👤') {
@@ -3631,10 +3626,7 @@ function finalizePlayerProfileClose({ restoreFocus = true } = {}) {
   updatePlayerProfileRankingHighlights();
   const status = document.getElementById('player-profile-panel-status');
   if (status) status.textContent = '';
-  const profileReturnTarget = playerProfileLastTrigger?.closest?.('[inert]')
-    ? document.querySelector('[data-global-actions-toggle]')
-    : playerProfileLastTrigger;
-  if (restoreFocus) profileReturnTarget?.focus?.({ preventScroll: true });
+  if (restoreFocus) playerProfileLastTrigger?.focus?.({ preventScroll: true });
 }
 
 function closePlayerProfile(options = {}) {
@@ -3808,6 +3800,12 @@ document.addEventListener('click', event => {
   if (navControl) {
     if (navControl.matches('a') && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     event.preventDefault();
+    const tabTarget = navControl.closest('nav.site-nav') ? navControl.dataset.section : null;
+    if (tabTarget && isMobileViewport() && document.getElementById(tabTarget)?.classList.contains('active')) {
+      // Wie in Apps führt erneutes Antippen des aktiven Tabs an den Anfang des Bereichs.
+      window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      return;
+    }
     nav(navControl.dataset.navTarget || navControl.dataset.section, navControl.matches('nav [data-section]') ? navControl : null);
     return;
   }
@@ -4280,7 +4278,7 @@ function rememberSectionHistory() {
 }
 
 function updateSectionLinks() {
-  document.querySelectorAll('nav.site-nav a[data-section]').forEach(link => {
+  document.querySelectorAll('nav a[data-section]').forEach(link => {
     link.href = window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, link.dataset.section).href;
   });
 }
@@ -4296,7 +4294,7 @@ function syncSectionWithHistory() {
   }
 }
 
-function nav(id, el, { updateUrl = true } = {}) {
+function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
   const target = document.getElementById(id);
   if (!target || target.hidden) return;
   const previousSection = document.querySelector('main > .section.active')?.id;
@@ -4319,7 +4317,7 @@ function nav(id, el, { updateUrl = true } = {}) {
   target.classList.add('active');
   const activeButton = el || document.querySelector(`nav [data-section="${id}"]`);
   if (activeButton) activeButton.classList.add('active');
-  document.querySelectorAll('nav.site-nav a[data-section]').forEach(link => {
+  document.querySelectorAll('nav a[data-section]').forEach(link => {
     if (link.dataset.section === id) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -4327,7 +4325,7 @@ function nav(id, el, { updateUrl = true } = {}) {
     const url = window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, id, { preserveSearch: true, preserveHash: id === 'infos' });
     window.PadelSeasonRouting.ensureDocumentBase(url);
     rememberSectionHistory();
-    const method = previousSection === id || leavesDetail ? 'replaceState' : 'pushState';
+    const method = previousSection === id || leavesDetail || replaceHistory ? 'replaceState' : 'pushState';
     window.history[method]({ leagueSection: id }, '', url);
   }
   renderActiveSection();
@@ -4401,7 +4399,9 @@ window.PadelLigaOpenLiveTicker = openLiveTicker;
 window.PadelLigaCloseLiveTicker = closeLiveTicker;
 
 function isNavigationPinned() {
-  const navigation = document.querySelector(isMobileViewport() ? '.site-nav' : '.site-app-bar');
+  // Mobil liegt die Navigation unten; ein Bereichswechsel beginnt dort am Inhaltsanfang, sobald darunter gescrollt ist.
+  if (isMobileViewport()) return window.scrollY > (document.querySelector('.site-header')?.offsetHeight || 0);
+  const navigation = document.querySelector('.site-app-bar');
   return Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
 }
 
@@ -9882,6 +9882,10 @@ mobileViewportQuery.addEventListener?.('change', () => {
   invalidateSections(['rangliste']);
   if (renderedSections.has('verlauf') && isAllTimeStatistics()) renderAllTimeRanking();
   renderActiveSection();
+  // Den Menü-Bereich gibt es nur mobil; breite Ansichten zeigen stattdessen die Startseite.
+  if (!mobileViewportQuery.matches && document.getElementById('menu')?.classList.contains('active')) {
+    nav(document.body.classList.contains('is-cup-season') ? 'partien' : 'start', null, { replaceHistory: true });
+  }
 });
 
 document.querySelectorAll('.played-match-list').forEach(matchList => {
@@ -9893,13 +9897,11 @@ document.querySelectorAll('.played-match-list').forEach(matchList => {
   });
 });
 
-// Mobil per horizontalem Wischen zwischen den Hauptbereichen wechseln.
+// Mobil per horizontalem Wischen zwischen den Bereichen der unteren Leiste einschließlich Menü wechseln.
 function getSwipeableSections() {
-  const sections = [...document.querySelectorAll('nav.site-nav [data-section]')]
-    .filter(button => !button.hidden && button.dataset.section !== 'start')
-    .map(button => button.dataset.section);
-  if (!document.body.classList.contains('is-cup-season')) sections.unshift('start');
-  return sections;
+  return [...document.querySelectorAll('nav.site-nav > a[data-section]')]
+    .filter(link => !link.hidden && link.getClientRects().length)
+    .map(link => link.dataset.section);
 }
 
 window.PadelSwipeGesture?.attach(document.querySelector('main'), {

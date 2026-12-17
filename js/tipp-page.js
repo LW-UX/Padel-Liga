@@ -118,20 +118,23 @@
 
   function showSection(id) {
     closePredictionTableHelp();
-    // Wie auf der Ligaseite bleibt eine bereits oben angeheftete Navigation stehen.
+    // Wie auf der Ligaseite beginnt ein Bereich am Inhaltsanfang, sobald die Seite darunter gescrollt ist.
     const mobile = window.matchMedia('(max-width: 768px)').matches;
-    const navigation = document.querySelector(mobile ? 'nav.site-nav' : '.site-app-bar');
-    const navigationPinned = Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
+    const headerHeight = document.querySelector('.site-header')?.offsetHeight || 0;
+    const navigation = document.querySelector('.site-app-bar');
+    const navigationPinned = mobile
+      ? window.scrollY > headerHeight
+      : Boolean(navigation) && navigation.getBoundingClientRect().top <= 1;
     if (id !== 'tippen' && ligaDetailFrame.element) closeLigaDetail();
     document.querySelectorAll('main > .section').forEach(section => section.classList.toggle('active', section.id === id));
-    document.querySelectorAll('nav.site-nav a[data-section]').forEach(link => {
+    document.querySelectorAll('nav a[data-section]').forEach(link => {
       const active = link.dataset.section === id;
       link.classList.toggle('active', active);
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
     if (navigationPinned) window.scrollTo({
-      top: mobile ? document.querySelector('.site-header')?.offsetHeight || 0 : 0,
+      top: mobile ? headerHeight : 0,
       behavior: 'instant'
     });
     window.PadelTippspiel?.onSectionShown?.(id);
@@ -224,10 +227,22 @@
   function bindNavigation(selected) {
     const routing = window.PadelSeasonRouting;
     const sectionUrl = (id, options) => routing.getSectionUrl(selected.id, id, { area: 'tipp', ...options });
-    const links = document.querySelectorAll('nav.site-nav a[data-section]');
+    const links = document.querySelectorAll('nav a[data-section]');
     links.forEach(link => { link.href = sectionUrl(link.dataset.section).href; });
     document.querySelectorAll('a[data-tip-nav="tippstart"]').forEach(link => {
       link.href = sectionUrl('tippstart').href;
+    });
+
+    const mobileViewportQuery = window.matchMedia('(max-width: 768px)');
+    // Den Menü-Bereich gibt es nur mobil; breite Ansichten zeigen stattdessen die Startseite.
+    mobileViewportQuery.addEventListener?.('change', () => {
+      if (mobileViewportQuery.matches || !document.getElementById('tippmenu')?.classList.contains('active')) return;
+      const url = sectionUrl('tippstart', { preserveSearch: true });
+      if (url.protocol !== 'file:') {
+        routing.ensureDocumentBase(url);
+        window.history.replaceState(window.history.state, '', url.href);
+      }
+      showSection('tippstart');
     });
 
     function navigate(id) {
@@ -246,12 +261,19 @@
     }
 
     document.addEventListener('click', event => {
-      const control = event.target.closest('nav.site-nav a[data-section], [data-tip-nav]');
+      const control = event.target.closest('nav a[data-section], [data-tip-nav]');
       if (!control || event.defaultPrevented || event.button !== 0
         || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const id = control.dataset.section || control.dataset.tipNav;
       if (!document.getElementById(id)) return;
       event.preventDefault();
+      if (control.closest('nav.site-nav') && mobileViewportQuery.matches
+        && document.getElementById(id).classList.contains('active')) {
+        // Erneutes Antippen des aktiven Tabs führt an den Anfang des Bereichs.
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: 0, behavior: reduce ? 'instant' : 'smooth' });
+        return;
+      }
       navigate(id);
     });
     window.addEventListener('popstate', () => {
@@ -264,15 +286,13 @@
         requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'instant' }));
       }
     });
-    // Mobil per horizontalem Wischen zwischen den Bereichen wechseln, wie auf der Ligaseite.
-    const mobileViewportQuery = window.matchMedia('(max-width: 768px)');
+    // Mobil per horizontalem Wischen zwischen den Bereichen der unteren Leiste einschließlich Menü wechseln.
     window.PadelSwipeGesture?.attach(document.querySelector('main'), {
       enabled: () => mobileViewportQuery.matches,
       onSwipe: step => {
-        const sections = [
-          'tippstart',
-          ...[...links].filter(link => !link.hidden && link.dataset.section !== 'tippstart').map(link => link.dataset.section)
-        ];
+        const sections = [...document.querySelectorAll('nav.site-nav > a[data-section]')]
+          .filter(link => !link.hidden && link.getClientRects().length)
+          .map(link => link.dataset.section);
         const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
         const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
         if (!targetId) return;

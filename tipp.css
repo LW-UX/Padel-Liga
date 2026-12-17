@@ -889,9 +889,6 @@
       /* Mobil behalten Bonus-Auswahlen die allgemeinen Maße der Spielerauswahl. */
       .prediction-bonus-picker .secondary-button { min-width: 90px; }
       .prediction-bonus-picker-menu { width: min(260px, calc(100vw - 1.5rem)); }
-      /* Die Tipp-Menüpunkte sind länger und passen mobil sonst nicht nebeneinander. */
-      .tip-page .site-nav { gap: 4px; }
-      .tip-page .site-nav a[data-section] { font-size: 0.72rem; }
     }
 
     /* Leere abgeschlossene Saison: Hinweis und Wege mittig im Container bis zum Viewport-Ende. */

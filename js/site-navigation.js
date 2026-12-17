@@ -17,7 +17,7 @@
   const moreMenu = document.getElementById('site-nav-more-menu');
   const morePages = moreMenu.querySelector('.site-nav-more-pages');
   const viewerPicker = document.getElementById('viewer-picker');
-  const websitePickers = [seasonPicker, viewerPicker].filter(Boolean).map(picker => ({
+  const websitePickers = [viewerPicker, seasonPicker].filter(Boolean).map(picker => ({
     picker,
     list: picker.querySelector('.picker-menu')
   }));
@@ -25,6 +25,8 @@
   const links = [...nav.querySelectorAll('[data-section]')];
   const moreLinks = ['infos', 'tippinfos', 'rechner']
     .map(section => links.find(link => link.dataset.section === section)).filter(Boolean);
+  const menuTab = nav.querySelector('.site-nav-menu');
+  const menuSlot = name => document.querySelector(`[data-menu-slot="${name}"]`);
   const cupTrophy = '<path d="M7 3h10v6c0 3-2 5-5 6-3-1-5-3-5-6V3ZM7 5H3v2c0 3 2 5 5 5m9-7h4v2c0 3-2 5-5 5m-4 3v5m-5 1h10"/><path d="m12 6 .8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z"/>';
   const leagueTrophy = `
     <g stroke-width="1.1">
@@ -240,6 +242,29 @@
     moreToggle.classList.toggle('active', active);
   }
 
+  // Mobil stehen die Bereiche außerhalb der unteren Leiste im Menü; im Cup bleibt Infos in der Leiste.
+  function isMenuPage(link) {
+    return moreLinks.includes(link) && !(cup && link.dataset.section === 'infos');
+  }
+
+  // Die mobile Kontoseite gehört zum Menü; solange sie offen ist, markiert die Leiste „Menü“ statt des Bereichs darunter.
+  const accountDialog = document.getElementById('auth-dialog');
+  let accountPageMarked = false;
+  function syncMenuTab() {
+    if (!menuTab) return;
+    const activeId = main.querySelector(':scope > .section.active')?.id;
+    const activeLink = links.find(link => link.dataset.section === activeId);
+    const accountPage = !desktop.matches && Boolean(accountDialog?.open && accountDialog.hasAttribute('data-mobile-page'));
+    if (accountPage !== accountPageMarked) {
+      accountPageMarked = accountPage;
+      links.forEach(link => {
+        if (link !== menuTab) link.classList.toggle('active', !accountPage && link.dataset.section === activeId);
+      });
+    }
+    const inMenu = !desktop.matches && (accountPage || activeLink === menuTab || Boolean(activeLink && isMenuPage(activeLink)));
+    if (menuTab.classList.contains('active') !== inMenu) menuTab.classList.toggle('active', inMenu);
+  }
+
   function syncDesktopMenus() {
     closeMoreMenu();
     closeWebsiteMenu();
@@ -248,12 +273,17 @@
       morePages.append(...moreLinks, gameLink);
       websiteControls.append(...websitePickers.map(({ picker }) => picker));
     } else {
-      links.forEach(link => nav.insertBefore(link, moreToggle));
+      links.forEach(link => {
+        if (isMenuPage(link)) menuSlot(link.dataset.section === 'rechner' ? 'rechner' : 'infos')?.append(link);
+        else nav.insertBefore(link, moreToggle);
+      });
+      menuSlot('game')?.append(gameLink);
       websitePickers.forEach(({ list }) => {
         ['top', 'left', 'width', 'max-height'].forEach(property => list.style.removeProperty(property));
       });
     }
     syncMoreSelection();
+    syncMenuTab();
   }
 
   const closeMoreMenu = bindDesktopMenu(moreToggle, moreMenu, { onOpen: positionMoreMenu });
@@ -263,6 +293,10 @@
     hasOpenSelection: () => websitePickers.some(({ picker }) => picker.classList.contains('open'))
   });
 
+  main.querySelectorAll(':scope > .section').forEach(section => new MutationObserver(syncMenuTab)
+    .observe(section, { attributes: true, attributeFilter: ['class'] }));
+  if (accountDialog) new MutationObserver(syncMenuTab)
+    .observe(accountDialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] });
   const moreSelectionObserver = new MutationObserver(syncMoreSelection);
   moreLinks.forEach(link => moreSelectionObserver.observe(link, {
     attributes: true, attributeFilter: ['aria-current', 'hidden']
@@ -280,13 +314,26 @@
     link.href = routing.getSectionUrl(selected?.id, link.dataset.section, { area }).href;
   });
 
+  // Mobil steht der Seitenkopf nur über der Startseite; der angeforderte Bereich ist deshalb schon vor dem Laden aktiv.
+  function prepareMobileLoading() {
+    const requested = routing.getRequestedSection(area);
+    const sectionId = cup && !['infos', 'menu'].includes(requested) ? 'partien' : requested;
+    if (cup) document.body.classList.add('is-cup-season');
+    if (!document.getElementById(sectionId)) return;
+    main.querySelectorAll(':scope > .section').forEach(section => {
+      section.classList.toggle('active', section.id === sectionId);
+    });
+    links.forEach(link => link.classList.toggle('active', link.dataset.section === sectionId));
+  }
+
   function prepareDesktopLoading() {
-    if (!desktop.matches) return;
+    if (!desktop.matches) return prepareMobileLoading();
     const requested = routing.getRequestedSection(area);
     const sectionId = cup && requested !== 'infos' ? 'partien' : requested;
     if (cup) {
       links.forEach(link => { link.hidden = !['partien', 'infos'].includes(link.dataset.section); });
-      document.getElementById('partien-nav-button').textContent = 'Turnierbaum';
+      document.body.classList.add('is-cup-season');
+      document.querySelector('#partien-nav-button .site-nav-label').textContent = 'Turnierbaum';
       document.getElementById('partien-title').textContent = 'Turnierbaum';
       document.getElementById('viewer-picker').hidden = true;
     }

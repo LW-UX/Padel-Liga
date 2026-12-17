@@ -49,6 +49,9 @@
     link.title = count ? label : 'PadelTipp';
     if (menuHint) menuHint.textContent = count ? `Menü öffnen · ${description}` : 'Menü öffnen';
     if (menuToggle) menuToggle.title = description || 'Menü öffnen';
+    if (typeof CustomEvent === 'function') {
+      window.dispatchEvent?.(new CustomEvent('padel:open-predictions-count', { detail: { count } }));
+    }
   }
 
   async function refresh() {
