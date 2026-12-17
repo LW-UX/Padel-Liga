@@ -17,8 +17,14 @@ type Dependencies = {
   recordInvitation: (params: Record<string, unknown>) => Promise<unknown>;
   syncRacket?: (matchId: string, actorUserId: string) => Promise<unknown>;
   hasRegisteredEmail?: (emails: string[]) => Promise<boolean>;
+  notifyReview?: (review: BookingMailReview) => Promise<void>;
   fetch: typeof fetch;
 };
+export type BookingMailReview = { emailId: string; reason: string; sender: string; subject: string; receivedAt: string | null };
+type ReviewContext = { emailId?: string; sender?: string; subject?: string; receivedAt?: string | null; authenticated?: boolean };
+// Only authenticated mails that look like Playtomic booking mails notify the
+// admins. Spam to the public receiving address must not trigger notices.
+const reviewSubject = /Buchungsbestätigung|Buchung storniert|Match-Einladung|Playtomic/i;
 const MAX_BYTES = 2 * 1024 * 1024;
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -117,7 +123,27 @@ export function withReceiptStatus(handler: (request: Request) => Promise<Respons
 }
 
 export function createBookingWebhook(config: Config, deps: Dependencies) {
+  const processMail = createBookingProcessor(config, deps);
   return async (request: Request): Promise<Response> => {
+    const context: ReviewContext = {};
+    const response = await processMail(request, context);
+    if (!deps.notifyReview || response.status !== 200 || !context.emailId || !context.authenticated
+      || !reviewSubject.test(context.subject || "")) return response;
+    try {
+      const body = await response.clone().json();
+      const reason = body?.status === "needs_review" ? String(body.reason || "unknown")
+        : body?.status === "processed" && body.result?.status === "needs_review" ? "booking_conflict" : null;
+      if (reason && /^[a-z_]{1,40}$/.test(reason)) {
+        await deps.notifyReview({ emailId: context.emailId, reason, sender: context.sender || "",
+          subject: context.subject || "", receivedAt: context.receivedAt || null });
+      }
+    } catch { /* A notice never changes the webhook answer or causes retries. */ }
+    return response;
+  };
+}
+
+function createBookingProcessor(config: Config, deps: Dependencies) {
+  return async (request: Request, context: ReviewContext): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
     if (!config.apiKey || !config.signingSecret || !config.recipient) {
       return json({ error: "not_configured" }, 503);
@@ -148,6 +174,9 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
         return json({ status: "ignored", reason: "recipient" });
       }
       const sender = address(received.from || "");
+      Object.assign(context, { emailId: id, sender, authenticated: !!sender && received.authentication?.dmarc === "pass",
+        subject: typeof received.subject === "string" ? received.subject.slice(0, 200) : "",
+        receivedAt: typeof received.created_at === "string" ? received.created_at : null });
       if (!sender || received.authentication?.dmarc !== "pass") {
         return json({ status: "needs_review", reason: "sender_authentication" });
       }
@@ -201,10 +230,13 @@ export function createBookingWebhook(config: Config, deps: Dependencies) {
       if (originals.length === 1) mail = await deps.parseMime(bytes(originals[0].content));
       const direct = address(mail.from?.address || "") === "no-reply@playtomic.io";
       if (originals.length && !direct) return json({ status: "needs_review", reason: "original_sender" });
-      const calendars = mail.attachments?.filter(file => /\.ics$/i.test(file.filename || "")
-        || /^(text\/calendar|application\/ics)$/i.test(file.mimeType || "")) || [];
+      // Gmail forwards the inline calendar part and calendar.ics side by side.
+      // Byte-identical copies are one calendar; differing ones need review.
+      const calendars = [...new Set((mail.attachments?.filter(file => /\.ics$/i.test(file.filename || "")
+        || /^(text\/calendar|application\/ics)$/i.test(file.mimeType || "")) || [])
+        .map(file => new TextDecoder().decode(bytes(file.content))))];
       if (calendars.length > 1) return json({ status: "needs_review", reason: "multiple_calendars" });
-      const calendar = calendars.length ? new TextDecoder().decode(bytes(calendars[0].content)) : undefined;
+      const calendar = calendars[0];
       let params: Record<string, unknown>;
       let cancelled: boolean;
       let invitation: boolean;

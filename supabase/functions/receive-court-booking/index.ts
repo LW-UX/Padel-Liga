@@ -1,6 +1,7 @@
 import { Webhook } from "npm:svix@2.9.1";
 import { createBookingWebhook, withReceiptStatus } from "./handler.ts";
 import { admin, config, hasRegisteredEmail, parseMime } from "./runtime.ts";
+import { renderBookingMailReview } from "./review-notice.ts";
 
 Deno.serve(withReceiptStatus(createBookingWebhook(config, {
   verify: (body, headers, secret) => {
@@ -10,6 +11,27 @@ Deno.serve(withReceiptStatus(createBookingWebhook(config, {
   parseMime,
   fetch,
   hasRegisteredEmail,
+  // One notice per mail to the confirmed admins, at most ten per day.
+  notifyReview: async review => {
+    const sendKey = Deno.env.get("RESEND_API_KEY");
+    if (!sendKey) return;
+    const { data, error } = await admin().rpc("record_booking_mail_review", { p_email_id: review.emailId, p_reason: review.reason });
+    if (error) throw new Error("review_unavailable");
+    const recipients = (data || []).map((row: { recipient_email: string }) => row.recipient_email).filter(Boolean);
+    if (!recipients.length) return;
+    const mail = renderBookingMailReview(review);
+    for (const [index, recipient] of recipients.entries()) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${sendKey}`,
+          "Idempotency-Key": `booking-mail-review-${review.emailId}-${index}` },
+        body: JSON.stringify({ from: Deno.env.get("NOTIFICATION_FROM") || "PadelLiga <noreply@padelliga.envidual.com>",
+          to: [recipient], ...mail }),
+        signal: AbortSignal.timeout(10000),
+      });
+      await response.body?.cancel();
+    }
+  },
   recordManualConfirmation: async params => {
     const { data, error } = await admin().rpc("record_manual_court_booking_confirmation", params);
     if (error) throw new Error("booking_storage_unavailable");

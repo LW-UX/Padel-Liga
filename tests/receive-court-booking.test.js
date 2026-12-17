@@ -199,6 +199,33 @@ test('weitergeleitete Match-Einladung nutzt den Einladungsimport mit Trainingsvo
   assert.equal(anonymous.manualWrites.length, 1);
 });
 
+test('Gmail-Weiterleitung mit identischem eingebettetem und angehängtem Kalender liefert die Buchungsnummer', async () => {
+  const ics = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:00000000-0000-0000-0000-0000000000aa@playtomic.io\r\nDTSTART:20261006T103000Z\r\nDTEND:20261006T113000Z\r\nDTSTAMP:20261001T085540Z\r\nLOCATION:Lucky Star Padel @ Das Anders\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+  const withCalendars = attachments => async () => ({ ...mail(), attachments });
+  const ctx = await setup({ deps: { parseMime: withCalendars([{ mimeType: 'text/calendar', content: ics },
+    { filename: 'calendar.ics', mimeType: 'application/ics', content: new TextEncoder().encode(ics) }]) } });
+  assert.equal((await ctx.send()).body.status, 'processed');
+  assert.equal(ctx.writes[0].p_provider_booking_id, '00000000-0000-0000-0000-0000000000aa');
+
+  const differing = await setup({ deps: { parseMime: withCalendars([{ mimeType: 'text/calendar', content: ics },
+    { filename: 'calendar.ics', mimeType: 'application/ics', content: ics.replace('0000000000aa', '0000000000bb') }]) } });
+  assert.deepEqual((await differing.send()).body, { status: 'needs_review', reason: 'multiple_calendars' });
+  assert.equal(differing.writes.length, 0);
+});
+
+test('Gmail-Weiterleitungskopf ohne Komma und ohne „Uhr“ liefert die Originalzeit', async () => {
+  const forwarded = { ...mail(), from: { address: 'booker@example.com' }, subject: 'Fwd: Playtomic - Buchungsbestätigung / Ticket',
+    date: '2026-12-17T17:19:00Z', text: `------- Weitergeleitete Nachricht ------\nVon: Playtomic <no-reply@playtomic.io>\nDatum: Do. 17. Dez. 2026 um 17:41\nBetreff: Playtomic - Buchungsbestätigung / Ticket\nAn: <booker@example.com>\n\n\n[image: Playtomic]\nBuchungsbestätigung / Ticket ${text}` };
+  const ctx = await setup({ deps: { parseMime: async () => forwarded } });
+  assert.equal((await ctx.send()).body.status, 'processed');
+  assert.equal(ctx.writes[0].p_source_occurred_at, '2026-12-17T16:41:00.000Z');
+  assert.equal(ctx.writes[0].p_source_precision_seconds, 60);
+  for (const date of ['Fr. 17. Dez. 2026 um 17:41', 'Do 17. Dez. 2026 um 17:41 Uhr extra']) {
+    const wrong = await setup({ deps: { parseMime: async () => ({ ...forwarded, text: forwarded.text.replace('Do. 17. Dez. 2026 um 17:41', date) }) } });
+    assert.equal((await wrong.send()).body.status, 'needs_review');
+  }
+});
+
 test('Outlook-Weiterleitung mit englischer Datumsreihenfolge und Partie 5 wird importiert', async (context) => {
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-20T07:55:00Z') });
   const forwarded = { ...mail(), from: { address: 'booker@example.com' },
@@ -434,4 +461,35 @@ test('eine Kontofreigabe ersetzt weder Playtomic-Mailformat noch die explizite U
   ctx.received.from = 'no-reply@playtomic.io';
   assert.equal((await ctx.send()).body.reason, 'sender_authentication');
   assert.equal(ctx.writes.length, 0);
+});
+
+test('zurückgestellte Playtomic-Mails echter Absender lösen genau einen Admin-Hinweis aus', async () => {
+  const notices = [];
+  const notifyReview = async review => { notices.push(review); };
+  const unknownFormat = async () => ({ ...mail(), subject: 'Playtomic - Buchungsbestätigung / Ticket', text: 'Unbekannt' });
+  const ctx = await setup({ deps: { notifyReview, parseMime: unknownFormat } });
+  Object.assign(ctx.received, { subject: 'Fwd: Playtomic - Buchungsbestätigung / Ticket', created_at: '2026-12-17T17:19:29Z' });
+  assert.deepEqual((await ctx.send()).body, { status: 'needs_review', reason: 'mail_format_or_original_date' });
+  assert.deepEqual(notices, [{ emailId: id, reason: 'mail_format_or_original_date', sender: 'booker@example.com',
+    subject: 'Fwd: Playtomic - Buchungsbestätigung / Ticket', receivedAt: '2026-12-17T17:19:29Z' }]);
+
+  // Widerspruch in der Datenbank zählt ebenfalls; ein Fehler beim Hinweis ändert die Antwort nicht.
+  const conflict = await setup({ deps: { notifyReview: async () => { throw new Error('mail down'); },
+    record: async () => ({ status: 'needs_review' }) } });
+  conflict.received.subject = 'Playtomic - Buchungsbestätigung / Ticket';
+  const answer = await conflict.send();
+  assert.equal(answer.status, 200);
+  assert.equal(answer.body.result.status, 'needs_review');
+
+  const flagged = [];
+  for (const change of [received => { received.authentication.dmarc = 'fail'; received.subject = 'Playtomic'; },
+    received => { received.subject = 'Gewinnspiel'; }]) {
+    const other = await setup({ deps: { notifyReview: async review => flagged.push(review), parseMime: unknownFormat } });
+    change(other.received);
+    await other.send();
+  }
+  const fine = await setup({ deps: { notifyReview: async review => flagged.push(review) } });
+  fine.received.subject = 'Playtomic - Buchungsbestätigung / Ticket';
+  assert.equal((await fine.send()).body.status, 'processed');
+  assert.deepEqual(flagged, [], 'kein Hinweis bei Spam, fremden Betreffen oder erfolgreichem Import');
 });

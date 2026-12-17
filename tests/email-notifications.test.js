@@ -337,6 +337,10 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
     renderCourtAvailabilityAlert: () => ({}),
     countMailResults,
     runHallCodeMail: async () => ({ claimed: 0, sent: 0, failed: 0 }),
+    resolveMissingBookingIds: async () => ({ checked: 0, resolved: 0 }),
+    readPlaytomicActivity: async () => '',
+    currentPlaytomicCookie: async () => undefined,
+    playtomicSessionStore: () => ({}),
     async fetch(url, options) {
       requests.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
       return Response.json({ id: `mail-${requests.length}` });
@@ -347,7 +351,7 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
     method: 'POST', headers: { Authorization: 'Bearer https://example.invalid/' },
   }));
   assert.deepEqual(await response.json(), {
-    claimed: 3, sent: 2, failed: 0, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {}, courtOutlookAlerts: {},
+    claimed: 3, sent: 2, failed: 0, providerLookup: { checked: 0, resolved: 0 }, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {}, courtOutlookAlerts: {},
     courtAvailabilityAlerts: {},
   });
   assert.deepEqual(dispatchStatus, [{ p_sent: 2, p_failed: 0 }], 'each run stamps the mail status once');

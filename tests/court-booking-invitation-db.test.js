@@ -24,7 +24,7 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
       '20261111140000_training_court_bookings.sql', '20261113140000_auto_assign_league_court_bookings.sql',
       '20261209110000_lucky_star_court_names.sql', '20261209120000_manual_court_booking_confirmations.sql',
       '20261209130000_auto_assign_private_training_bookings.sql', '20261209140000_training_participant_court_bookings.sql',
-      '20261217180000_court_booking_invitations.sql']) await db.exec(migration(name));
+      '20261217180000_court_booking_invitations.sql', '20261217190000_court_booking_fill_provider_id.sql', '20261217200000_court_booking_provider_lookup.sql']) await db.exec(migration(name));
     await db.exec(`set request.jwt.claim.role = 'service_role';
       set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
       insert into auth.users values ('00000000-0000-0000-0000-000000000001', 'p1@example.com', now());
@@ -98,11 +98,54 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
     assert.equal(instructed.assignment, 'assigned');
     assert.deepEqual(await booking(instructed.bookingId), { match_id: match26, training_session_id: null, league_account_invited: true });
 
+    // Eine spätere, ältere Bestätigung desselben Slots trägt die fehlende Nummer nach.
+    const confirm = (id, start, cancelled = false) => db.query(`select public.record_court_booking_with_match($1, null, 'H1', 'Privat',
+      $2, $2::timestamptz + interval '60 minutes', $3, '2026-12-17T16:41:00Z', 60, null, null, null) as value`, [id, start, cancelled]);
+    const providerId = async id => (await db.query('select provider_booking_id from private.court_bookings where id = $1', [id])).rows[0].provider_booking_id;
+    assert.equal((await confirm('confirmation-id', '2099-12-20T11:30:00Z')).rows[0].value.bookingId, trainingFirst.bookingId);
+    assert.equal(await providerId(trainingFirst.bookingId), 'confirmation-id');
+    assert.equal((await booking(trainingFirst.bookingId)).training_session_id, 201, 'Zuordnung bleibt bestehen');
+    assert.equal((await confirm('other-id', '2099-12-20T11:30:00Z')).rows[0].value.status, 'needs_review', 'eine vorhandene Nummer wird nicht ersetzt');
+    assert.equal(await providerId(trainingFirst.bookingId), 'confirmation-id');
+
+    // Nachtragen aus der Playtomic-Übersicht: nur verknüpfte Hallenbuchungen ohne Nummer, einmal je 30 Minuten.
+    const claimLookup = async () => (await db.query('select * from public.claim_court_bookings_for_provider_lookup(10)')).rows;
+    // Gesucht wird nur in den nächsten sieben Tagen.
+    await db.query(`update private.court_bookings set starts_at = date_trunc('hour', now()) + interval '2 days',
+      ends_at = date_trunc('hour', now()) + interval '2 days 1 hour' where id = $1`, [secondCourt.bookingId]);
+    await db.query(`update private.court_bookings set starts_at = date_trunc('hour', now()) + interval '2 days',
+      ends_at = date_trunc('hour', now()) + interval '2 days 1 hour', court_name = 'H3' where id = $1`, [ambiguous.bookingId]);
+    const due = await claimLookup();
+    assert.ok(due.some(row => Number(row.booking_id) === secondCourt.bookingId));
+    assert.ok(!due.some(row => Number(row.booking_id) === trainingFirst.bookingId), 'Buchung mit Nummer wird nicht gesucht');
+    assert.ok(!due.some(row => Number(row.booking_id) === ambiguous.bookingId), 'unverknüpfte Buchung wird nicht gesucht');
+    assert.deepEqual(await claimLookup(), [], 'erneuter Versuch erst nach 30 Minuten');
+    const slot = due.find(row => Number(row.booking_id) === secondCourt.bookingId);
+    const store = (providerId, court = slot.court_name) => db.query(`select public.store_court_booking_provider_id($1, $2, $3, $4, $5) as value`,
+      [slot.booking_id, providerId, court, slot.starts_at, slot.ends_at]).then(result => result.rows[0].value);
+    assert.equal(await store('confirmation-id'), false, 'nur gültige Nummern');
+    assert.equal(await store('00000000-0000-4000-8000-000000000001', 'H3'), false, 'Platz muss exakt passen');
+    assert.equal(await store('00000000-0000-4000-8000-000000000001'), true);
+    assert.equal(await store('00000000-0000-4000-8000-000000000002'), false, 'vorhandene Nummer bleibt');
+
+    // Admin-Hinweise: einmal je Mail.
+    await db.exec(`update public.profiles set app_role = 'admin' where player_id = 'p1'`);
+    const review = async emailId => (await db.query('select * from public.record_booking_mail_review($1, $2)',
+      [emailId, 'multiple_calendars'])).rows;
+    assert.deepEqual(await review('00000000-0000-4000-8000-0000000000a1'), [{ recipient_email: 'p1@example.com' }]);
+    assert.deepEqual(await review('00000000-0000-4000-8000-0000000000a1'), []);
+
     for (const role of ['anon', 'authenticated']) {
       const { rows } = await db.query(`select has_function_privilege($1,
         'public.record_court_booking_invitation(text,text,timestamptz,timestamptz,timestamptz,integer,text,integer,text)',
         'execute') as allowed`, [role]);
       assert.equal(rows[0].allowed, false);
+      for (const signature of ['public.claim_court_bookings_for_provider_lookup(integer)',
+        'public.store_court_booking_provider_id(bigint,text,text,timestamptz,timestamptz)',
+        'public.record_booking_mail_review(uuid,text)']) {
+        const { rows: privileges } = await db.query('select has_function_privilege($1, $2, \'execute\') as allowed', [role, signature]);
+        assert.equal(privileges[0].allowed, false, `${role} ${signature}`);
+      }
     }
   } finally {
     await db.close();

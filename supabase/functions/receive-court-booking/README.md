@@ -120,7 +120,8 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
   vollständigen Block stehen. Die Datumszeile unterstützt
   `Freitag, 20. November 2026 um 08:48` und
   `Friday, November 20, 2026 8:48 AM`, auch mit deutschem Wochentag
-  im englischen Datumsformat. Das Datum wird als Berliner
+  im englischen Datumsformat. Gmail-Köpfe dürfen den abgekürzten Wochentag
+  mit oder ohne Komma schreiben (`Do. 17. Dez. 2026 um 17:41`). Das Datum wird als Berliner
   Zeit mit 60 Sekunden Genauigkeit übergeben; überlappende widersprüchliche
   Ereignisse werden in der RPC zur Prüfung zurückgestellt. Empfangszeitpunkt
   und Datum der Weiterleitung ersetzen nie den ursprünglichen Zeitpunkt.
@@ -132,7 +133,11 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
   Einladungen an `record_court_booking_invitation`
   (Migration `20261217180000_court_booking_invitations.sql`). Die Funktion
   markiert die Buchung, bevorzugt ein eindeutiges Training zum gleichen Beginn
-  und nutzt sonst die automatische Liga-/Cup-Zuordnung.
+  und nutzt sonst die automatische Liga-/Cup-Zuordnung. Eine Bestätigung aus
+  einem berechtigten Importweg trägt eine fehlende Buchungsnummer für denselben
+  aktiven Slot nach (Migration `20261217190000_court_booking_fill_provider_id.sql`).
+  Byte-identische Kalenderteile, wie sie Gmail beim Weiterleiten erzeugt,
+  zählen als ein Kalender.
 - Nur die aktuellen deutschen Textformate und Lucky Star werden gelesen.
   HTML-only wird mit `html-to-text` ohne Ausführen von Mailcode dekodiert.
   Mehrere Original-/Kalenderanhänge, unbekannte Formate, uneindeutige
@@ -150,9 +155,11 @@ Empfangsprüfung DMARC bestehen. Fehlende/fehlgeschlagene Prüfung ergibt
 - Import und RPC akzeptieren genau 60 oder 90 Minuten. Andere Dauern liefern
   `unsupported_duration` zur Prüfung; sie werden nicht gekürzt.
 - Originalmails werden auf 2 MiB, Webhook-Anfragen auf 128 KiB begrenzt.
-- `needs_review` ist im Webhook-Ergebnis von Resend sichtbar, aber noch kein
-  persistierter Admin-Prüfeingang in der Liga. Vor dem produktiven Betrieb
-  muss feststehen, wie solche Fälle bearbeitet werden.
+- `needs_review` ist im Webhook-Ergebnis von Resend sichtbar. Bei bestandener
+  DMARC-Prüfung und Playtomic-Betreff schickt der Empfang den bestätigten Admins
+  einmal je Mail einen Hinweis (`review-notice.ts`, RPC
+  `record_booking_mail_review`, höchstens zehn je Tag). Ein Fehler beim Hinweis
+  ändert die Webhook-Antwort nicht.
 - Temporäre API-/Datenbankfehler liefern HTTP 503 für Resends Wiederholung.
   Die Datenbank-RPC übernimmt Ereignisreihenfolge und Dublettenschutz und hält
   auch vor einer Bestätigung eintreffende Stornierungen unsichtbar fest.

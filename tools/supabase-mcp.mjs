@@ -184,7 +184,9 @@ if (command === 'list-tools') {
   let entrypointPath = 'index.ts';
   if (['court-access-code', 'send-match-notifications'].includes(argument)) {
     files = files.map(file => ({ ...file, name: `${argument}/${file.name}` }));
-    for (const name of ['_shared/playtomic-access-code.ts', '_shared/playtomic-session.ts']) {
+    const shared = ['_shared/playtomic-access-code.ts', '_shared/playtomic-session.ts'];
+    if (argument === 'send-match-notifications') shared.push('_shared/playtomic-activity.ts');
+    for (const name of shared) {
       files.push({ name, content: await readFile(resolve(functionsDirectory, name), 'utf8') });
     }
     entrypointPath = `${argument}/index.ts`;
@@ -365,7 +367,7 @@ if (command === 'list-tools') {
 } else if (['list-booking-mail', 'inspect-booking-mail', 'inspect-booking-access', 'diagnose-booking-mail', 'normalize-booking-mail', 'configure-booking-mail', 'replay-booking-mail'].includes(command)) {
   const slug = 'resend-booking-setup';
   const files = (await readFunctionFiles(requireFunctionPath(slug))).map(file => ({ ...file, name: `${slug}/${file.name}` }));
-  for (const name of ['_shared/playtomic-booking-mail.ts', 'receive-court-booking/handler.ts', 'receive-court-booking/outlook-forward.ts', 'receive-court-booking/runtime.ts']) {
+  for (const name of ['_shared/playtomic-booking-mail.ts', '_shared/playtomic-session.ts', '_shared/playtomic-access-code.ts', 'receive-court-booking/handler.ts', 'receive-court-booking/outlook-forward.ts', 'receive-court-booking/runtime.ts']) {
     files.push({ name, content: await readFile(resolve(functionsDirectory, name), 'utf8') });
   }
   const deployed = await rpc('tools/call', { name: 'deploy_edge_function', arguments: {
@@ -381,7 +383,7 @@ if (command === 'list-tools') {
       : command === 'inspect-booking-access' ? { mode: 'access', emailIds: (argument || '').split(',').filter(Boolean) }
       : command === 'diagnose-booking-mail' ? { mode: 'diagnose', emailId: argument }
       : command === 'normalize-booking-mail' ? { mode: 'normalize', emailIds: (argument || '').split(',').filter(Boolean) }
-      : inspect ? { mode: 'inspect', emailIds: (argument || '').split(',').filter(Boolean) }
+      : inspect ? { mode: 'inspect', emailIds: (argument || '').split(',').filter(Boolean), probeAccess: originalRecipientsArgument === 'probe-access' }
       : { mode: 'configure' };
     const response = await fetch(`https://${projectRef}.supabase.co/functions/v1/${slug}`, {
       method: 'POST', headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, 'Content-Type': 'application/json' },

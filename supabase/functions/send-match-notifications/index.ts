@@ -1,6 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { countMailResults, dispatchCourtAccessAlerts, renderCourtAvailabilityAlert, renderCourtOutlookAlert } from "./court-access-alerts.ts";
 import { runHallCodeMail } from "./hall-code-mail.ts";
+import { resolveMissingBookingIds } from "./provider-lookup.ts";
+import { readPlaytomicActivity } from "../_shared/playtomic-activity.ts";
+import { currentPlaytomicCookie, playtomicSessionStore } from "../_shared/playtomic-session.ts";
 
 type NotificationType =
   | "result_entry"
@@ -440,10 +443,32 @@ Deno.serve(async (request) => {
   if (error) return jsonResponse({ error: error.message }, 500);
 
   const siteUrl = normalizeSiteUrl(publicSiteUrl);
-  const hallCodeMails = runHallCodeMail({
-    database: serviceClient, siteUrl, serviceKey: serviceRoleKey,
-    playtomicCookie: Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), resendKey: resendApiKey, sender,
+  // Missing booking IDs first, so the hall code mail of this run can use them.
+  const playtomicCookie = Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE");
+  const providerLookup = resolveMissingBookingIds({
+    claim: async () => {
+      const { data: slots, error: claimError } = await serviceClient.rpc("claim_court_bookings_for_provider_lookup", { p_limit: 10 });
+      if (claimError) throw new Error("provider_lookup_rpc_failed");
+      return slots || [];
+    },
+    cookie: async () => await currentPlaytomicCookie(playtomicCookie, playtomicSessionStore(serviceClient)) ?? undefined,
+    read: cookie => readPlaytomicActivity(cookie),
+    store: async (slot, providerId) => {
+      const { data: stored, error: storeError } = await serviceClient.rpc("store_court_booking_provider_id", {
+        p_booking_id: slot.booking_id, p_provider_id: providerId, p_court_name: slot.court_name,
+        p_starts_at: slot.starts_at, p_ends_at: slot.ends_at,
+      });
+      if (storeError) throw new Error("provider_lookup_rpc_failed");
+      return stored === true;
+    },
   }).catch(() => {
+    console.error("Fehlende Buchungsnummern konnten nicht nachgetragen werden.");
+    return { unavailable: true };
+  });
+  const hallCodeMails = providerLookup.then(() => runHallCodeMail({
+    database: serviceClient, siteUrl, serviceKey: serviceRoleKey,
+    playtomicCookie, resendKey: resendApiKey, sender,
+  })).catch(() => {
     console.error("Hallencode-Mails konnten nicht vollständig verarbeitet werden.");
     return { unavailable: true };
   });
@@ -604,6 +629,6 @@ Deno.serve(async (request) => {
     p_sent: mailTotals.sent, p_failed: mailTotals.failed,
   });
   if (statusError) console.error("Mailstatus konnte nicht gespeichert werden.");
-  return jsonResponse({ claimed: jobs.length, sent, failed, hallCodeMail, courtAccessAlerts, courtOutlookAlerts,
+  return jsonResponse({ claimed: jobs.length, sent, failed, providerLookup: await providerLookup, hallCodeMail, courtAccessAlerts, courtOutlookAlerts,
     courtAvailabilityAlerts });
 });

@@ -4,7 +4,7 @@ const germanDate = /^([A-Za-z]+),\s*(\d{1,2})\.\s*([A-Za-zÄä]+)\s+(\d{4})\s+um
 const englishDate = /^([A-Za-z]+),\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s+(0?[1-9]|1[0-2]):([0-5]\d)\s+(AM|PM)$/;
 export const outlookFromHeader = /^(?:Von|From):[ \t]*/gm;
 export const gmailForwardMarker = /^-{5,}[ \t]*(?:Forwarded message|Weitergeleitete Nachricht)[ \t]*-{5,}[ \t]*$/m;
-const gmailGermanDate = /^([A-Za-z]+)\.?,\s*(\d{1,2})\.\s*([A-Za-zÄä]+)\.?\s+(\d{4})\s+um\s+((?:[01]?\d|2[0-3]):[0-5]\d)(?:\s+Uhr)?$/;
+const gmailGermanDate = /^([A-Za-z]+)\.?(?:,\s*|\s+)(\d{1,2})\.\s*([A-Za-zÄä]+)\.?\s+(\d{4})\s+um\s+((?:[01]?\d|2[0-3]):[0-5]\d)(?:\s+Uhr)?$/;
 const gmailEnglishDate = /^([A-Za-z]+),\s*([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\s+at\s+(0?[1-9]|1[0-2]):([0-5]\d)\s+(AM|PM)$/;
 const gmailGermanMonths = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
 

@@ -28,7 +28,7 @@ Deno.serve(async request => {
       const { createBookingWebhook } = await import("../receive-court-booking/handler.ts");
       const { config, parseMime, hasRegisteredEmail } = await import("../receive-court-booking/runtime.ts");
       const summarize = (params: Record<string, unknown>, manual = false) => ({
-        court: params.p_court_name, startsAt: params.p_starts_at, endsAt: params.p_ends_at,
+        court: params.p_court_name, startsAt: params.p_starts_at, endsAt: params.p_ends_at, hasProviderId: !!params.p_provider_booking_id,
         cancelled: manual ? false : params.p_cancelled, eligibleOrganizer: !manual && String(params.p_organizer).trim()
           .replace(/\s+/g, " ").toLowerCase() === "headsquare united",
       });
@@ -105,17 +105,78 @@ Deno.serve(async request => {
           const bytes = await response.arrayBuffer();
           if (bytes.byteLength > 2097152) return respond({ error: "raw_unavailable" }, 503);
           const mime = await parseMime(bytes);
+          // Playtomic-Links nur als Host und Pfad mit <id>; fremde Links (etwa
+          // Klick-Tracking oder Safe Links) nur als Host plus eine darin
+          // verpackte Playtomic-Adresse.
+          const playtomicPath = (url: URL) => /(^|\.)playtomic\.(io|com)$/.test(url.hostname)
+            ? `${url.hostname}${url.pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>")
+              .replace(/[0-9a-z_-]{16,}/gi, "<token>")}` : null;
           const redact = (value: string) => value
             .replace(/https?:\/\/[^\s<>"']+/g, value => {
               try {
                 const url = new URL(value);
-                return /(^|\.)playtomic\.(io|com)$/.test(url.hostname)
-                  ? `${url.hostname}${url.pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>")}` : "<link>";
+                const direct = playtomicPath(url);
+                if (direct) return direct;
+                const nested = [...url.searchParams.values()].map(param => {
+                  try { return /^https?:\/\//i.test(param) ? playtomicPath(new URL(param)) : null; } catch { return null; }
+                }).find(Boolean);
+                return `<link via ${url.hostname}${nested ? ` -> ${nested}` : ""}>`;
               } catch { return "<link>"; }
             })
             .replace(/\b(?!no-reply@playtomic\.io\b)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "<mailbox>");
+          // Nur der Link „Buchung anzeigen“: Ziel des Klick-Trackings einmal ohne
+          // Folgen der Weiterleitung ermitteln und bereinigt ausgeben.
+          let bookingLink: string | null = null;
+          const tracked = /Buchung anzeigen\s*<(https:\/\/[^\s<>"']+)>/i.exec(mime.text || "")?.[1];
+          if (tracked) {
+            try {
+              let target = new URL(tracked);
+              for (let hop = 0; hop < 3 && !playtomicPath(target); hop++) {
+                if (!/\.ct\.sendgrid\.net$|(^|\.)app\.link$/.test(target.hostname)) break;
+                const hopResponse = await fetch(target.toString(), { redirect: "manual", signal: AbortSignal.timeout(10000) });
+                await hopResponse.body?.cancel();
+                const location = hopResponse.headers.get("location");
+                if (!location) break;
+                target = new URL(location, target);
+              }
+              bookingLink = playtomicPath(target) || `<link via ${target.hostname}>`;
+              const matchId = playtomicPath(target)
+                ? /^\/matches\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/i.exec(target.pathname)?.[1]?.toLowerCase() : undefined;
+              // Nur auf ausdrücklichen Auftrag: Lesender Abruf der Seiten genau
+              // dieser Buchung mit der Liga-Sitzung. Ausgegeben werden nur
+              // Status, Weiterleitungsziel und ob ein Code vorhanden wäre.
+              if (input.probeAccess === true && matchId) {
+                const { createClient } = await import("npm:@supabase/supabase-js@2");
+                const { currentPlaytomicCookie, playtomicSessionStore } = await import("../_shared/playtomic-session.ts");
+                const { parseHallAccessCode, playtomicAccessCookie } = await import("../_shared/playtomic-access-code.ts");
+                const client = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false, autoRefreshToken: false } });
+                const session = await currentPlaytomicCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), playtomicSessionStore(client));
+                const probes: Record<string, unknown>[] = [];
+                if (session) for (const path of [`/app_tabs/profile/activity/bookings/${matchId}`, `/matches/${matchId}`]) {
+                  const row: Record<string, unknown> = { path: path.replace(matchId, "<id>") };
+                  try {
+                    const page = await fetch(`https://app.playtomic.com${path}`, {
+                      headers: { Cookie: playtomicAccessCookie(session), Accept: "text/html" },
+                      redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
+                    });
+                    const location = page.headers.get("location");
+                    Object.assign(row, { status: page.status, redirectPath: location
+                      ? new URL(location, "https://app.playtomic.com").pathname.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>") : null });
+                    if (page.ok) {
+                      const html = await page.text();
+                      row.accessCodeMentions = [...html.matchAll(/access\s+code/gi)].length;
+                      try { row.codePresent = /^\d{4}#$/.test(parseHallAccessCode(html)); }
+                      catch (error) { row.codePresent = false; row.parseError = (error as { reason?: string }).reason || "unavailable"; }
+                    } else await page.body?.cancel();
+                  } catch { row.fetchError = "transport"; }
+                  probes.push(row);
+                }
+                mails.push({ id, accessProbe: { session: !!session, probes } });
+              }
+            } catch { bookingLink = "<unresolved>"; }
+          }
           mails.push({ id, subject: mime.subject, dmarc: mail.authentication?.dmarc, text: redact(mime.text || "").slice(0, 4500),
-            attachments: mime.attachments?.map(file => file.mimeType) });
+            bookingLink, attachments: mime.attachments?.map(file => file.mimeType) });
           continue;
         }
         if (input.mode === "access") {
