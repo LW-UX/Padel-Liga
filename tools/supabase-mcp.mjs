@@ -203,6 +203,16 @@ if (command === 'list-tools') {
     }
     entrypointPath = `${argument}/index.ts`;
   }
+  if (argument === 'service-status-check') {
+    files = files.map(file => ({ ...file, name: `${argument}/${file.name}` }));
+    for (const name of ['court-availability/reader.ts', 'court-availability/data.ts', 'court-availability/errors.ts',
+      'court-availability/request-headers.ts', 'court-availability/club-metadata.ts',
+      '_shared/playtomic-access-code.ts', '_shared/playtomic-session.ts',
+      'court-planning/outlook.ts', 'court-planning/planning.ts', 'send-match-notifications/court-access-alerts.ts']) {
+      files.push({ name, content: await readFile(resolve(functionsDirectory, name), 'utf8') });
+    }
+    entrypointPath = `${argument}/index.ts`;
+  }
   if (argument === 'racket-availability') {
     files = files.map(file => ({ ...file, name: `${argument}/${file.name}` }));
     files.push({ name: 'racket-booking/slot.ts',

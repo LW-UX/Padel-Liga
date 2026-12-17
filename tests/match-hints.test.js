@@ -50,6 +50,17 @@ test('close sets and match tiebreaks form one combined hint per player', () => {
   assert.equal(hints[0], 'Kraft einteilen und früh Druck machen. | Cleo C. landet oft in engen Entscheidungen (4 von 6 Partien) und behält dort meist die Nerven: 4 von 4 gewonnen.');
 });
 
+test('clean losses show a factual count until at least half the sets are clean losses', () => {
+  const statistics = { ...quiet, matches: 7, regularSets: 14, set2Played: 7 };
+  for (const cleanSetsLost of [5, 6]) {
+    assert.deepEqual(texts(teamHints(preview({ a: { ...statistics, cleanSetsLost } }))),
+      [`Deutliche Satzverluste | Anna A. hat ${cleanSetsLost} von 14 Sätzen mit 0:6 oder 1:6 verloren.`]);
+  }
+  assert.deepEqual(texts(teamHints(preview({ a: { ...statistics, cleanSetsLost: 7 } }))),
+    ['Bei Führung konsequent nachlegen. | Läuft es bei Anna A. nicht, kippt der Satz schnell: 7 von 14 Sätzen mit 0:6 oder 1:6 verloren.']);
+  assert.deepEqual(teamHints(preview({ a: { ...statistics, cleanSetsLost: 4 } })), []);
+});
+
 test('handedness hint names mixed and left-handed pairs only', () => {
   const mixed = teamHints(preview({}), { a: 'left', b: 'right', c: 'right', d: 'right' });
   assert.equal(mixed.length, 1);

@@ -3,9 +3,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createHandler } from "../court-access-code/handler.ts";
 import {
-  readHallAccessCode, parseHallAccessCode, AccessCodeReadError, normalizePlaytomicSessionCookie,
+  readHallAccessCode, parseHallAccessCode, AccessCodeReadError, playtomicAccessCookie,
 } from "../_shared/playtomic-access-code.ts";
 import { currentPlaytomicCookie, playtomicSessionStore } from "../_shared/playtomic-session.ts";
+import { readRenewalErrorCode } from "./renewal-error.ts";
 
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -74,11 +75,22 @@ Deno.serve(async request => {
         const row: Record<string, unknown> = { id, subject: true, courtNumber: subject.courtNumber };
         try {
           // withSession nutzt die automatische Verlängerung (schreibt nur den privaten Sitzungsspeicher).
-          const cookie = input.withSession === true
-            ? (await currentPlaytomicCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), playtomicSessionStore(admin)))!
-            : normalizePlaytomicSessionCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE")!);
+          const session = input.withSession === true
+            ? (await currentPlaytomicCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), playtomicSessionStore(admin), {
+              fetcher: async (target, options) => {
+                const response = await fetch(target, options);
+                row.renewalStatus = response.status;
+                row.renewalJson = /^application\/json\b/i.test(response.headers.get("content-type") || "");
+                if (row.renewalJson && [400, 401, 403].includes(response.status)) {
+                  row.renewalErrorCode = await readRenewalErrorCode(response);
+                  return new Response(null, { status: response.status });
+                }
+                return response;
+              },
+            }))!
+            : Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE")!;
           const response = await fetch(`https://app.playtomic.com/app_tabs/profile/activity/bookings/${String(subject.providerId).toLowerCase()}`, {
-            method: "GET", headers: { Cookie: cookie, Accept: "text/html" },
+            method: "GET", headers: { Cookie: playtomicAccessCookie(session), Accept: "text/html" },
             redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
           });
           const location = response.headers.get("location");

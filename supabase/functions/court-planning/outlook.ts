@@ -82,6 +82,17 @@ export async function readOutlookPeriods(token: string, ownEmail: string, emails
   return calendars.flat();
 }
 
+// Feste Statusprüfung: liest nur die erste Seite des eigenen Kalenders mit
+// derselben Feldauswahl. Prüft Verbindung und Token, keine Spielerkalender.
+export async function checkOwnOutlookCalendar(token: string, range: Period, fetcher: typeof fetch = fetch) {
+  const path = "/v1.0/me/calendarView";
+  const params = new URLSearchParams({
+    startDateTime: new Date(range.start).toISOString(), endDateTime: new Date(range.end).toISOString(), "$select": selection,
+  });
+  const result = await graphCalendarPage(new URL(`${path}?${params}`, graph), path, token, fetcher);
+  periods(result.value);
+}
+
 export type OutlookConfig = { tenant: string; client: string; email: string; seedToken: string; secret?: string };
 export type OutlookTokenStore = {
   getRefresh: (seed: string) => Promise<string | null>;

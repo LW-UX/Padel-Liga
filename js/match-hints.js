@@ -6,6 +6,7 @@
     minMatches: 5,
     minCloseSituations: 3,
     minRegularSets: 8,
+    cleanLossAdviceRate: 0.5,
     minServiceGames: 8,
     strongServe: 0.85,
     weakServe: 0.5,
@@ -29,7 +30,7 @@
   const count = value => Math.max(0, Number(value) || 0);
   const rate = (part, total) => count(total) > 0 ? count(part) / count(total) : null;
   const of = (part, total) => `${count(part)} von ${count(total)}`;
-  // Ein Hinweis besteht aus dem Ratschlag (fett), dem Beleg mit Zahlen und optional dem Verhältnis für die Kreisreihe.
+  // Ein Hinweis besteht aus einer Überschrift, dem Beleg und optional dem Verhältnis für die Kreisreihe.
   const hint = (category, score, advice, evidence, meter = null) => ({ category, score, advice, evidence, meter });
   const meter = (part, total) => ({ part: count(part), total: count(total) });
 
@@ -78,7 +79,13 @@
         add('setLength', won - leagueClean, 'Von Beginn an dagegenhalten.', `${name} gewinnt Sätze oft deutlich: ${of(stats.cleanSetsWon, stats.regularSets)} mit 6:0 oder 6:1.`, meter(stats.cleanSetsWon, stats.regularSets));
       }
       if (leagueClean != null && lost - leagueClean >= LIMITS.deviation) {
-        add('setLength', lost - leagueClean, 'Bei Führung konsequent nachlegen.', `Läuft es bei ${name} nicht, kippt der Satz schnell: ${of(stats.cleanSetsLost, stats.regularSets)} Sätzen mit 0:6 oder 1:6 verloren.`, meter(stats.cleanSetsLost, stats.regularSets));
+        const showAdvice = lost >= LIMITS.cleanLossAdviceRate;
+        const losses = `${of(stats.cleanSetsLost, stats.regularSets)} Sätzen mit 0:6 oder 1:6 verloren.`;
+        const title = showAdvice ? 'Bei Führung konsequent nachlegen.' : 'Deutliche Satzverluste';
+        const evidence = showAdvice
+          ? `Läuft es bei ${name} nicht, kippt der Satz schnell: ${losses}`
+          : `${name} hat ${losses}`;
+        add('setLength', lost - leagueClean, title, evidence, meter(stats.cleanSetsLost, stats.regularSets));
       }
     }
 

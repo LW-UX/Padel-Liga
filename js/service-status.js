@@ -1,0 +1,344 @@
+// Öffentliche Statusseite: lädt den Zustand der Dienste und zeichnet den
+// Verlauf je Kalendertag (Berliner Zeit). Die Berechnungen sind reine
+// Funktionen und werden auch von den Tests verwendet.
+(function (root) {
+  'use strict';
+
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var HOUR_MS = 60 * 60 * 1000;
+  var RUN_HOURS = [7, 13, 19];
+  var SERVICES = [
+    { id: 'website', name: 'Website', description: 'Erreichbarkeit von padelliga.envidual.com' },
+    { id: 'supabase', name: 'Datenbank und Konten', description: 'Supabase: Spieldaten, Anmeldung und Tipps' },
+    { id: 'court_availability', name: 'Freie Plätze', description: 'Platzverfügbarkeit bei Playtomic' },
+    { id: 'court_access', name: 'Hallencode', description: 'Abruf der Zugangscodes bei Playtomic' },
+    { id: 'outlook', name: 'Outlook-Kalender', description: 'Abgleich der Spielerkalender bei der Platzsuche' },
+    { id: 'mail', name: 'E-Mail', description: 'Versand der Benachrichtigungen und Eingang der Buchungsmails' }
+  ];
+  var CATEGORIES = {
+    unreachable: 'Website nicht erreichbar',
+    http_error: 'Website liefert einen Fehler',
+    invalid_content: 'Website liefert unerwarteten Inhalt',
+    playtomic_timeout: 'Playtomic antwortet nicht rechtzeitig',
+    playtomic_unavailable: 'Playtomic ist nicht erreichbar',
+    playtomic_access_denied: 'Playtomic weist die Abfrage ab',
+    playtomic_login_required: 'Playtomic weist die Abfrage ab',
+    playtomic_rate_limited: 'Playtomic begrenzt die Abfragen',
+    playtomic_invalid_response: 'Playtomic liefert unlesbare Daten',
+    availability_unavailable: 'Abfrage fehlgeschlagen',
+    login_required: 'Playtomic-Anmeldung abgelaufen',
+    configuration: 'Lesezugang fehlt oder ist ungültig',
+    code_unavailable: 'Hallencode nicht lesbar',
+    unavailable: 'Abruf fehlgeschlagen',
+    reconnect: 'Verbindung muss erneuert werden',
+    calendar_unavailable: 'Kalender nicht abrufbar',
+    dispatch_stalled: 'Versandlauf steht still',
+    send_failed: 'Versanddienst nimmt keine Mails an',
+    receive_failed: 'Buchungseingang gestört'
+  };
+  var STATES = {
+    operational: 'Betriebsbereit',
+    outage: 'Störung',
+    not_configured: 'Nicht eingerichtet',
+    unknown: 'Noch keine Prüfung',
+    unreachable: 'Zustand unbekannt'
+  };
+
+  var berlinParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  });
+
+  function partsOf(ms) {
+    var parts = {};
+    berlinParts.formatToParts(new Date(ms)).forEach(function (part) { parts[part.type] = part.value; });
+    return parts;
+  }
+
+  function berlinDate(ms) {
+    var parts = partsOf(ms);
+    return parts.year + '-' + parts.month + '-' + parts.day;
+  }
+
+  // Beginn eines Berliner Kalendertags beziehungsweise einer Berliner Stunde in UTC-Millisekunden.
+  function berlinTime(date, hour) {
+    var values = date.split('-').map(Number);
+    var guess = Date.UTC(values[0], values[1] - 1, values[2], hour || 0);
+    for (var step = 0; step < 2; step++) {
+      var parts = partsOf(guess);
+      var shown = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour));
+      guess -= shown - Date.UTC(values[0], values[1] - 1, values[2], hour || 0);
+    }
+    return guess;
+  }
+
+  function nextDate(date) {
+    return berlinDate(berlinTime(date) + DAY_MS + 3 * HOUR_MS);
+  }
+
+  // Die letzten `count` Berliner Kalendertage, ältester zuerst, heute zuletzt.
+  function dayList(now, count) {
+    var days = [berlinDate(now)];
+    while (days.length < count) days.unshift(berlinDate(berlinTime(days[0]) - 3 * HOUR_MS));
+    return days.map(function (date) {
+      var start = berlinTime(date);
+      return { date: date, start: start, end: Math.min(berlinTime(nextDate(date)), now) };
+    });
+  }
+
+  function overlap(incident, start, end, now) {
+    var from = Date.parse(incident.start);
+    var to = incident.end ? Date.parse(incident.end) : now;
+    if (!Number.isFinite(from) || !Number.isFinite(to)) return 0;
+    return Math.max(0, Math.min(to, end) - Math.max(from, start));
+  }
+
+  // Tageszustand aus Störungszeiträumen: grün ohne Störung, gelb unter einer
+  // Stunde, rot ab einer Stunde, grau ohne Prüfung.
+  function serviceDays(service, now, count) {
+    var observed = {};
+    (service.observedDays || []).forEach(function (date) { observed[String(date).slice(0, 10)] = true; });
+    return dayList(now, count).map(function (day) {
+      var outage = (service.incidents || []).reduce(function (sum, incident) {
+        return sum + overlap(incident, day.start, day.end, now);
+      }, 0);
+      var state = !observed[day.date] && outage === 0 ? 'none'
+        : outage === 0 ? 'ok' : outage < HOUR_MS ? 'minor' : 'major';
+      return { date: day.date, state: state, outageMs: outage, durationMs: Math.max(0, day.end - day.start) };
+    });
+  }
+
+  // Supabase: Jeder gelaufene Prüflauf zeigt, dass die Datenbank lief. Ein
+  // ausgefallener Lauf wird gelb, ein Tag ohne jeden erwarteten Lauf rot.
+  function supabaseDays(runs, now, count) {
+    var times = (runs || []).map(Date.parse).filter(Number.isFinite);
+    var first = times.length ? Math.min.apply(null, times) : null;
+    return dayList(now, count).map(function (day) {
+      var actual = times.filter(function (time) { return berlinDate(time) === day.date; }).length;
+      var expected = first === null ? 0 : RUN_HOURS.filter(function (hour) {
+        var slot = berlinTime(day.date, hour);
+        return slot >= first - 5 * 60 * 1000 && slot <= now - 10 * 60 * 1000;
+      }).length;
+      expected = Math.max(expected, actual);
+      var state = expected === 0 ? 'none' : actual >= expected ? 'ok' : actual > 0 ? 'minor' : 'major';
+      return { date: day.date, state: state, runs: actual, expected: expected };
+    });
+  }
+
+  function availabilityPercent(days) {
+    var observed = 0, outage = 0;
+    days.forEach(function (day) {
+      if (day.state === 'none') return;
+      if (day.expected !== undefined) { observed += day.expected; outage += day.expected - day.runs; return; }
+      observed += day.durationMs;
+      outage += Math.min(day.outageMs, day.durationMs);
+    });
+    return observed > 0 ? Math.max(0, 1 - outage / observed) : null;
+  }
+
+  function formatPercent(value) {
+    if (value === null) return '–';
+    var rounded = Math.floor(value * 1000) / 10;
+    return rounded.toLocaleString('de-DE', { minimumFractionDigits: rounded === 100 ? 0 : 1, maximumFractionDigits: 1 }) + ' %';
+  }
+
+  function formatDuration(ms) {
+    var minutes = Math.max(1, Math.round(ms / 60000));
+    if (minutes < 60) return minutes + ' Min.';
+    var hours = Math.floor(minutes / 60);
+    var rest = minutes % 60;
+    return hours + ' Std.' + (rest ? ' ' + rest + ' Min.' : '');
+  }
+
+  var dayFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'short' });
+  var timeFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  var dateTimeFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  function formatMoment(value, now) {
+    var ms = Date.parse(value);
+    if (!Number.isFinite(ms)) return '';
+    return berlinDate(ms) === berlinDate(now) ? 'heute ' + timeFormat.format(new Date(ms)) + ' Uhr'
+      : dateTimeFormat.format(new Date(ms)) + ' Uhr';
+  }
+
+  function dayLabel(day) {
+    var label = dayFormat.format(new Date(berlinTime(day.date) + 12 * HOUR_MS));
+    if (day.state === 'none') return label + ': keine Prüfung';
+    if (day.expected !== undefined) {
+      return label + ': ' + day.runs + ' von ' + day.expected + (day.expected === 1 ? ' Prüflauf' : ' Prüfläufen');
+    }
+    return label + ': ' + (day.outageMs ? 'Störung ' + formatDuration(day.outageMs) : 'keine Störung');
+  }
+
+  function summary(services, unreachable) {
+    if (unreachable) return { state: 'major', text: 'Supabase ist nicht erreichbar' };
+    var broken = services.filter(function (service) { return service.state === 'outage'; });
+    if (!broken.length) return { state: 'ok', text: 'Alle Dienste laufen' };
+    var names = broken.map(function (service) {
+      var meta = SERVICES.filter(function (entry) { return entry.id === service.id; })[0];
+      return meta ? meta.name : service.id;
+    });
+    return { state: 'minor', text: 'Störung: ' + names.join(', ') };
+  }
+
+  var api = {
+    SERVICES: SERVICES, CATEGORIES: CATEGORIES, STATES: STATES,
+    berlinDate: berlinDate, berlinTime: berlinTime, dayList: dayList,
+    serviceDays: serviceDays, supabaseDays: supabaseDays, availabilityPercent: availabilityPercent,
+    formatPercent: formatPercent, formatDuration: formatDuration, dayLabel: dayLabel, summary: summary
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PadelServiceStatus = api;
+  if (typeof document === 'undefined') return;
+
+  // ── Darstellung ──
+  var container = document.querySelector('[data-status-services]');
+  var summaryText = document.querySelector('[data-status-summary]');
+  var summaryDot = document.querySelector('[data-status-summary-dot]');
+  var updated = document.querySelector('[data-status-updated]');
+  if (!container) return;
+
+  function element(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderBar(days, labelId) {
+    var bar = element('div', 'status-bar');
+    bar.tabIndex = 0;
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-describedby', labelId);
+    days.forEach(function (day, index) {
+      var cell = element('span', 'status-bar-day status-bar-day--' + day.state);
+      cell.dataset.index = String(index);
+      cell.title = dayLabel(day);
+      bar.appendChild(cell);
+    });
+    return bar;
+  }
+
+  function renderService(meta, service, history, now, unreachable) {
+    var state = unreachable && meta.id !== 'supabase' ? 'unreachable' : service.state;
+    var row = element('article', 'status-service status-service--' + state);
+    var head = element('div', 'status-service-head');
+    var titles = element('div', 'status-service-titles');
+    titles.appendChild(element('h3', 'status-service-name', meta.name));
+    titles.appendChild(element('p', 'hint', meta.description));
+    head.appendChild(titles);
+    head.appendChild(element('span', 'status-chip status-chip--' + state, STATES[state] || STATES.unknown));
+    row.appendChild(head);
+
+    var facts = [];
+    if (state === 'outage') {
+      if (service.category) facts.push(CATEGORIES[service.category] || 'Störung');
+      if (service.since) facts.push('seit ' + formatMoment(service.since, now));
+    }
+    if (service.parts) {
+      facts.push('Versand: ' + (STATES[service.parts.send] || STATES.unknown)
+        + ' · Empfang: ' + (STATES[service.parts.receive] || STATES.unknown));
+    }
+    if (service.checkedAt && state !== 'unreachable') facts.push('zuletzt geprüft ' + formatMoment(service.checkedAt, now));
+    if (facts.length) row.appendChild(element('p', 'status-service-facts hint', facts.join(' · ')));
+
+    if (history) {
+      var long = history(90), short = long.slice(-30);
+      var labelId = 'status-day-' + meta.id;
+      var bar = renderBar(long, labelId);
+      row.appendChild(bar);
+      var legend = element('div', 'status-bar-legend hint');
+      legend.appendChild(element('span', 'status-range-long', 'vor 90 Tagen'));
+      legend.appendChild(element('span', 'status-range-short', 'vor 30 Tagen'));
+      var percent = element('span', 'status-bar-percent');
+      percent.appendChild(element('span', 'status-range-long', formatPercent(availabilityPercent(long)) + ' verfügbar'));
+      percent.appendChild(element('span', 'status-range-short', formatPercent(availabilityPercent(short)) + ' verfügbar'));
+      legend.appendChild(percent);
+      legend.appendChild(element('span', '', 'heute'));
+      row.appendChild(legend);
+      var detail = element('p', 'status-bar-detail hint', dayLabel(long[long.length - 1]));
+      detail.id = labelId;
+      detail.setAttribute('aria-live', 'polite');
+      row.appendChild(detail);
+
+      var selected = long.length - 1;
+      var select = function (index) {
+        selected = Math.max(0, Math.min(long.length - 1, index));
+        detail.textContent = dayLabel(long[selected]);
+        Array.prototype.forEach.call(bar.children, function (cell, cellIndex) {
+          cell.classList.toggle('is-selected', cellIndex === selected);
+        });
+      };
+      var fromPointer = function (event) {
+        var cell = event.target.closest && event.target.closest('.status-bar-day');
+        if (cell) select(Number(cell.dataset.index));
+      };
+      bar.addEventListener('pointerover', fromPointer);
+      bar.addEventListener('pointerdown', fromPointer);
+      bar.addEventListener('keydown', function (event) {
+        var firstVisible = window.matchMedia('(max-width: 768px)').matches ? long.length - 30 : 0;
+        if (event.key === 'ArrowLeft') select(Math.max(firstVisible, selected - 1));
+        else if (event.key === 'ArrowRight') select(selected + 1);
+        else if (event.key === 'Home') select(firstVisible);
+        else if (event.key === 'End') select(long.length - 1);
+        else return;
+        event.preventDefault();
+      });
+      bar.addEventListener('pointerleave', function (event) {
+        if (event.pointerType === 'mouse') select(long.length - 1);
+      });
+    }
+    return row;
+  }
+
+  function render(data, unreachable) {
+    var now = Date.now();
+    var services = (data && data.services) || [];
+    var byId = {};
+    services.forEach(function (service) { byId[service.id] = service; });
+    var supabase = { id: 'supabase', state: unreachable ? 'outage' : 'operational',
+      category: null, checkedAt: data && data.generatedAt };
+    var result = summary(services, unreachable);
+    summaryText.textContent = result.text;
+    summaryDot.className = 'status-summary-dot status-summary-dot--' + result.state;
+    updated.textContent = unreachable ? 'Die Statusabfrage hat nicht geantwortet. Neuer Versuch in einer Minute.'
+      : 'Aktualisiert ' + formatMoment(new Date(now).toISOString(), now);
+
+    container.textContent = '';
+    SERVICES.forEach(function (meta) {
+      var service = meta.id === 'supabase' ? supabase : byId[meta.id] || { id: meta.id, state: 'unknown' };
+      var history = unreachable ? null : meta.id === 'supabase'
+        ? function (count) { return supabaseDays(data.runs, now, count); }
+        : function (count) { return serviceDays(service, now, count); };
+      container.appendChild(renderService(meta, service, history, now, unreachable));
+    });
+  }
+
+  var loading = false;
+  function load() {
+    var config = window.PADEL_SUPABASE_CONFIG || {};
+    if (loading || !config.url || !config.publishableKey) {
+      if (!loading) render(null, true);
+      return;
+    }
+    loading = true;
+    fetch(config.url.replace(/\/$/, '') + '/rest/v1/rpc/get_public_service_status', {
+      method: 'POST', cache: 'no-store',
+      headers: { apikey: config.publishableKey, 'Content-Type': 'application/json' },
+      body: '{}', signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined
+    }).then(function (response) {
+      if (!response.ok) throw new Error('status_unavailable');
+      return response.json();
+    }).then(function (data) {
+      if (!data || !Array.isArray(data.services)) throw new Error('status_unavailable');
+      render(data, false);
+    }).catch(function () {
+      render(null, true);
+    }).finally(function () {
+      loading = false;
+    });
+  }
+
+  load();
+  window.setInterval(function () { if (document.visibilityState === 'visible') load(); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') load(); });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -100,6 +100,21 @@ function originalTimestamp(mail: MimeMail, calendar: string | undefined, direct:
   return { occurredAt: new Date(value).toISOString(), precisionSeconds: 1 };
 }
 
+// Statusseite: Nur Antworten nach geprüfter Signatur zählen. 200 heißt, der
+// Eingang hat technisch funktioniert (auch bei „needs_review“ oder „ignored“);
+// 503 ist ein technischer Fehler. Ungültige oder fremde Webhooks (400/405)
+// bleiben unberücksichtigt, damit niemand den Status von außen setzen kann.
+export function withReceiptStatus(handler: (request: Request) => Promise<Response>,
+  record: (ok: boolean) => Promise<void>) {
+  return async (request: Request) => {
+    const response = await handler(request);
+    if (response.status === 200 || response.status === 503) {
+      try { await record(response.status === 200); } catch { /* never affects the webhook answer */ }
+    }
+    return response;
+  };
+}
+
 export function createBookingWebhook(config: Config, deps: Dependencies) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);

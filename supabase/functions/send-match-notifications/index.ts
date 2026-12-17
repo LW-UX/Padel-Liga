@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { dispatchCourtAccessAlerts, renderCourtOutlookAlert } from "./court-access-alerts.ts";
+import { countMailResults, dispatchCourtAccessAlerts, renderCourtAvailabilityAlert, renderCourtOutlookAlert } from "./court-access-alerts.ts";
 import { runHallCodeMail } from "./hall-code-mail.ts";
 
 type NotificationType =
@@ -551,11 +551,12 @@ Deno.serve(async (request) => {
   }
 
   // This dispatcher only delivers queued incidents. It does not poll either provider.
-  async function dispatchCourtAlerts(source: "court_access" | "court_outlook") {
+  async function dispatchCourtAlerts(source: "court_access" | "court_outlook" | "court_availability") {
     try {
       return await dispatchCourtAccessAlerts({
         siteUrl: publicSiteUrl,
-        render: source === "court_outlook" ? renderCourtOutlookAlert : undefined,
+        render: source === "court_outlook" ? renderCourtOutlookAlert
+          : source === "court_availability" ? renderCourtAvailabilityAlert : undefined,
         async claim(token) {
           const { data, error } = await serviceClient.rpc(`claim_${source}_alerts`, { p_claim_token: token, p_limit: 5 });
           if (error) throw new Error("alert_queue_unavailable");
@@ -586,14 +587,23 @@ Deno.serve(async (request) => {
         },
       });
     } catch {
-      const provider = source === "court_outlook" ? "Outlook" : "Hallencode";
+      const provider = source === "court_outlook" ? "Outlook"
+        : source === "court_availability" ? "Platzabfrage" : "Hallencode";
       console.error(`${provider}-Betriebswarnungen konnten nicht vollständig verarbeitet werden.`);
       return { unavailable: true };
     }
   }
   const hallCodeMail = await hallCodeMails;
-  const [courtAccessAlerts, courtOutlookAlerts] = await Promise.all([
-    dispatchCourtAlerts("court_access"), dispatchCourtAlerts("court_outlook"),
+  const [courtAccessAlerts, courtOutlookAlerts, courtAvailabilityAlerts] = await Promise.all([
+    dispatchCourtAlerts("court_access"), dispatchCourtAlerts("court_outlook"), dispatchCourtAlerts("court_availability"),
   ]);
-  return jsonResponse({ claimed: jobs.length, sent, failed, hallCodeMail, courtAccessAlerts, courtOutlookAlerts });
+  // Statusseite: Jeder Lauf überschreibt nur den Zeitstempel des letzten Laufs.
+  // Hallencode-Mails bleiben außen vor, weil ihre Fehler auch Codeabrufe zählen.
+  const mailTotals = countMailResults({ sent, failed }, courtAccessAlerts, courtOutlookAlerts, courtAvailabilityAlerts);
+  const { error: statusError } = await serviceClient.rpc("record_mail_dispatch", {
+    p_sent: mailTotals.sent, p_failed: mailTotals.failed,
+  });
+  if (statusError) console.error("Mailstatus konnte nicht gespeichert werden.");
+  return jsonResponse({ claimed: jobs.length, sent, failed, hallCodeMail, courtAccessAlerts, courtOutlookAlerts,
+    courtAvailabilityAlerts });
 });

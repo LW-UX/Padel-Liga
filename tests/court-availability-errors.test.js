@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
 const dataPromise = import('../supabase/functions/court-availability/data.ts');
 const errorsPromise = import('../supabase/functions/court-availability/errors.ts');
-const source = ['reader.ts', 'index.ts'].map(file =>
+const source = ['reader.ts', 'status.ts', 'index.ts'].map(file =>
   fs.readFileSync(path.join(__dirname, '../supabase/functions/court-availability', file), 'utf8')).join('\n');
 const date = '2099-11-18';
 const request = () => new Request('https://example.invalid', { method: 'POST', body: JSON.stringify({ date }) });
@@ -21,15 +21,19 @@ async function endpoint(upstream, clubOverride) {
     resources: [{ resourceId: 'hall', name: 'Halle', sport: 'PADEL', features: ['Indoor'] }] };
   const html = `<script>self.__next_f.push([1,${JSON.stringify(JSON.stringify({ tenant }))}])</script>`;
   let handler;
-  const logs = [], calls = [];
+  const logs = [], calls = [], statusWrites = [];
+  // Status writes go to a stub client; the visible answer never depends on them.
+  const createClient = () => ({ rpc: async (name, args) => { statusWrites.push({ name, ...args }); return { error: null }; } });
   const context = vm.createContext({ ...data, ...errors, publicRequestHeaders, fallbackClub, Error, Request, Response, AbortSignal, URL, URLSearchParams,
-    console: { error: (...args) => logs.push(args) }, Deno: { serve: callback => { handler = callback; } },
+    createClient, Date, Promise,
+    console: { error: (...args) => logs.push(args) },
+    Deno: { serve: callback => { handler = callback; }, env: { get: () => 'https://example.invalid' } },
     fetch: async (url, options) => {
       calls.push({ url, options });
       return url === data.CLUB_URL ? (clubOverride ? clubOverride() : new Response(html)) : upstream(url, options);
     } });
   vm.runInContext(stripTypeScriptTypes(source.replace(/^import .*;\n/gm, '').replace(/export /g, '')), context);
-  return { handler, logs, calls };
+  return { handler, logs, calls, statusWrites };
 }
 
 test('provider status codes identify failures without declaring a 403 to be an expired session', async () => {
@@ -58,10 +62,13 @@ test('provider timeouts and transport failures are classified; malformed data ne
     [async () => new Response('Gateway Timeout'), 'playtomic_invalid_response'],
     [async () => Response.json({ error: 'secret upstream' }), 'playtomic_invalid_response'],
   ]) {
-    const { handler, logs } = await endpoint(read);
+    const { handler, logs, statusWrites } = await endpoint(read);
     const response = await handler(request());
     const body = await response.json();
     assert.equal(body.reason, reason);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.deepEqual(statusWrites.map(write => [write.name, write.p_failure_reason, write.p_scheduled]),
+      [['record_court_availability_health', reason, false]], 'the status page sees the fixed failure category');
     assert.equal(body.source, 'playtomic');
     assert.equal(response.status, 502);
     assert.doesNotMatch(JSON.stringify([body, logs]), /secret transport|secret upstream|Gateway Timeout/);

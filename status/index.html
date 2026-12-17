@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Status – PadelLiga</title>
+  <meta name="description" content="Aktueller Zustand und Verlauf der Dienste hinter der PadelLiga.">
+  <meta name="theme-color" content="#07080C">
+  <link rel="icon" href="../favicon.ico?v=2026-11-18-opaque" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="../data/favicon.svg?v=2026-11-18-opaque">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="mask-icon" href="../data/safari-pinned-tab.svg" color="#d4f53a">
+  <link rel="stylesheet" href="../branding/og-design.css?v=aa66e7b04e">
+  <script>
+    // Die gespeicherte Designauswahl greift vor dem ersten Zeichnen.
+    (function () {
+      try {
+        var brandings = ['og-design', 'hanako-leben', 'centre-court', 'envidual', 'hanako', 'headsquare'];
+        var name = window.localStorage.getItem('padel-branding-preview');
+        var randomMode = window.localStorage.getItem('padel-branding-mode') === 'random';
+        var navigation = window.performance && window.performance.getEntriesByType
+          ? window.performance.getEntriesByType('navigation')[0]
+          : null;
+        if (randomMode && (navigation && navigation.type === 'reload' || !brandings.includes(name))) {
+          var choices = brandings.filter(function (branding) { return branding !== name; });
+          name = choices[Math.floor(Math.random() * choices.length)];
+          window.localStorage.setItem('padel-branding-preview', name);
+        }
+        var link = document.querySelector('link[rel="stylesheet"][href*="branding/"]');
+        if (!link || !brandings.includes(name)) return;
+        link.dataset.publishedHref = link.getAttribute('href');
+        if (!link.getAttribute('href').includes('branding/' + name + '.css')) {
+          link.setAttribute('href', link.getAttribute('href').replace(/branding\/.*$/, 'branding/' + name + '.css'));
+        }
+      } catch (error) { /* Ohne Speicher bleibt das veroeffentlichte Branding. */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="../style.css?v=2026-12-16-threshold-inline">
+  <link rel="stylesheet" href="../status.css?v=2026-12-17">
+  <script defer src="../js/press-feedback.js?v=2026-11-26-text"></script>
+  <script defer src="../data/supabase-config.js"></script>
+  <script defer src="../js/service-status.js?v=2026-12-17"></script>
+</head>
+<body class="status-page">
+  <header class="site-header">
+    <div class="hero">
+      <div class="hero-topbar">
+        <div class="hero-eyebrow">Headsquare × Hanako × Envidual</div>
+      </div>
+      <div class="hero-title-row">
+        <h1><a class="hero-home-button" href="../" aria-label="Zur Startseite">Padel<em>Liga</em></a></h1>
+      </div>
+    </div>
+  </header>
+
+  <main class="status-main">
+    <section class="status-summary widget" aria-live="polite" aria-labelledby="status-title">
+      <span class="status-summary-dot" data-status-summary-dot aria-hidden="true"></span>
+      <div class="status-summary-copy">
+        <div class="eyebrow">Status</div>
+        <h2 id="status-title" data-status-summary>Status wird geladen …</h2>
+        <p class="hint" data-status-updated></p>
+      </div>
+    </section>
+
+    <section class="widget-group" aria-labelledby="status-services-title">
+      <div class="heading-row status-heading-row">
+        <h2 id="status-services-title">Dienste</h2>
+        <span class="hint"><span class="status-range-long">Letzte 90 Tage</span><span class="status-range-short">Letzte 30 Tage</span></span>
+      </div>
+      <div class="widget status-services" data-status-services>
+        <p class="hint status-loading">Status wird geladen …</p>
+      </div>
+    </section>
+
+    <section class="status-notes" aria-labelledby="status-notes-title">
+      <h3 id="status-notes-title">So wird gemessen</h3>
+      <p class="hint">Die Dienste werden geprüft, wenn sie auf der Seite ohnehin gebraucht werden, und zusätzlich jeden Tag um 7, 13 und 19 Uhr. Eine Störung beginnt mit der ersten fehlgeschlagenen Prüfung und endet mit der ersten erfolgreichen. Beginn und Ende sind deshalb nur so genau wie die Prüfungen. Die Verfügbarkeit ist der Anteil der beobachteten Zeit ohne Störung.</p>
+      <p class="hint">Bei den festen Prüfungen ruft Supabase die Startseite von außen auf. Schlägt ein Aufruf fehl, folgt etwa 30 Sekunden später ein zweiter Versuch; erst wenn auch er scheitert, gilt die Website als gestört. Ist die Website ganz ausgefallen, ist auch diese Seite nicht erreichbar; der Verlauf bleibt trotzdem erhalten.</p>
+      <p class="hint">Der Hallencode wird nur geprüft, wenn eine Partie oder ein Training mit gebuchtem Hallenplatz ansteht. Graue Tage hatten keine Prüfung.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="site-footer-line">
+      <span class="site-footer-partnership">
+        <span class="site-footer-brand">Padel<em>Liga</em></span>
+        <span class="site-footer-credit"><span>sponsored by</span> <strong>HEADSQUARE GROUP</strong></span>
+      </span>
+      <span class="site-footer-service site-footer-credit"><span>Ein Service des</span> <strong>HANAKO-LEBEN-SQUADS</strong></span>
+    </p>
+    <p class="site-footer-links">
+      <a class="text-link" href="./" aria-current="page">Status</a>
+      <a class="text-link" href="https://www.envidual.com/impressum" target="_blank" rel="noopener" aria-label="Impressum von Envidual (öffnet in einem neuen Tab)">
+        Impressum
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 5h6v6m0-6-9 9m0-9H5v14h14v-5"/></svg>
+      </a>
+      <a class="text-link" href="https://www.envidual.com/datenschutz" target="_blank" rel="noopener" aria-label="Datenschutz bei Envidual (öffnet in einem neuen Tab)">
+        Datenschutz
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 5h6v6m0-6-9 9m0-9H5v14h14v-5"/></svg>
+      </a>
+    </p>
+  </footer>
+</body>
+</html>

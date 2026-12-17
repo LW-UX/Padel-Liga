@@ -34,7 +34,7 @@ test('content order, exclusions, escaped data and empty sections',()=>{
  assert.match(html,/class="widget match-statistics-context"[\s\S]*?Firmenduell[\s\S]*?<strong>Rematch #1<\/strong>[\s\S]*?6:2, 6:3[\s\S]*?spielt mit ihrer aktuellen Erfolgspartnerin[\s\S]*?\(3 von 4\)/);
  assert.doesNotMatch(html,/match-statistics-player-notes/);
  assert.doesNotMatch(html,/Vorgeschichte der Partie/);
- assert.ok(html.indexOf('match-statistics-context')<html.indexOf('Form der letzten 5 Partien'));assert.ok(html.indexOf('Form der letzten 5 Partien')<html.indexOf('Rangliste'));
+ assert.ok(html.indexOf('match-statistics-context')<html.indexOf('Form der letzten Partien'));assert.ok(html.indexOf('Form der letzten Partien')<html.indexOf('Rangliste'));
  assert.ok(html.indexOf('Rangliste')<html.indexOf('Was sich verändern kann'));assert.ok(html.indexOf('Was sich verändern kann')<html.indexOf('Elo-Entwicklung'));
  assert.equal((html.match(/match-statistics-form-player/g)||[]).length,4);
  assert.equal((html.match(/match-statistics-form-team/g)||[]).length,2);

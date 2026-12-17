@@ -40,7 +40,64 @@ export function renderCourtOutlookAlert(reason: string, siteUrl: string) {
   });
 }
 
-function renderOperationalAlert({ subject, headline, body, footer, destination, action }: {
+// Sums accepted and rejected mails of one dispatch run for the status page.
+export function countMailResults(...results: unknown[]) {
+  let sent = 0, failed = 0;
+  for (const result of results) {
+    const counts = result as { sent?: unknown; failed?: unknown } | null;
+    if (Number.isInteger(counts?.sent)) sent += counts!.sent as number;
+    if (Number.isInteger(counts?.failed)) failed += counts!.failed as number;
+  }
+  return { sent, failed };
+}
+
+function statusPage(siteUrl: string) {
+  const base = new URL(siteUrl);
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
+  return new URL("status/", base);
+}
+
+export function renderCourtAvailabilityAlert(reason: string, siteUrl: string) {
+  const body = reason === "playtomic_rate_limited"
+    ? "Playtomic begrenzt gerade die Abfragen der freien Plätze. Besucher sehen im Platzraster „Nicht prüfbar“. Meist löst sich das nach kurzer Zeit von selbst."
+    : reason === "playtomic_access_denied" || reason === "playtomic_login_required"
+    ? "Playtomic weist die Abfrage der freien Plätze ab. Besucher sehen im Platzraster „Nicht prüfbar“. Bitte prüfe, ob sich an der öffentlichen Playtomic-Abfrage etwas geändert hat."
+    : "Die freien Plätze konnten bei Playtomic mehrfach nicht geladen werden. Besucher sehen im Platzraster „Nicht prüfbar“. Bei einer vorübergehenden Störung von Playtomic löst sich das von selbst.";
+  return renderOperationalAlert({
+    subject: "PadelLiga: Abfrage der freien Plätze prüfen", headline: "Die Abfrage der freien Plätze funktioniert gerade nicht.",
+    body, destination: statusPage(siteUrl), action: "Status öffnen",
+    footer: "Diese Betriebswarnung wird je Störung einmal an bestätigte Admin-Konten gesendet. Eine erfolgreiche Abfrage hebt die Warnung automatisch auf.",
+  });
+}
+
+export function renderMailAlert(reason: string, siteUrl: string) {
+  const stalled = reason === "dispatch_stalled";
+  return renderOperationalAlert({
+    subject: "PadelLiga: Mailversand prüfen",
+    headline: stalled ? "Der automatische Mailversand läuft gerade nicht." : "Der Versanddienst nimmt gerade keine Mails an.",
+    body: stalled
+      ? "Seit mehr als 15 Minuten gab es keinen Versandlauf. Partie-, Tipp- und Kalendermails sowie Betriebswarnungen bleiben bis dahin liegen. Bitte prüfe den Mailversand in Supabase."
+      : "Beim letzten Versandlauf wurde keine einzige Mail angenommen. Bitte prüfe den Versanddienst Resend und den hinterlegten Zugangsschlüssel.",
+    destination: statusPage(siteUrl), action: "Status öffnen",
+    footer: "Diese Betriebswarnung wird je Störung einmal an bestätigte Admin-Konten gesendet. Ein erfolgreicher Versandlauf hebt die Warnung automatisch auf.",
+  });
+}
+
+// Die Statusseite liegt auf derselben Website, deshalb führt der Link direkt zur Startseite.
+export function renderWebsiteAlert(reason: string, siteUrl: string) {
+  const body = reason === "http_error"
+    ? "Die Startseite antwortet zweimal hintereinander mit einer Fehlermeldung statt der Liga. Bitte prüfe die Veröffentlichung bei GitHub Pages."
+    : reason === "invalid_content"
+    ? "Die Startseite lädt zweimal hintereinander, zeigt aber nicht die PadelLiga. Bitte prüfe die Veröffentlichung bei GitHub Pages und die Adresse der Website."
+    : "Die Startseite ist zweimal hintereinander nicht erreichbar. Bitte prüfe GitHub Pages und die Adresse der Website.";
+  return renderOperationalAlert({
+    subject: "PadelLiga: Website prüfen", headline: "Die PadelLiga-Website ist gerade nicht erreichbar.",
+    body, destination: new URL(siteUrl), action: "Website öffnen",
+    footer: "Diese Betriebswarnung wird je Störung einmal an bestätigte Admin-Konten gesendet. Ein erfolgreicher Aufruf bei einer der nächsten festen Prüfungen hebt die Warnung automatisch auf.",
+  });
+}
+
+export function renderOperationalAlert({ subject, headline, body, footer, destination, action }: {
   subject: string; headline: string; body: string; footer: string; destination: URL; action: string;
 }) {
   const html = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#07080C;padding:32px 16px;font-family:Arial,Helvetica,sans-serif;">

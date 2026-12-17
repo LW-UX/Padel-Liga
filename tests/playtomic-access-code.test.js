@@ -17,10 +17,10 @@ test('liest nur den eindeutigen Hallencode, ohne Seitencode oder Aktionen auszuf
   }
 });
 
-test('erzwingt GET auf die feste Buchungsadresse, ohne Request-Body, Weiterleitung oder Folgeaufruf', async () => {
+test('ruft die feste Buchungsadresse genau einmal per GET mit dem Zugriffstoken ab', async () => {
   const { readHallAccessCode: read } = await modulePromise;
   const calls = [];
-  const result = await read(id, cookie, async (url, options) => {
+  const result = await read(id, `pt_auth_refresh_token=ddd.eee.fff; ${cookie}`, async (url, options) => {
     calls.push({ url, options });
     return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   });

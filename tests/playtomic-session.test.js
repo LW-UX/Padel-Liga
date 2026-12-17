@@ -85,6 +85,19 @@ test('abgewiesene Erneuerung meldet login_required, Störungen unavailable, ohne
   }
 });
 
+test('der Erneuerungsprüfer gibt ausschließlich bekannte Fehlercodes aus', async () => {
+  const { readRenewalErrorCode } = await import('../supabase/functions/court-access-code-probe/renewal-error.ts');
+  const privateValue = 'ein Sitzungsschlüssel oder eine Kontoinformation';
+  const read = body => readRenewalErrorCode(new Response(JSON.stringify(body), { status: 401 }));
+
+  assert.equal(await read({ error: 'invalid_grant', error_description: privateValue }), 'INVALID_GRANT');
+  assert.equal(await read({ error: { code: 'REFRESH_TOKEN_EXPIRED', message: privateValue } }), 'REFRESH_TOKEN_EXPIRED');
+  assert.equal(await read({ errorCode: 'APP_ATTESTATION_REQUIRED', access_token: privateValue }), 'APP_ATTESTATION_REQUIRED');
+  assert.equal(await read({ code: privateValue, message: 'INVALID_TOKEN' }), null);
+  assert.equal(await read({ code: 'INVALID_TOKEN', details: 'x'.repeat(5000) }), null);
+  assert.equal(await readRenewalErrorCode(new Response('ungültiges JSON', { status: 401 })), null);
+});
+
 test('parallele Aufrufe warten auf die laufende Erneuerung statt selbst zu erneuern', async () => {
   const { currentPlaytomicCookie } = await modulePromise;
   const store = memoryStore();

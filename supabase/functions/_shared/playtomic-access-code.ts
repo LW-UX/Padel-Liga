@@ -52,6 +52,11 @@ export function normalizePlaytomicSessionCookie(input: string): string {
   return [...tokens].map(([name, token]) => `${name}=${token}`).join("; ");
 }
 
+export function playtomicAccessCookie(input: string): string {
+  return normalizePlaytomicSessionCookie(input).split("; ")
+    .find(cookie => cookie.startsWith("pt_auth_access_token="))!;
+}
+
 // Reads only the `exp` claim of the access token. An undecodable payload stays
 // undecided so Playtomic itself remains the authority.
 export function accessTokenExpiresAt(cookie: string): number | null {
@@ -66,7 +71,7 @@ export function accessTokenExpiresAt(cookie: string): number | null {
 export async function readHallAccessCode(bookingId: string, sessionCookie: string, fetcher: typeof fetch = fetch,
   now: () => number = Date.now): Promise<string> {
   if (typeof bookingId !== "string" || !bookingIdPattern.test(bookingId)) throw new AccessCodeReadError("invalid_request");
-  const cookie = normalizePlaytomicSessionCookie(sessionCookie);
+  const cookie = playtomicAccessCookie(sessionCookie);
   // Playtomic answers an expired access token with HTTP 500 instead of 401.
   // Report it as an expired login and skip the pointless network request.
   const expiresAt = accessTokenExpiresAt(cookie);

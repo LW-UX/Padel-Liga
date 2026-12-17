@@ -475,9 +475,9 @@
       const players = (data.players || []).filter(player => Number(player.team) === team).map(renderPlayer).join('');
       return players ? `<div class="match-statistics-form-team match-statistics-team-${team}" data-form-team="${team}">${players}</div>` : '';
     }).join('');
-    return teams ? section('Form der letzten 5 Partien', `<div class="match-statistics-form-scroll"><div class="match-statistics-form-row">${teams}</div></div>`,
+    return teams ? section('Form der letzten Partien', `<div class="match-statistics-form-scroll"><div class="match-statistics-form-row">${teams}</div></div>`,
       [
-        ['Kreise', 'S steht für Sieg, N für Niederlage. Links steht die älteste, rechts die jüngste Partie.'],
+        ['Kreise', 'S steht für Sieg, N für Niederlage. Links steht die älteste, rechts die jüngste Partie. Je nach Platz siehst du bis zu fünf Partien.'],
         ['Trainings', 'Trainings erscheinen mit Kontur. Mehrere überlappende Kreise gehören zu demselben Training, jeder Kreis steht für einen Satz, und das Training zählt gemeinsam als eine Partie.'],
         ['Match-Tiebreak', 'Orange markierte Kreise kennzeichnen Entscheidungen im Match-Tiebreak.']
       ]) : '';
@@ -958,9 +958,28 @@
       || (config && window.supabase?.createClient(config.url, config.publishableKey));
   };
   const getSession = () => window.PadelKonto?.getSession?.() || null;
+  const formResizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+    for (const { target: row, contentRect } of entries) {
+      if (!contentRect.width) continue;
+      const groups = Array.from(row.querySelectorAll('.match-statistics-form-group'));
+      if (!groups.length) continue;
+      // Measure every event again so older groups return when the column grows.
+      groups.forEach(group => { group.hidden = false; });
+      const widths = groups.map(group => group.getBoundingClientRect().width);
+      const gap = parseFloat(window.getComputedStyle(row).columnGap);
+      let remainingWidth = contentRect.width;
+      for (let index = groups.length - 1; index >= 0; index--) {
+        remainingWidth -= widths[index];
+        groups[index].hidden = index < groups.length - 1 && remainingWidth < 0;
+        remainingWidth -= gap;
+      }
+      row.classList.toggle('is-overflowing', widths[widths.length - 1] > contentRect.width);
+    }
+  }) : null;
   function renderActiveContent() {
     if (!activeData) return;
     const reason = content().querySelector('[data-history-reason]')?.value || '';
+    formResizeObserver?.disconnect();
     content().innerHTML = render(activeData, window.PadelLigaGetSelectedViewerId?.(), {
       forecast: activeForecast,
       session: getSession(),
@@ -973,6 +992,9 @@
       message: forecastMessage,
       detailTab, historyDraft, historySaving, historyMessage
     });
+    if (formResizeObserver) {
+      content().querySelectorAll('.match-statistics-form-chips').forEach(row => formResizeObserver.observe(row));
+    }
     const reasonInput = content().querySelector('[data-history-reason]');
     if (reasonInput) reasonInput.value = reason;
     content().setAttribute('aria-busy', 'false');
@@ -1093,6 +1115,7 @@
   function restore() {
     const closingReturnState = returnState;
     ++request; active = null; activeData = null; activeForecast = null; currentRoute = null;
+    formResizeObserver?.disconnect();
     forecastSelectionOpen = false; forecastSubmitting = false; forecastMessage = '';
     sequence = []; updatePager();
     if (dialog()?.dataset.mode !== 'statistics') return;
@@ -1261,7 +1284,11 @@
     updatePager();
     const cached = takePrefetched(matchId);
     if (retainedActiveData) renderActiveContent();
-    else { content().innerHTML = skeleton(); content().setAttribute('aria-busy', 'true'); }
+    else {
+      formResizeObserver?.disconnect();
+      content().innerHTML = skeleton();
+      content().setAttribute('aria-busy', 'true');
+    }
     setPresentation(shouldUsePanel() ? 'panel' : 'modal', { preserveScroll: false });
     if (stepDirection) window.PadelSwipeGesture?.animateIn(content(), stepDirection);
     else if (presentation === 'modal') document.querySelector('[data-detail-view-back]')?.focus({ preventScroll: true });
@@ -1331,6 +1358,7 @@
       schedulePrefetch(token);
     } catch (error) {
       if (token !== request) return;
+      formResizeObserver?.disconnect();
       content().setAttribute('aria-busy', 'false');
       content().innerHTML = '<div class="hint" role="alert">Die Partiestatistik konnte nicht geladen werden.<br><button type="button" class="secondary-button" data-statistics-retry>Erneut laden</button></div>';
     }

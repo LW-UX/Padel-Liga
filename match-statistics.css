@@ -291,6 +291,7 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
 }
 .match-statistics-form-player {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .65rem;
   min-width: 0;
   text-align: center;
@@ -310,7 +311,12 @@ table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
   min-height: 22px;
   white-space: nowrap;
 }
+.match-statistics-form-chips.is-overflowing {
+  justify-content: flex-start;
+  overflow-x: auto;
+}
 .match-statistics-form-group { display: inline-flex; align-items: center; flex: 0 0 auto; }
+.match-statistics-form-group[hidden] { display: none; }
 .match-statistics-form-chips .form-chip { position: relative; flex: 0 0 auto; margin-left: 0; opacity: 1; }
 .match-statistics-form-group.is-multi-match .form-chip + .form-chip { margin-left: -7.33px; }
 .match-statistics-form-group.is-multi-match .form-chip:focus-visible,

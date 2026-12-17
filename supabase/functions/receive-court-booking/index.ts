@@ -1,8 +1,8 @@
 import { Webhook } from "npm:svix@2.9.1";
-import { createBookingWebhook } from "./handler.ts";
+import { createBookingWebhook, withReceiptStatus } from "./handler.ts";
 import { admin, config, hasRegisteredEmail, parseMime } from "./runtime.ts";
 
-Deno.serve(createBookingWebhook(config, {
+Deno.serve(withReceiptStatus(createBookingWebhook(config, {
   verify: (body, headers, secret) => {
     new Webhook(secret).verify(body, headers);
     return JSON.parse(body);
@@ -36,4 +36,7 @@ Deno.serve(createBookingWebhook(config, {
     }
     return result;
   },
+}), async ok => {
+  const { error } = await admin().rpc("record_mail_receipt", { p_ok: ok });
+  if (error) throw new Error("status_unavailable");
 }));

@@ -315,6 +315,8 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
   let handler;
   const requests = [];
   const completions = [];
+  const dispatchStatus = [];
+  const { countMailResults } = await import('../supabase/functions/send-match-notifications/court-access-alerts.ts');
   const context = vm.createContext({
     URL, Intl, Date, Response, crypto, console,
     Deno: { env: { get: () => 'https://example.invalid/' }, serve(fn) { handler = fn; } },
@@ -324,6 +326,7 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
         if (name === 'get_claimed_prediction_reminder_context') {
           return { data: [{ job_id: later.job_id, short_notice: true }] };
         }
+        if (name === 'record_mail_dispatch') { dispatchStatus.push(JSON.parse(JSON.stringify(args))); return {}; }
         assert.ok(['complete_email_notification_delivery', 'complete_email_notification'].includes(name));
         completions.push(JSON.parse(JSON.stringify(args)));
         return {};
@@ -331,6 +334,8 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
     }),
     dispatchCourtAccessAlerts: async () => ({}),
     renderCourtOutlookAlert: () => ({}),
+    renderCourtAvailabilityAlert: () => ({}),
+    countMailResults,
     runHallCodeMail: async () => ({ claimed: 0, sent: 0, failed: 0 }),
     async fetch(url, options) {
       requests.push({ key: options.headers['Idempotency-Key'], ...JSON.parse(options.body) });
@@ -343,7 +348,9 @@ test('dispatcher sends one chronologically ordered mail for a bundle and complet
   }));
   assert.deepEqual(await response.json(), {
     claimed: 3, sent: 2, failed: 0, hallCodeMail: { claimed: 0, sent: 0, failed: 0 }, courtAccessAlerts: {}, courtOutlookAlerts: {},
+    courtAvailabilityAlerts: {},
   });
+  assert.deepEqual(dispatchStatus, [{ p_sent: 2, p_failed: 0 }], 'each run stamps the mail status once');
   const [bundle, individual] = requests;
   assert.equal(bundle.key, 'bundle-alex');
   assert.deepEqual(bundle.to, [first.recipient_email]);
