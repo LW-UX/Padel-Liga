@@ -7,9 +7,11 @@ import {
 } from "./playtomic-access-code.ts";
 
 export const tokenEndpoint = "https://app.playtomic.com/app_tabs/profile";
+export const appTokenEndpoint = "https://api.app.playtomic.io/v3/auth/token";
 const accessCookieName = "pt_auth_access_token";
 const refreshCookieName = "pt_auth_refresh_token";
 const jwtPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const maxAppResponseBytes = 64_000;
 
 type Claim = { state: "current"; accessToken: string } | { state: "pending" } | { state: "none" }
   | { state: "refresh"; refreshToken: string | null };
@@ -38,22 +40,66 @@ const accessCookie = (token: string) => `${accessCookieName}=${token}`;
 
 export function playtomicIssuedCookies(headers: Headers) {
   const cookies = headers.getSetCookie();
-  const issued = (name: string) => {
-    const matching = cookies.filter(cookie => cookie.startsWith(`${name}=`));
-    if (matching.length !== 1) return null;
-    const token = matching[0].split(";", 1)[0].slice(name.length + 1);
-    return jwtPattern.test(token) ? token : null;
+  const values = (name: string) => cookies.filter(cookie => cookie.startsWith(`${name}=`))
+    .map(cookie => cookie.split(";", 1)[0].slice(name.length + 1));
+  const access = values(accessCookieName);
+  const refresh = values(refreshCookieName);
+  const issued = (matching: string[]) => matching.length === 1 && jwtPattern.test(matching[0]) ? matching[0] : null;
+  return {
+    accessToken: issued(access),
+    refreshToken: issued(refresh),
+    mayHaveRotated: access.some(Boolean) || refresh.some(Boolean),
   };
-  return { accessToken: issued(accessCookieName), refreshToken: issued(refreshCookieName) };
 }
 
-function isLoginRedirect(response: Response, requestUrl: URL): boolean {
-  const location = response.headers.get("location");
-  if (response.status < 300 || response.status >= 400 || !location) return false;
+function checkedTokens(accessToken: unknown, refreshToken: unknown, now: () => number): Tokens {
+  if (typeof accessToken !== "string" || !jwtPattern.test(accessToken)
+    || typeof refreshToken !== "string" || !jwtPattern.test(refreshToken)) {
+    throw new AccessCodeReadError("unavailable");
+  }
+  const accessExpiry = jwtExpiry(accessToken);
+  const refreshExpiry = jwtExpiry(refreshToken);
+  const checkedAt = now();
+  if (accessExpiry === null || accessExpiry <= checkedAt || (refreshExpiry !== null && refreshExpiry <= checkedAt)) {
+    throw new AccessCodeReadError("unavailable");
+  }
+  return {
+    accessToken, refreshToken, accessExpiresAt: new Date(accessExpiry).toISOString(),
+    refreshExpiresAt: refreshExpiry === null ? null : new Date(refreshExpiry).toISOString(),
+  };
+}
+
+async function refreshThroughApp(
+  refreshToken: string, fetcher: typeof fetch, signal: AbortSignal, now: () => number,
+): Promise<Tokens> {
+  let response: Response;
   try {
-    const target = new URL(location, requestUrl);
-    return target.origin === requestUrl.origin && /^\/login\/?$/.test(target.pathname);
-  } catch { return false; }
+    response = await fetcher(appTokenEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken, requested_user_roles: ["ROLE_CUSTOMER"] }),
+      redirect: "error", cache: "no-store", signal,
+    });
+  } catch {
+    throw new AccessCodeReadError("unavailable");
+  }
+  if ([400, 401, 403].includes(response.status)) {
+    void response.body?.cancel().catch(() => {});
+    throw new AccessCodeReadError("login_required");
+  }
+  if (!response.ok || Number(response.headers.get("content-length")) > maxAppResponseBytes) {
+    void response.body?.cancel().catch(() => {});
+    throw new AccessCodeReadError("unavailable");
+  }
+  let body: Record<string, unknown> | null;
+  try {
+    const text = await response.text();
+    if (new TextEncoder().encode(text).byteLength > maxAppResponseBytes) throw new Error();
+    body = JSON.parse(text);
+  } catch {
+    throw new AccessCodeReadError("unavailable");
+  }
+  return checkedTokens(body?.access_token, body?.refresh_token, now);
 }
 
 export async function refreshPlaytomicTokens(
@@ -64,34 +110,27 @@ export async function refreshPlaytomicTokens(
   const subject = playtomicJwtPayload(refreshToken.split(".")[1])?.sub;
   if (typeof subject === "string" && /^[1-9]\d{0,15}$/.test(subject)) url.searchParams.set("user_id", subject);
 
+  const signal = AbortSignal.timeout(15000);
   let response: Response;
   try {
     response = await fetcher(url, {
       method: "GET",
       headers: { Cookie: `${refreshCookieName}=${refreshToken}`, Accept: "text/html" },
-      redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
+      redirect: "manual", cache: "no-store", signal,
     });
   } catch {
     throw new AccessCodeReadError("unavailable");
   }
   void response.body?.cancel().catch(() => {});
-  if ([400, 401, 403].includes(response.status) || isLoginRedirect(response, url)) {
-    throw new AccessCodeReadError("login_required");
+  const { accessToken, refreshToken: nextRefresh, mayHaveRotated } = playtomicIssuedCookies(response.headers);
+  if (accessToken && nextRefresh && (response.ok || (response.status >= 300 && response.status < 400))) {
+    return checkedTokens(accessToken, nextRefresh, now);
   }
-  if (!response.ok) throw new AccessCodeReadError("unavailable");
-
-  const { accessToken, refreshToken: nextRefresh } = playtomicIssuedCookies(response.headers);
-  if (!accessToken || !nextRefresh) throw new AccessCodeReadError("unavailable");
-  const accessExpiry = jwtExpiry(accessToken);
-  const refreshExpiry = jwtExpiry(nextRefresh);
-  const checkedAt = now();
-  if (accessExpiry === null || accessExpiry <= checkedAt || (refreshExpiry !== null && refreshExpiry <= checkedAt)) {
+  // Avoid reusing a possibly rotated token, or making a second request after throttling.
+  if (mayHaveRotated || response.status >= 500 || response.status === 429 || signal.aborted) {
     throw new AccessCodeReadError("unavailable");
   }
-  return {
-    accessToken, refreshToken: nextRefresh, accessExpiresAt: new Date(accessExpiry).toISOString(),
-    refreshExpiresAt: refreshExpiry === null ? null : new Date(refreshExpiry).toISOString(),
-  };
+  return refreshThroughApp(refreshToken, fetcher, signal, now);
 }
 
 export async function currentPlaytomicCookie(secretCookie: string | undefined, store: SessionStore, options: {
