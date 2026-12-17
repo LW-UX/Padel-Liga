@@ -45,7 +45,8 @@ Deno.serve(async request => {
     return respond({ error: "not_allowed" }, 403);
   }
   if (!serviceKey) return respond({ error: "project_access_unavailable" }, 503);
-  if (!Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE")) return respond({ configured: false });
+  const configuredCookie = Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE");
+  if (!configuredCookie) return respond({ configured: false });
   try {
     const input = await request.json();
     if (!Array.isArray(input.matchIds) || !input.matchIds.length || input.matchIds.length > 10
@@ -66,29 +67,39 @@ Deno.serve(async request => {
     };
 
     if (input.diagnoseOnly === true) {
-      // Reiner Lesemodus: nur Berechtigungsprüfung und ein GET ohne Weiterleitung,
-      // keine Cache-, Claim- oder Störungsschreibvorgänge.
+      // Die gezielte Sitzungsprüfung funktioniert auch nach Ende des Buchungsfensters.
+      const renewal: Record<string, unknown> | undefined = input.withSession === true ? {} : undefined;
+      let session: string | null = configuredCookie;
+      if (renewal) {
+        try {
+          session = (await currentPlaytomicCookie(configuredCookie, playtomicSessionStore(admin), {
+            fetcher: async (target, options) => {
+              const response = await fetch(target, options);
+              renewal.status = response.status;
+              renewal.json = /^application\/json\b/i.test(response.headers.get("content-type") || "");
+              if (renewal.json && [400, 401, 403].includes(response.status)) {
+                renewal.errorCode = await readRenewalErrorCode(response);
+                return new Response(null, { status: response.status });
+              }
+              return response;
+            },
+          })) ?? null;
+        } catch (error) {
+          session = null;
+          renewal.error = error instanceof AccessCodeReadError ? error.reason : "transport";
+        }
+      }
+
+      const sessionStatus = renewal ? (await admin.rpc("get_playtomic_session_status", {})).data : undefined;
+      const result = { configured: true, sessionFormat: sessionFormat(), sessionStatus, renewal };
+      if (!session) return respond({ ...result, diagnoses: [] });
+
       const diagnoses = [];
       for (const id of ids) {
         const subject = await call("get_court_access_code_subject", { p_match_id: id, p_user_id: actor });
         if (!subject?.providerId) { diagnoses.push({ id, subject: false }); continue; }
         const row: Record<string, unknown> = { id, subject: true, courtNumber: subject.courtNumber };
         try {
-          // withSession nutzt die automatische Verlängerung (schreibt nur den privaten Sitzungsspeicher).
-          const session = input.withSession === true
-            ? (await currentPlaytomicCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), playtomicSessionStore(admin), {
-              fetcher: async (target, options) => {
-                const response = await fetch(target, options);
-                row.renewalStatus = response.status;
-                row.renewalJson = /^application\/json\b/i.test(response.headers.get("content-type") || "");
-                if (row.renewalJson && [400, 401, 403].includes(response.status)) {
-                  row.renewalErrorCode = await readRenewalErrorCode(response);
-                  return new Response(null, { status: response.status });
-                }
-                return response;
-              },
-            }))!
-            : Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE")!;
           const response = await fetch(`https://app.playtomic.com/app_tabs/profile/activity/bookings/${String(subject.providerId).toLowerCase()}`, {
             method: "GET", headers: { Cookie: playtomicAccessCookie(session), Accept: "text/html" },
             redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15000),
@@ -107,9 +118,7 @@ Deno.serve(async request => {
         } catch (error) { row.fetchError = error instanceof AccessCodeReadError ? error.reason : "transport"; }
         diagnoses.push(row);
       }
-      const sessionStatus = input.withSession === true
-        ? (await admin.rpc("get_playtomic_session_status", {})).data : undefined;
-      return respond({ configured: true, sessionFormat: sessionFormat(), sessionStatus, diagnoses });
+      return respond({ ...result, diagnoses });
     }
 
     const handler = createHandler({
@@ -122,7 +131,7 @@ Deno.serve(async request => {
         p_match_id: matchId, p_user_id: userId, p_claim_id: claimId, p_booking_id: bookingId, p_code: code,
         p_failure_reason: failureReason,
       }),
-      cookie: () => currentPlaytomicCookie(Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE"), playtomicSessionStore(admin)),
+      cookie: () => currentPlaytomicCookie(configuredCookie, playtomicSessionStore(admin)),
       readCode: async (id, cookie) => {
         try { return await readHallAccessCode(id, cookie, (url, options) => { reads++; return fetch(url, options); }); }
         catch (error) { readError = error instanceof AccessCodeReadError ? error.reason : "unavailable"; throw error; }

@@ -3,7 +3,7 @@
 
 .status-main {
   display: grid;
-  gap: calc(var(--section-gap) * 0.6);
+  gap: var(--section-gap);
   align-content: start;
 }
 
@@ -13,9 +13,6 @@
   align-items: center;
   gap: 1rem;
 }
-.status-summary .eyebrow { margin-bottom: 0.35rem; }
-.status-summary h2 { margin: 0; }
-.status-summary .hint { margin-top: 0.35rem; }
 .status-summary-dot {
   flex: none;
   width: 14px;
@@ -26,9 +23,6 @@
 .status-summary-dot--ok { background: var(--positiv); }
 .status-summary-dot--minor { background: var(--gold); }
 .status-summary-dot--major { background: var(--negativ); }
-
-.status-heading-row { justify-content: space-between; margin-bottom: 0.75rem; }
-.status-heading-row h2 { margin: 0; }
 
 /* Ein Dienst je Zeile */
 .status-services { display: grid; }
@@ -54,6 +48,13 @@
 }
 .status-service-titles .hint { margin: 0; }
 .status-service-facts { margin: 0; }
+.status-service-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.status-service-meta > :last-child:not(:first-child) { margin-left: auto; }
 
 .status-chip {
   flex: none;
@@ -101,7 +102,6 @@
   color: var(--muted);
 }
 .status-bar-percent { color: var(--dim); font-weight: 600; }
-.status-bar-detail { margin: 0; min-height: 1.4em; }
 
 .status-range-short { display: none; }
 @media (max-width: 768px) {

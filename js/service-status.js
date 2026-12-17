@@ -238,12 +238,19 @@
       facts.push('Versand: ' + (STATES[service.parts.send] || STATES.unknown)
         + ' · Empfang: ' + (STATES[service.parts.receive] || STATES.unknown));
     }
-    if (service.checkedAt && state !== 'unreachable') facts.push('zuletzt geprüft ' + formatMoment(service.checkedAt, now));
     if (facts.length) row.appendChild(element('p', 'status-service-facts hint', facts.join(' · ')));
 
     if (history) {
       var long = history(90), short = long.slice(-30);
       var labelId = 'status-day-' + meta.id;
+      // Links der gewählte Tag, rechts die letzte Prüfung.
+      var metaRow = element('div', 'status-service-meta hint');
+      var detail = element('span', 'status-bar-detail', dayLabel(long[long.length - 1]));
+      detail.id = labelId;
+      detail.setAttribute('aria-live', 'polite');
+      metaRow.appendChild(detail);
+      if (service.checkedAt) metaRow.appendChild(element('span', '', 'zuletzt geprüft ' + formatMoment(service.checkedAt, now)));
+      row.appendChild(metaRow);
       var bar = renderBar(long, labelId);
       row.appendChild(bar);
       var legend = element('div', 'status-bar-legend hint');
@@ -255,18 +262,23 @@
       legend.appendChild(percent);
       legend.appendChild(element('span', '', 'heute'));
       row.appendChild(legend);
-      var detail = element('p', 'status-bar-detail hint', dayLabel(long[long.length - 1]));
-      detail.id = labelId;
-      detail.setAttribute('aria-live', 'polite');
-      row.appendChild(detail);
 
       var selected = long.length - 1;
+      var mark = function (index) {
+        Array.prototype.forEach.call(bar.children, function (cell, cellIndex) {
+          cell.classList.toggle('is-selected', cellIndex === index);
+        });
+      };
       var select = function (index) {
         selected = Math.max(0, Math.min(long.length - 1, index));
         detail.textContent = dayLabel(long[selected]);
-        Array.prototype.forEach.call(bar.children, function (cell, cellIndex) {
-          cell.classList.toggle('is-selected', cellIndex === selected);
-        });
+        mark(selected);
+      };
+      // Ohne Zeiger oder Fokus zeigt die Zeile wieder heute, ohne Markierung.
+      var reset = function () {
+        selected = long.length - 1;
+        detail.textContent = dayLabel(long[selected]);
+        mark(-1);
       };
       var fromPointer = function (event) {
         var cell = event.target.closest && event.target.closest('.status-bar-day');
@@ -284,8 +296,9 @@
         event.preventDefault();
       });
       bar.addEventListener('pointerleave', function (event) {
-        if (event.pointerType === 'mouse') select(long.length - 1);
+        if (event.pointerType === 'mouse') reset();
       });
+      bar.addEventListener('blur', reset);
     }
     return row;
   }
