@@ -138,6 +138,9 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
 .court-legend-item[hidden] { display: none; }
 
 .court-outlook-health { margin: 0; }
+.court-backup-health { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0.25rem 1rem; margin: 0; border-color: var(--gold); }
+.court-backup-health[hidden] { display: none; }
 .court-plan-proposal { display: flex; min-width: 0; }
 .court-plan-proposal > button { white-space: normal; }
 .court-plan-proposal:has(> :first-child[hidden] + [hidden]) { display: none; }

@@ -36,9 +36,12 @@
     send_failed: 'Versanddienst nimmt keine Mails an',
     receive_failed: 'Buchungseingang gestört'
   };
+  // Backup-Datei der Cloud-Aufgabe; sie existiert nur während einer Störung der Live-Abfrage.
+  var BACKUP_URL = 'https://raw.githubusercontent.com/LW-UX/Padel-Auslastung/main/data/lucky_star_backup.json';
   var STATES = {
     operational: 'Betriebsbereit',
     outage: 'Störung',
+    degraded: 'Eingeschränkt (Backup)',
     not_configured: 'Nicht eingerichtet',
     unknown: 'Noch keine Prüfung',
     unreachable: 'Zustand unbekannt'
@@ -171,20 +174,39 @@
 
   function summary(services, unreachable) {
     if (unreachable) return { state: 'major', text: 'Supabase ist nicht erreichbar' };
-    var broken = services.filter(function (service) { return service.state === 'outage'; });
-    if (!broken.length) return { state: 'ok', text: 'Alle Dienste laufen' };
-    var names = broken.map(function (service) {
-      var meta = SERVICES.filter(function (entry) { return entry.id === service.id; })[0];
-      return meta ? meta.name : service.id;
+    var names = function (state) {
+      return services.filter(function (service) { return service.state === state; }).map(function (service) {
+        var meta = SERVICES.filter(function (entry) { return entry.id === service.id; })[0];
+        return meta ? meta.name : service.id;
+      });
+    };
+    var parts = [];
+    if (names('outage').length) parts.push('Störung: ' + names('outage').join(', '));
+    if (names('degraded').length) parts.push('Eingeschränkt: ' + names('degraded').join(', '));
+    return parts.length ? { state: 'minor', text: parts.join(' · ') } : { state: 'ok', text: 'Alle Dienste laufen' };
+  }
+
+  // Gestörte Live-Abfrage der freien Plätze mit gültiger Backup-Datei der Cloud-Aufgabe: gelb statt rot.
+  // Der Verlauf misst weiterhin nur die Live-Abfrage.
+  function withBackup(services, backup, now) {
+    var fetchedAt = Date.parse(backup && backup.fetchedAt);
+    if (!(Date.parse(backup && backup.validUntil) > now) || !isFinite(fetchedAt)) return services;
+    return services.map(function (service) {
+      if (service.id !== 'court_availability' || service.state !== 'outage') return service;
+      var copy = {};
+      Object.keys(service).forEach(function (key) { copy[key] = service[key]; });
+      copy.state = 'degraded';
+      copy.backupFetchedAt = new Date(fetchedAt).toISOString();
+      return copy;
     });
-    return { state: 'minor', text: 'Störung: ' + names.join(', ') };
   }
 
   var api = {
     SERVICES: SERVICES, CATEGORIES: CATEGORIES, STATES: STATES,
     berlinDate: berlinDate, berlinTime: berlinTime, dayList: dayList,
     serviceDays: serviceDays, supabaseDays: supabaseDays, availabilityPercent: availabilityPercent,
-    formatPercent: formatPercent, formatDuration: formatDuration, dayLabel: dayLabel, summary: summary
+    formatPercent: formatPercent, formatDuration: formatDuration, dayLabel: dayLabel, summary: summary,
+    withBackup: withBackup, BACKUP_URL: BACKUP_URL
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PadelServiceStatus = api;
@@ -230,10 +252,11 @@
     row.appendChild(head);
 
     var facts = [];
-    if (state === 'outage') {
+    if (state === 'outage' || state === 'degraded') {
       if (service.category) facts.push(CATEGORIES[service.category] || 'Störung');
       if (service.since) facts.push('seit ' + formatMoment(service.since, now));
     }
+    if (state === 'degraded') facts.push('Backup-Stand ' + formatMoment(service.backupFetchedAt, now));
     if (service.parts) {
       facts.push('Versand: ' + (STATES[service.parts.send] || STATES.unknown)
         + ' · Empfang: ' + (STATES[service.parts.receive] || STATES.unknown));
@@ -303,9 +326,9 @@
     return row;
   }
 
-  function render(data, unreachable) {
+  function render(data, unreachable, backup) {
     var now = Date.now();
-    var services = (data && data.services) || [];
+    var services = withBackup((data && data.services) || [], backup, now);
     var byId = {};
     services.forEach(function (service) { byId[service.id] = service; });
     var supabase = { id: 'supabase', state: unreachable ? 'outage' : 'operational',
@@ -343,7 +366,12 @@
       return response.json();
     }).then(function (data) {
       if (!data || !Array.isArray(data.services)) throw new Error('status_unavailable');
-      render(data, false);
+      var live = data.services.filter(function (service) { return service.id === 'court_availability'; })[0];
+      if (!live || live.state !== 'outage') return render(data, false, null);
+      return fetch(BACKUP_URL, { cache: 'no-store' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .catch(function () { return null; })
+        .then(function (backup) { render(data, false, backup); });
     }).catch(function () {
       render(null, true);
     }).finally(function () {

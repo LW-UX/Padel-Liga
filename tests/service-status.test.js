@@ -59,6 +59,25 @@ test('Gesamtzustand nennt gestörte Dienste und den Ausfall der Statusabfrage', 
     { state: 'ok', text: 'Alle Dienste laufen' });
   assert.equal(status.summary([{ id: 'court_access', state: 'outage' }], false).text, 'Störung: Hallencode');
   assert.equal(status.summary([], true).text, 'Supabase ist nicht erreichbar');
+  assert.deepEqual(status.summary([{ id: 'court_access', state: 'outage' }, { id: 'court_availability', state: 'degraded' }], false),
+    { state: 'minor', text: 'Störung: Hallencode · Eingeschränkt: Freie Plätze' });
+});
+
+test('Freie Plätze: gültige Backup-Datei macht nur die gestörte Live-Abfrage gelb', () => {
+  const now = at('2026-12-17T12:00:00Z');
+  const outage = { id: 'court_availability', state: 'outage', category: 'playtomic_access_denied', incidents: [] };
+  const backup = { fetchedAt: '2026-12-17T10:10:05Z', validUntil: '2026-12-17T12:40:00Z', days: {} };
+  const [degraded] = status.withBackup([outage], backup, now);
+  assert.equal(degraded.state, 'degraded');
+  assert.equal(degraded.backupFetchedAt, '2026-12-17T10:10:05.000Z');
+  assert.equal(degraded.category, 'playtomic_access_denied');
+  assert.equal(outage.state, 'outage', 'die Statusdaten selbst bleiben unverändert');
+  assert.equal(status.withBackup([outage], { ...backup, validUntil: '2026-12-17T11:40:00Z' }, now)[0].state, 'outage', 'abgelaufen');
+  assert.equal(status.withBackup([outage], null, now)[0].state, 'outage', 'keine Datei');
+  assert.equal(status.withBackup([{ ...outage, state: 'operational' }], backup, now)[0].state, 'operational');
+  assert.equal(status.withBackup([{ ...outage, id: 'court_access' }], backup, now)[0].state, 'outage');
+  assert.equal(status.STATES.degraded, 'Eingeschränkt (Backup)');
+  assert.match(status.BACKUP_URL, /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Auslastung\/main\/data\/lucky_star_backup\.json$/);
 });
 
 function fakeDeps(overrides = {}) {

@@ -73,6 +73,7 @@
 }
 .status-chip--operational { color: var(--positiv); }
 .status-chip--outage { color: var(--negativ); }
+.status-chip--degraded { color: var(--gold); }
 
 /* Tagesbalken: 90 Tage, bis 768 px die letzten 30 */
 .status-bar {

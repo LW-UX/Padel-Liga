@@ -282,3 +282,41 @@ test('Outlook failures appear only to admins and clear after recovery', async ()
   await api.loadOutlookHealth(0, null);
   assert.equal(banner.hidden, true);
 });
+
+test('Backup-Datei von GitHub liefert bei gestörter Live-Abfrage auswählbare Zeiten mit Stand', async () => {
+  const { context, api, grid, element } = setup();
+  const urls = [];
+  const backup = { fetchedAt: '2026-12-01T08:10:30Z', validUntil: '2099-12-31T06:40:00Z',
+    days: { [date]: { '8778f800-6d2d-46d8-b2b5-fbe35d9ad5b5': ['12:00', '12:00', '25:00'], unknown: ['13:00'] } } };
+  context.fetch = async url => {
+    urls.push(url);
+    return url.includes('raw.githubusercontent.com') ? Response.json(backup) : Response.json({ error: 'blocked' }, { status: 502 });
+  };
+  await api.load();
+  assert.match(urls[1], /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Auslastung\/main\/data\/lucky_star_backup\.json$/);
+  assert.match(grid.innerHTML, /data-court-slot="8778f800-6d2d-46d8-b2b5-fbe35d9ad5b5:2099-11-04T11:00:00\.000Z"/,
+    '12:00 Uhr Berliner Winterzeit ist 11:00 UTC');
+  assert.equal((grid.innerHTML.match(/data-court-slot="8778f800[^"]*:2099/g) || []).length, 1, 'doppelte und ungültige Zeiten fallen weg');
+  assert.doesNotMatch(grid.innerHTML, /is-unknown/);
+  assert.equal(element('[data-court-outage]').hidden, true);
+  assert.equal(element('[data-court-backup]').hidden, false);
+  assert.match(element('[data-court-backup-text]').textContent, /^Stand 01\.12\., 09:10 Uhr – Playtomic ist live nicht erreichbar\. Platz vor dem Buchen bei Playtomic prüfen\.$/);
+
+  context.fetch = async () => Response.json({ date, opening: { from: '07:00', until: '24:00' },
+    courts: [{ id: 'hall', name: 'Halle', location: 'indoor' }], slots: [] });
+  await api.load(true);
+  assert.equal(element('[data-court-backup]').hidden, true, 'Live-Daten zeigen keinen Backup-Hinweis');
+  assert.equal(element('[data-court-backup-text]').textContent, '');
+});
+
+test('abgelaufene Backup-Datei führt zur Ausfallanzeige', async () => {
+  const { context, api, grid, element } = setup();
+  context.fetch = async url => url.includes('raw.githubusercontent.com')
+    ? Response.json({ fetchedAt: '2026-12-01T08:10:30Z', validUntil: '2026-12-01T10:40:00Z',
+      days: { [date]: { '8778f800-6d2d-46d8-b2b5-fbe35d9ad5b5': ['18:00'] } } })
+    : Response.json({ error: 'blocked' }, { status: 502 });
+  await api.load();
+  assert.match(grid.innerHTML, /is-unknown/);
+  assert.equal(element('[data-court-outage]').hidden, false);
+  assert.equal(element('[data-court-backup]').hidden, true);
+});

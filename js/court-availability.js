@@ -110,7 +110,7 @@
     return `<tr class="court-unassigned-row"><th scope="row"><span class="sr-only">Termine ohne zugeordnete Platzbuchung</span></th><td colspan="${times.length}"><div class="court-appointment-track"><div class="court-appointment-lanes" style="--court-lane-count:${Math.max(1, lanes.length)}">${skeleton ? '' : blocks}</div></div></td></tr>`;
   }
 
-  // Public court metadata only. Never infer free times from this fallback.
+  // Public court metadata only. Never infer free times from this list itself.
   const fallbackCourts = [
     {"id": "88801221-e24c-420c-9f44-98209675546e", "name": "GEIGER Court 1", "location": "outdoor"},
     {"id": "2076aa23-52cb-4ebe-aaaf-a050b84c4202", "name": "CUPRA Court 2", "location": "outdoor"},
@@ -141,6 +141,17 @@
       : 'Freie Plätze nicht abrufbar. Ursache noch unklar.';
   }
 
+  // Stand der Backup-Zeiten der Claude-Cloud-Aufgabe, in Berliner Zeit.
+  function backupNotice(fetchedAt, now = Date.now()) {
+    const at = new Date(fetchedAt);
+    if (!Number.isFinite(at.getTime())) return '';
+    const zone = { timeZone: 'Europe/Berlin' };
+    const day = value => value.toLocaleDateString('de-DE', { ...zone, day: '2-digit', month: '2-digit' });
+    const time = at.toLocaleTimeString('de-DE', { ...zone, hour: '2-digit', minute: '2-digit' });
+    const stand = day(at) === day(new Date(now)) ? `${time} Uhr` : `${day(at)}, ${time} Uhr`;
+    return `Stand ${stand} – Playtomic ist live nicht erreichbar. Platz vor dem Buchen bei Playtomic prüfen.`;
+  }
+
   function bookingCalendar(date, bookings, failureReason = 'availability_unavailable') {
     const courts = new Map(fallbackCourts.map(court => [court.id, { ...court }]));
     for (const booking of bookings) {
@@ -155,6 +166,53 @@
     // Display bounds, not claimed opening hours or availability.
     return { date, courts: [...courts.values()], opening: { from: '00:00', until: '24:00' },
       slots: [], availabilityUnavailable: true, failureReason };
+  }
+
+  // Backup der Claude-Cloud-Aufgabe im öffentlichen Repository Padel-Auslastung.
+  // Die Datei existiert nur, solange die Live-Abfrage gestört ist und das Backup gelingt.
+  const backupUrl = 'https://raw.githubusercontent.com/LW-UX/Padel-Auslastung/main/data/lucky_star_backup.json';
+  let backupRequest = null;
+
+  function loadBackupFile(signal) {
+    if (!backupRequest || Date.now() - backupRequest.at > 60000) {
+      const promise = fetch(backupUrl, { signal, cache: 'no-store' })
+        .then(response => (response.ok ? response.json() : null)).catch(() => null);
+      backupRequest = { at: Date.now(), promise };
+      promise.then(value => { if (!value && backupRequest?.promise === promise) backupRequest = null; });
+    }
+    return backupRequest.promise;
+  }
+
+  // Berliner Uhrzeit eines Tages als Zeitpunkt; Umstellungen liegen nachts vor jeder Spielzeit.
+  function berlinStart(date, time) {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hour, minuteValue] = time.split(':').map(Number);
+    const noon = new Date(Date.UTC(year, month - 1, day, 12));
+    const berlinNoon = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(noon));
+    return new Date(Date.UTC(year, month - 1, day, hour - (berlinNoon - 12), minuteValue));
+  }
+
+  // Nur gültige, noch nicht abgelaufene Backup-Zeiten bekannter Plätze werden zu freien Stunden.
+  function backupAvailability(backup, date, now = Date.now()) {
+    const day = backup?.days?.[date];
+    if (!(Date.parse(backup?.validUntil) > now) || !Number.isFinite(Date.parse(backup?.fetchedAt))
+      || !day || typeof day !== 'object' || Array.isArray(day)) return null;
+    const known = new Set(fallbackCourts.map(court => court.id));
+    const slots = [];
+    for (const [courtId, times] of Object.entries(day)) {
+      if (!known.has(courtId) || !Array.isArray(times)) continue;
+      for (const time of new Set(times)) {
+        if (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) continue;
+        const start = berlinStart(date, time);
+        if (start.getTime() <= now) continue;
+        slots.push({ id: `${courtId}:${start.toISOString()}`, courtId, start: start.toISOString(),
+          end: new Date(start.getTime() + 60 * 60 * 1000).toISOString(), time });
+      }
+    }
+    slots.sort((a, b) => a.start.localeCompare(b.start) || a.courtId.localeCompare(b.courtId));
+    return { date, timezone: 'Europe/Berlin', duration: 60, opening: { from: '07:00', until: '24:00' },
+      courts: fallbackCourts.map(court => ({ ...court, name: displayCourtName(court.name) })),
+      slots, backup: { fetchedAt: backup.fetchedAt } };
   }
 
   const dialog = document.createElement('dialog');
@@ -178,6 +236,10 @@
       </div>
     </div>
     <div class="court-access-health court-outlook-health" data-court-outlook-health role="status" aria-live="polite" hidden></div>
+    <div class="court-access-health court-backup-health" data-court-backup role="status" aria-live="polite" hidden>
+      <span data-court-backup-text></span>
+      <a class="text-link" href="https://playtomic.com/clubs/lucky-star-padel" target="_blank" rel="noopener noreferrer">Playtomic öffnen</a>
+    </div>
     <div class="court-grid-stage">
       <div class="court-load-state hint" role="status" aria-live="polite">
         <div class="court-outage" data-court-outage hidden>
@@ -498,6 +560,9 @@
     const unavailable = Boolean(data?.availabilityUnavailable);
     dialog.querySelector('[data-court-outage]').hidden = !unavailable;
     dialog.querySelector('[data-court-outage-reason]').textContent = unavailable ? availabilityFailureMessage(data.failureReason) : '';
+    const backupText = !unavailable && data?.backup?.fetchedAt ? backupNotice(data.backup.fetchedAt) : '';
+    dialog.querySelector('[data-court-backup]').hidden = !backupText;
+    dialog.querySelector('[data-court-backup-text]').textContent = backupText;
     dialog.querySelector('[data-court-free-legend]').hidden = unavailable;
     dialog.querySelector('[data-court-unavailable-label]').textContent = unavailable ? 'Nicht prüfbar' : 'Belegt';
     dialog.querySelector('.court-legend-swatch.is-unavailable').classList.toggle('is-unknown', unavailable);
@@ -706,7 +771,10 @@
         if (result.date !== date || !Array.isArray(result.courts) || !Array.isArray(result.slots) || !result.opening) throw new Error('Ungültige Antwort');
         result.courts = result.courts.map(court => ({ ...court, name: displayCourtName(court.name) }));
         return { value: result };
-      })().catch(error => ({ value: null, reason: error?.availabilityReason || 'availability_unavailable' }));
+      })().catch(async error => {
+        const backup = backupAvailability(await loadBackupFile(requestController.signal), date);
+        return backup ? { value: backup } : { value: null, reason: error?.availabilityReason || 'availability_unavailable' };
+      });
       const [publicData, bookings, appointments, plan, racketBusyStarts] = await Promise.all([
         publicAvailability, ownBookingsPromise, appointmentsPromise, planningRequest, racketRequest,
       ]);
