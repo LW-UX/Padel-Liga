@@ -44,13 +44,13 @@ test('Tagesbalken und Verfügbarkeit folgen den Störungszeiträumen statt der N
 
 test('Supabase-Verlauf erkennt ausgefallene Prüfläufe', () => {
   const now = at('2026-12-17T13:00:00Z');
-  const runs = ['2026-12-15T06:00:05Z', '2026-12-15T12:00:04Z', '2026-12-15T18:00:03Z',
-    '2026-12-16T06:00:02Z', '2026-12-16T18:00:01Z', '2026-12-17T06:00:00Z', '2026-12-17T12:00:03Z'];
+  const runs = ['2026-12-15T06:00:05Z', '2026-12-15T10:00:04Z', '2026-12-15T14:00:03Z',
+    '2026-12-16T06:00:02Z', '2026-12-16T14:00:01Z', '2026-12-17T06:00:00Z', '2026-12-17T10:00:03Z'];
   const days = status.supabaseDays(runs, now, 4);
   assert.deepEqual(days.map(day => day.state), ['none', 'ok', 'minor', 'ok']);
   assert.deepEqual(days.slice(1).map(day => [day.runs, day.expected]), [[3, 3], [2, 3], [2, 2]]);
   assert.equal(status.formatPercent(status.availabilityPercent(days)), '87,5 %');
-  assert.equal(status.supabaseDays(runs.slice(0, -1), now, 1)[0].state, 'minor', 'der fehlende 13-Uhr-Lauf fällt auf');
+  assert.equal(status.supabaseDays(runs.slice(0, -1), now, 1)[0].state, 'minor', 'der fehlende 11-Uhr-Lauf fällt auf');
   assert.deepEqual(status.supabaseDays([], now, 2).map(day => day.state), ['none', 'none']);
 });
 
@@ -176,6 +176,14 @@ test('Hallencode-Prüfung: ohne Buchung keine Prüfung, fehlender Code nur am Sp
     hallSubject: async () => ({ providerId: 'b', startsAt: '2026-12-20T17:00:00Z' }) }));
   await runHallCheck(deps);
   assert.deepEqual(calls, [['hall', 'login_required']], 'Anmeldefehler zählen auch vor dem Spieltag');
+  ({ deps, calls } = fakeDeps({ readCode: missing,
+    hallSubject: async () => ({ providerId: 'b', startsAt: '2026-12-20T17:00:00Z', hall: false }) }));
+  assert.equal(await runHallCheck(deps), 'operational');
+  assert.deepEqual(calls, [['hall', null]], 'Außenplatz: geladene Buchungsseite ohne Code bestätigt die Anmeldung');
+  ({ deps, calls } = fakeDeps({ readCode: async () => { throw Object.assign(new Error('x'), { reason: 'login_required' }); },
+    hallSubject: async () => ({ providerId: 'b', startsAt: '2026-12-20T17:00:00Z', hall: false }) }));
+  assert.equal(await runHallCheck(deps), 'outage');
+  assert.deepEqual(calls, [['hall', 'login_required']], 'Außenplatz: Anmeldefehler bleiben eine Störung');
   assert.equal(hallFailureReason(new Error('socket')), 'unavailable');
   assert.equal(hallFailureReason({ reason: 'invalid_request' }), 'configuration');
 });

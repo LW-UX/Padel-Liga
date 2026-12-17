@@ -85,17 +85,32 @@ test('abgewiesene Erneuerung meldet login_required, Störungen unavailable, ohne
   }
 });
 
-test('der Erneuerungsprüfer gibt ausschließlich bekannte Fehlercodes aus', async () => {
-  const { readRenewalErrorCode } = await import('../supabase/functions/court-access-code-probe/renewal-error.ts');
+test('der Erneuerungsprüfer gibt nur freigegebene Fehlercodes und Stichwörter aus', async () => {
+  const { readRenewalRejection } = await import('../supabase/functions/court-access-code-probe/renewal-error.ts');
   const privateValue = 'ein Sitzungsschlüssel oder eine Kontoinformation';
-  const read = body => readRenewalErrorCode(new Response(JSON.stringify(body), { status: 401 }));
+  const read = body => readRenewalRejection(new Response(JSON.stringify(body), { status: 401 }));
 
-  assert.equal(await read({ error: 'invalid_grant', error_description: privateValue }), 'INVALID_GRANT');
-  assert.equal(await read({ error: { code: 'REFRESH_TOKEN_EXPIRED', message: privateValue } }), 'REFRESH_TOKEN_EXPIRED');
-  assert.equal(await read({ errorCode: 'APP_ATTESTATION_REQUIRED', access_token: privateValue }), 'APP_ATTESTATION_REQUIRED');
-  assert.equal(await read({ code: privateValue, message: 'INVALID_TOKEN' }), null);
+  assert.deepEqual(await read({ error: 'invalid_grant', error_description: privateValue }), {
+    bodyType: 'object', rootFields: [
+      { name: 'error', type: 'string', errorCode: 'INVALID_GRANT' },
+      { name: 'errordescription', type: 'string', errorCode: undefined },
+    ],
+    errorCode: 'INVALID_GRANT', hints: ['invalid', 'grant'],
+  });
+  assert.equal((await read({ error: { code: 'REFRESH_TOKEN_EXPIRED', message: privateValue } })).errorCode, 'REFRESH_TOKEN_EXPIRED');
+  assert.deepEqual(await read({ [privateValue]: [{ unrecognizedField: 'DeviceAttestationRequired', message: privateValue }] }), {
+    bodyType: 'object', rootFields: [{ name: null, type: 'array', errorCode: undefined }],
+    errorCode: null, hints: ['device', 'attestation', 'required'],
+  });
+  assert.deepEqual(await read({ status: 401, error: '' }), {
+    bodyType: 'object', rootFields: [
+      { name: 'status', type: 'number', errorCode: undefined }, { name: 'error', type: 'empty', errorCode: undefined },
+    ],
+    errorCode: null, hints: [],
+  });
+  assert.equal((await read({ status: 'UserNotFound', msg: privateValue })).errorCode, 'USER_NOT_FOUND');
   assert.equal(await read({ code: 'INVALID_TOKEN', details: 'x'.repeat(5000) }), null);
-  assert.equal(await readRenewalErrorCode(new Response('ungültiges JSON', { status: 401 })), null);
+  assert.equal(await readRenewalRejection(new Response('ungültiges JSON', { status: 401 })), null);
 });
 
 test('parallele Aufrufe warten auf die laufende Erneuerung statt selbst zu erneuern', async () => {

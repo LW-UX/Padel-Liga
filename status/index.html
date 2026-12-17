@@ -36,40 +36,19 @@
     })();
   </script>
   <link rel="stylesheet" href="../style.css?v=2026-12-16-threshold-inline">
-  <link rel="stylesheet" href="../status.css?v=2026-12-17-meta-row-2">
-  <script defer src="../js/global-actions.js?v=2026-12-02-league-header-pickers"></script>
+  <link rel="stylesheet" href="../status.css?v=2026-12-17-nav-spacer">
   <script defer src="../js/press-feedback.js?v=2026-11-26-text"></script>
   <script defer src="../data/supabase-config.js"></script>
-  <script defer src="../js/service-status.js?v=2026-12-17-meta-row"></script>
+  <script defer src="../js/service-status.js?v=2026-12-17-check-hours"></script>
 </head>
 <body class="status-page">
   <header class="site-header">
     <div class="hero">
       <div class="hero-topbar">
         <div class="hero-eyebrow">Headsquare × Hanako × Envidual</div>
-        <div class="context-actions global-actions" id="global-actions" data-global-actions>
-          <button class="global-actions-dismiss" type="button" data-global-actions-dismiss aria-label="Schnellzugriffe schließen" tabindex="-1"></button>
-          <div class="global-actions-list" id="global-actions-list" data-global-actions-list>
-            <a class="text-link global-action" href="../" data-global-action data-global-action-close>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
-              <span>Zurück zur Liga</span>
-            </a>
-            <a class="secondary-button secondary-button--icon global-action global-action--mobile-only" href="https://lw-ux.github.io/PadelPong/" target="_blank" rel="noopener" aria-label="PadelPong in neuem Tab öffnen" title="PadelPong" data-global-action data-global-action-close>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l3 3 1 8-3 1-4-4h-4l-4 4-3-1 1-8z"/><path d="M7 9v5m-2.5-2.5h5M16 10h.01M18 13h.01"/></svg>
-              <span class="global-action-label">PadelPong</span>
-            </a>
-            <a class="secondary-button secondary-button--with-icon global-action" href="../tipp/" aria-label="PadelTipp öffnen" title="PadelTipp" data-global-action data-global-action-close>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                <path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
-                <path d="m9 12 2 2 4-4"/>
-              </svg>
-              <span class="global-action-label">PadelTipp</span>
-            </a>
-          </div>
-          <button class="global-actions-toggle" type="button" data-global-actions-toggle aria-expanded="false" aria-controls="global-actions-list" aria-label="Schnellzugriffe öffnen">
-            <svg class="global-actions-toggle-menu" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>
-            <svg class="global-actions-toggle-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 18 18M18 6 6 18"/></svg>
-          </button>
+        <!-- Unsichtbar: hält die Leiste so hoch wie auf den übrigen Seiten, damit der Titel nicht springt. -->
+        <div class="context-actions status-header-spacer" aria-hidden="true">
+          <span class="secondary-button">Status</span>
         </div>
       </div>
       <div class="hero-title-row">
@@ -78,13 +57,10 @@
     </div>
   </header>
 
-  <nav class="site-nav" aria-label="Hauptnavigation">
-    <a data-section="rangliste" href="../rangliste/">Rangliste</a>
-    <a data-section="partien" href="../partien/">Partien</a>
-    <a data-section="rechner" href="../rechner/">Rechner</a>
-    <a data-section="verlauf" href="../statistik/">Statistik</a>
-    <a data-section="infos" href="../infos/">Infos</a>
-  </nav>
+  <!-- Unsichtbar: hält den Inhalt an derselben Stelle wie auf den übrigen Seiten. -->
+  <div class="site-nav status-nav-spacer" aria-hidden="true" inert>
+    <a data-section="status">Status</a>
+  </div>
 
   <main class="status-main">
     <section class="status-summary widget" aria-live="polite" aria-labelledby="status-title">
@@ -108,9 +84,9 @@
 
     <section class="status-notes" aria-labelledby="status-notes-title">
       <h3 id="status-notes-title">So wird gemessen</h3>
-      <p class="hint">Die Dienste werden geprüft, wenn sie auf der Seite ohnehin gebraucht werden, und zusätzlich jeden Tag um 7, 13 und 19 Uhr. Eine Störung beginnt mit der ersten fehlgeschlagenen Prüfung und endet mit der ersten erfolgreichen. Beginn und Ende sind deshalb nur so genau wie die Prüfungen. Die Verfügbarkeit ist der Anteil der beobachteten Zeit ohne Störung.</p>
+      <p class="hint">Die Dienste werden geprüft, wenn sie auf der Seite ohnehin gebraucht werden, und zusätzlich jeden Tag um 7, 11 und 15 Uhr. Eine Störung beginnt mit der ersten fehlgeschlagenen Prüfung und endet mit der ersten erfolgreichen. Beginn und Ende sind deshalb nur so genau wie die Prüfungen. Die Verfügbarkeit ist der Anteil der beobachteten Zeit ohne Störung.</p>
       <p class="hint">Bei den festen Prüfungen ruft Supabase die Startseite von außen auf. Schlägt ein Aufruf fehl, folgt etwa 30 Sekunden später ein zweiter Versuch; erst wenn auch er scheitert, gilt die Website als gestört. Ist die Website ganz ausgefallen, ist auch diese Seite nicht erreichbar; der Verlauf bleibt trotzdem erhalten.</p>
-      <p class="hint">Der Hallencode wird nur geprüft, wenn eine Partie oder ein Training mit gebuchtem Hallenplatz ansteht. Graue Tage hatten keine Prüfung.</p>
+      <p class="hint">Der Hallencode wird nur geprüft, wenn eine Partie oder ein Training mit gebuchtem Platz ansteht. Bei einem Außenplatz gibt es keinen Code; dort zeigt die Prüfung nur, ob die Anmeldung bei Playtomic funktioniert. Graue Tage hatten keine Prüfung.</p>
     </section>
   </main>
 

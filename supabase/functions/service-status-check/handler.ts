@@ -1,6 +1,7 @@
-// Feste Statusprüfung um 07, 13 und 19 Uhr. Speichert nur feste Kategorien,
+// Feste Statusprüfung um 07, 11 und 15 Uhr. Speichert nur feste Kategorien,
 // nie Hallencodes, Cookies, Kalenderdaten oder Anbieterantworten.
-export type HallSubject = { providerId: string; startsAt: string };
+// hall: false für Außenplätze ohne Hallencode; dort zählt nur die Anmeldung.
+export type HallSubject = { providerId: string; startsAt: string; hall?: boolean };
 export type OutlookStatus = "ready" | "not_configured" | "reconnect" | "unavailable";
 export type StatusAlert = {
   service: "mail" | "website"; incident_id: number; user_id: string; recipient_email: string; reason: string; idempotency_key: string;
@@ -43,6 +44,9 @@ export function hallFailureReason(error: unknown) {
 // „Code noch nicht verfügbar“ zählt nur am Spieltag als Störung, weil Playtomic
 // Codes möglicherweise erst kurz vor dem Termin freigibt.
 export function hallCheckOutcome(subject: HallSubject, failureReason: string | null, now: number) {
+  // Außenplatz: Die Buchungsseite wurde mit gültiger Anmeldung geladen; ein
+  // fehlender Code ist dort der Normalfall.
+  if (subject.hall === false && failureReason === "code_unavailable") return { record: true, failureReason: null };
   if (failureReason === "code_unavailable" && berlinDate(Date.parse(subject.startsAt)) !== berlinDate(now)) {
     return { record: false, failureReason };
   }

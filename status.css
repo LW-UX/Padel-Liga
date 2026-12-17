@@ -1,5 +1,10 @@
 /* Öffentliche Statusseite. Farben und Größen kommen aus dem Branding. */
 .status-page .hero-home-button { text-decoration: none; }
+.status-header-spacer { visibility: hidden; pointer-events: none; }
+.status-nav-spacer { position: static; visibility: hidden; pointer-events: none; }
+@media (max-width: 768px) {
+  .status-header-spacer { display: none; }
+}
 
 .status-main {
   display: grid;

@@ -6,7 +6,7 @@ import {
   readHallAccessCode, parseHallAccessCode, AccessCodeReadError, playtomicAccessCookie,
 } from "../_shared/playtomic-access-code.ts";
 import { currentPlaytomicCookie, playtomicSessionStore } from "../_shared/playtomic-session.ts";
-import { readRenewalErrorCode } from "./renewal-error.ts";
+import { readRenewalRejection } from "./renewal-error.ts";
 
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -14,21 +14,30 @@ const respond = (body: unknown, status = 200) => new Response(JSON.stringify(bod
 
 function sessionFormat() {
   const configuredCookie = Deno.env.get("PLAYTOMIC_READ_ONLY_SESSION_COOKIE") || "";
-  // Nur Ablaufzeitpunkte der JWTs, niemals Tokenwerte oder sonstige Claims.
-  const expiresAt = (name: string) => {
+  // Nur Ablaufzeitpunkte und Vergleiche, niemals Tokenwerte oder Identitäten zurückgeben.
+  const claimsFor = (name: string) => {
     const payload = new RegExp(`${name}=[A-Za-z0-9_-]+\\.([A-Za-z0-9_-]+)\\.`).exec(configuredCookie)?.[1];
     try {
-      const exp = payload ? JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")
-        .padEnd(Math.ceil(payload.length / 4) * 4, "="))).exp : null;
-      return Number.isFinite(exp) ? new Date(exp * 1000).toISOString() : null;
+      return payload ? JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")
+        .padEnd(Math.ceil(payload.length / 4) * 4, "="))) : null;
     } catch { return null; }
   };
+  const access = claimsFor("pt_auth_access_token");
+  const refresh = claimsFor("pt_auth_refresh_token");
+  const expiresAt = (exp: unknown) =>
+    typeof exp === "number" && Number.isFinite(exp) && Math.abs(exp) <= 8_640_000_000_000
+      ? new Date(exp * 1000).toISOString() : null;
+  const compareClaim = (first: unknown, second: unknown) =>
+    typeof first === "string" && first && typeof second === "string" && second ? first === second : null;
   return {
     hasAccessCookieName: configuredCookie.includes("pt_auth_access_token="),
     hasRefreshCookieName: configuredCookie.includes("pt_auth_refresh_token="),
     hasLineBreaks: /[\r\n]/.test(configuredCookie),
-    accessTokenExpiresAt: expiresAt("pt_auth_access_token"),
-    refreshTokenExpiresAt: expiresAt("pt_auth_refresh_token"),
+    accessTokenExpiresAt: expiresAt(access?.exp),
+    refreshTokenExpiresAt: expiresAt(refresh?.exp),
+    sameTokenSubject: compareClaim(access?.sub, refresh?.sub),
+    sameTokenIssuer: compareClaim(access?.iss, refresh?.iss),
+    sameIssuedAt: Number.isFinite(access?.iat) && Number.isFinite(refresh?.iat) ? access.iat === refresh.iat : null,
   };
 }
 
@@ -76,9 +85,12 @@ Deno.serve(async request => {
             fetcher: async (target, options) => {
               const response = await fetch(target, options);
               renewal.status = response.status;
-              renewal.json = /^application\/json\b/i.test(response.headers.get("content-type") || "");
+              renewal.json = /^application\/(?:[a-z0-9.+-]+\+)?json\s*(?:;|$)/i.test(response.headers.get("content-type") || "");
               if (renewal.json && [400, 401, 403].includes(response.status)) {
-                renewal.errorCode = await readRenewalErrorCode(response);
+                renewal.rejection = await readRenewalRejection(response);
+                renewal.authChallenge = response.headers.has("www-authenticate");
+                const requestId = response.headers.get("x-request-id") ?? response.headers.get("x-correlation-id") ?? "";
+                renewal.requestId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId) ? requestId : null;
                 return new Response(null, { status: response.status });
               }
               return response;

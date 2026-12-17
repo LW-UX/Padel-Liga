@@ -40,7 +40,7 @@ test('PostgreSQL: Statusverlauf, Bestätigungsregel, Warnaufträge und öffentli
       create schema cron;
       create table cron.job (jobname text, schedule text, command text);
       create function cron.schedule(text, text, text) returns bigint language sql
-        as $$ insert into cron.job values ($1, $2, $3); select 1::bigint $$;`);
+        as $$ delete from cron.job where jobname = $1; insert into cron.job values ($1, $2, $3); select 1::bigint $$;`);
     for (const file of [
       '20261106190000_court_booking_workflow.sql',
       '20261106230000_court_access_code_subject.sql',
@@ -50,6 +50,8 @@ test('PostgreSQL: Statusverlauf, Bestätigungsregel, Warnaufträge und öffentli
       '20261215100000_court_planning.sql',
       '20261215101000_court_outlook_alerts.sql',
       '20261217100000_service_status.sql',
+      '20261217150000_service_status_check_hours.sql',
+      '20261217160000_service_status_outdoor_session_check.sql',
     ]) await db.exec(migration(file));
 
     await db.exec(`insert into auth.users values ('${admin}', 'admin@example.invalid', now()),
@@ -61,7 +63,7 @@ test('PostgreSQL: Statusverlauf, Bestätigungsregel, Warnaufträge und öffentli
     let current = await status();
     assert.deepEqual(current.services.map(entry => entry.id), ['website', 'court_availability', 'court_access', 'outlook', 'mail']);
     assert.deepEqual(current.services.map(entry => entry.state), ['unknown', 'unknown', 'unknown', 'not_configured', 'unknown']);
-    assert.match((await scalar("select command from cron.job where jobname = 'service-status-check'")), /in \(7, 13, 19\)/);
+    assert.match((await scalar("select command from cron.job where jobname = 'service-status-check'")), /in \(7, 11, 15\)/);
 
     // Freie Plätze: Ein einzelner Aussetzer bleibt unbestätigt.
     await availability('2026-12-17T10:00:00Z', 'playtomic_timeout');
@@ -109,14 +111,19 @@ test('PostgreSQL: Statusverlauf, Bestätigungsregel, Warnaufträge und öffentli
     assert.equal(entry.incidents.length, 1);
     assert.ok(entry.incidents[0].end);
 
-    // Nächste Hallenbuchung: nur Buchungs-ID und Beginn, Außenplätze werden ignoriert.
-    await db.exec(`insert into public.matches (id, match_at) values ('m1', now() + interval '2 days'), ('m2', now() + interval '1 day');
+    // Nächste Buchung auf H1–H4 oder Court 1–10: nur Buchungs-ID, Beginn und Platzart.
+    await db.exec(`insert into public.matches (id, match_at) values ('m1', now() + interval '3 days'),
+        ('m2', now() + interval '1 day'), ('m3', now() + interval '2 days');
       insert into private.court_bookings (provider_booking_id, court_name, organizer, starts_at, ends_at, source_occurred_at, match_id)
-        values ('hall', 'Indoor H2', 'Test', now() + interval '2 days', now() + interval '2 days 1 hour', now(), 'm1'),
-               ('outdoor', 'Outdoor 5', 'Test', now() + interval '1 day', now() + interval '1 day 1 hour', now(), 'm2');`);
-    const subject = await scalar('select public.get_court_access_status_check_subject()');
-    assert.deepEqual(Object.keys(subject).sort(), ['providerId', 'startsAt']);
-    assert.equal(subject.providerId, 'hall');
+        values ('hall', 'Indoor H2', 'Test', now() + interval '3 days', now() + interval '3 days 1 hour', now(), 'm1'),
+               ('unknown', 'Court 11', 'Test', now() + interval '1 day', now() + interval '1 day 1 hour', now(), 'm2'),
+               ('outdoor', 'CUPRA Court 10', 'Test', now() + interval '2 days', now() + interval '2 days 1 hour', now(), 'm3');`);
+    let subject = await scalar('select public.get_court_access_status_check_subject()');
+    assert.deepEqual(Object.keys(subject).sort(), ['hall', 'providerId', 'startsAt']);
+    assert.deepEqual([subject.providerId, subject.hall], ['outdoor', false], 'unbekannte Plätze werden übersprungen');
+    await db.exec("update private.court_bookings set cancelled_at = now() where provider_booking_id = 'outdoor'");
+    subject = await scalar('select public.get_court_access_status_check_subject()');
+    assert.deepEqual([subject.providerId, subject.hall], ['hall', true]);
 
     // Outlook: Verbindungsfehler ohne Partie, Wiederherstellung und bewusst nicht eingerichtet.
     await db.query("select public.record_court_outlook_health(null, $1, 'reconnect')", ['2026-12-17T07:00:00Z']);

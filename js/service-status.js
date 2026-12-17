@@ -6,7 +6,7 @@
 
   var DAY_MS = 24 * 60 * 60 * 1000;
   var HOUR_MS = 60 * 60 * 1000;
-  var RUN_HOURS = [7, 13, 19];
+  var RUN_HOURS = [7, 11, 15];
   var SERVICES = [
     { id: 'website', name: 'Website', description: 'Erreichbarkeit von padelliga.envidual.com' },
     { id: 'supabase', name: 'Datenbank und Konten', description: 'Supabase: Spieldaten, Anmeldung und Tipps' },
