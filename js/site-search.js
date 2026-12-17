@@ -221,6 +221,12 @@
     return { title, url, description };
   }
 
+  function playerProfileLink(active, playerId, title, description) {
+    const requestedId = routing.getRequestedSeasonId();
+    const seasonId = window.PADEL_SEASONS?.some(season => season.id === requestedId) ? requestedId : active.id;
+    return { ...titleLink(title, routing.getPlayerProfileUrl(seasonId, playerId), description), playerId };
+  }
+
   function pickerLink() {
     return { title: 'Spieler suchen', openPlayers: true };
   }
@@ -301,7 +307,7 @@
     const selectedId = window.PadelLigaGetSelectedViewerId?.();
     const selected = players.find(player => player.id === selectedId);
     items.push(selected
-      ? titleLink('Profil', routing.getPlayerProfileUrl(active.id, selected.id), selected.name)
+      ? playerProfileLink(active, selected.id, 'Profil', selected.name)
       : { ...pickerLink(), title: 'Profil' });
     return items;
   }
@@ -407,7 +413,7 @@
       .map(player => {
         const labels = achievements.get(player.id).map(award =>
           [award.title, seasonsById.get(award.season_id)?.label].filter(Boolean).join(' '));
-        return { ...titleLink(player.name, routing.getPlayerProfileUrl(active.id, player.id), [...new Set(labels)].join(' · ')), playerId: player.id };
+        return playerProfileLink(active, player.id, player.name, [...new Set(labels)].join(' · '));
       });
   }
 
@@ -429,11 +435,8 @@
       return (matchTime(a) === Infinity) - (matchTime(b) === Infinity) || matchTime(b) - matchTime(a);
     });
     const textMatches = value => query.kind === 'text' && core.normalize(value).includes(query.query);
-    const playerLinks = names.length === 1 ? names[0].map(player => {
-      const season = availableSeasons.find(item =>
-        cache.matches.get(item.id)?.data?.participants.some(participant => participant.playerId === player.id));
-      return { ...titleLink(player.name, routing.getPlayerProfileUrl(season.id, player.id), player.firma), playerId: player.id };
-    }) : [];
+    const playerLinks = names.length === 1 ? names[0].map(player =>
+      playerProfileLink(active, player.id, player.name, player.firma)) : [];
     return {
       pair: filter === 'all' && names.length === 2 && names.every(group => group.length === 1)
         && names[0][0].id !== names[1][0].id ? { first: names[0][0], second: names[1][0] } : null,
@@ -463,6 +466,7 @@
       if (item.url) row.href = item.url;
       else if (item.openPlayers) row.type = 'button';
       if (item.openPlayers) row.dataset.searchOpenPlayers = '';
+      if (item.playerId) row.dataset.searchPlayerId = item.playerId;
       row.className = 'site-search-result';
       const label = document.createElement('strong');
       label.textContent = item.title;
@@ -530,7 +534,7 @@
         diagram.innerHTML = core.renderQualificationFlow();
         row.append(diagram);
       }
-      if (item.playerId) {
+      if (key === 'players' && item.playerId) {
         row.classList.add('site-search-player');
         const identity = document.createElement('div');
         identity.className = 'site-search-player-identity';
@@ -838,7 +842,16 @@
   results.addEventListener('click', event => {
     const link = event.target.closest('a');
     if (link) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const playerId = link.dataset.searchPlayerId;
+      if (playerId && window.PadelLigaOpenPlayerProfile && (isTip || window.PadelLigaGetSeasonData?.())) {
+        event.preventDefault();
+        const trigger = returnFocus?.matches('body') ? button : returnFocus;
+        returnFocus = null;
+        closeSearch();
+        void window.PadelLigaOpenPlayerProfile(playerId, trigger);
+        return;
+      }
       if (link.href === location.href) {
         returnFocus = null;
         requestAnimationFrame(() => window.PadelLigaRevealSearchTarget?.());

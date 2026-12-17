@@ -392,6 +392,54 @@ test('player search shares pending profile requests and reloads after cache inva
   assert.equal(calls, 2);
 });
 
+test('a player found through another season opens over the current league', () => {
+  const source = fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8');
+  const winter = { id: 'winter' };
+  const summer = { id: 'summer' };
+  const trigger = { matches: () => false };
+  const createElement = () => ({
+    dataset: {}, childNodes: [], classList: { add() {} }, append(...children) { this.childNodes.push(...children); }
+  });
+  const results = createElement();
+  const calls = [];
+  let clickResult;
+  results.addEventListener = (_, handler) => { clickResult = handler; };
+  const context = vm.createContext({
+    window: {
+      PADEL_SEASONS: [summer, winter], PADEL_PLAYERS: players,
+      PadelLigaGetSeasonData: () => winter,
+      PadelLigaOpenPlayerProfile: (id, opener) => calls.push(['profile', id, opener])
+    },
+    core: search, query: search.parseQuery('Irene'), filter: 'players', currentSeason: () => winter,
+    seasons: () => [summer, winter], searchesAchievements: () => false, getMatches: () => [],
+    getTrainingResults: () => [],
+    cache: { matches: new Map([[summer.id, { data: { participants: [{ playerId: 'irene_w' }] } }]]) },
+    routing: {
+      getRequestedSeasonId: () => winter.id,
+      getPlayerProfileUrl: (season, id) => `https://liga.test/${season}/spieler/${id}/`
+    },
+    document: { createElement }, results, limits: new Map(), pageSize: 16, renderPlayerStats: () => createElement(),
+    returnFocus: trigger, isTip: false, closeSearch: () => calls.push(['close'])
+  });
+  const extract = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+  vm.runInContext(extract('  function titleLink(', '  function pickerLink(')
+    + extract('  function getGroups()', '  function loadSearchPlayerProfile(')
+    + extract("  results.addEventListener('click'", "  dialog.addEventListener('keydown'"), context);
+  const [, , items] = context.getGroups().groups.find(([key]) => key === 'players');
+  assert.equal(items.length, 1);
+  context.renderGroup('players', 'Spieler', items);
+  const link = results.childNodes[1];
+  assert.equal(link.href, 'https://liga.test/winter/spieler/irene_w/');
+
+  const click = {
+    button: 0, target: { closest: () => link }, preventDefault: () => calls.push(['prevent navigation'])
+  };
+  clickResult({ ...click, metaKey: true });
+  assert.deepEqual(calls, []);
+  clickResult(click);
+  assert.deepEqual(calls, [['prevent navigation'], ['close'], ['profile', 'irene_w', trigger]]);
+});
+
 test('table searches include normal and all-time rankings with a direct all-time destination', () => {
   const source = fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8');
   const pageLinks = source.match(/  function pageLinks\(active, players\) \{[\s\S]*?\n  \}/)[0];
