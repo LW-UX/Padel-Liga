@@ -5,9 +5,11 @@ Laeuft als Claude-Cloud-Aufgabe von 7 bis 17 Uhr alle zwei Stunden (jeweils um :
 Nur wenn der oeffentliche Status der Liga eine gestoerte Live-Abfrage meldet, liest das
 Skript die freien Zeiten der naechsten 14 Tage bei Playtomic und veroeffentlicht sie als
 `lucky-star-backup.json` auf dem eigenen Branch `lucky-star-backup`. Platzraster und
-Statusseite lesen die Datei direkt von GitHub. Laeuft die Live-Abfrage wieder oder
-scheitert der Abruf, wird die Datei vom Branch entfernt. Der Branch `main`, die
-Arbeitskopie und die Website-Bereitstellung bleiben unberuehrt.
+Statusseite lesen die Datei direkt von GitHub, aber nur bei gestoerter Live-Abfrage und
+solange sie gueltig ist. Laeuft die Live-Abfrage wieder, entfernt das Skript nur
+vergangene Tage aus der Datei; scheitert der eigene Abruf, wird die Datei zusaetzlich
+sofort ungueltig. Der Branch `main`, die Arbeitskopie und die Website-Bereitstellung
+bleiben unberuehrt.
 
 Gespeichert werden nur Abrufzeitpunkt, Gueltigkeit und je Tag und Platzkennung die
 Berliner Startzeiten, keine Preise. Nur Python-Standardbibliothek.
@@ -112,17 +114,26 @@ def git(*args, data=None, env=None):
     return result.stdout.decode("utf-8").strip()
 
 
+REMOTE = f"refs/remotes/origin/{BRANCH}"
+
+
+def read_branch():
+    """Aktueller Inhalt der Datei auf dem Backup-Branch (None ohne Branch oder Datei)."""
+    fetched = subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{BRANCH}:{REMOTE}"],
+                             cwd=ROOT, capture_output=True)
+    if fetched.returncode != 0:
+        return None
+    shown = subprocess.run(["git", "show", f"{REMOTE}:{FILE_NAME}"], cwd=ROOT, capture_output=True)
+    return shown.stdout.decode("utf-8") if shown.returncode == 0 else None
+
+
 def publish(content, message):
-    """Setzt die Datei auf dem Backup-Branch (None entfernt sie), ohne Arbeitskopie oder main zu veraendern."""
-    remote = f"refs/remotes/origin/{BRANCH}"
-    exists = subprocess.run(["git", "fetch", "--quiet", "origin", f"+refs/heads/{BRANCH}:{remote}"],
-                            cwd=ROOT, capture_output=True).returncode == 0
-    current = None
-    if exists:
-        shown = subprocess.run(["git", "show", f"{remote}:{FILE_NAME}"], cwd=ROOT, capture_output=True)
-        current = shown.stdout.decode("utf-8") if shown.returncode == 0 else None
-    if current == content:
-        return "unveraendert"
+    """Setzt die Datei auf dem Backup-Branch (None entfernt sie), ohne Arbeitskopie oder main zu veraendern.
+
+    Erwartet einen vorherigen read_branch()-Aufruf, der den Stand des Branches geholt hat.
+    """
+    exists = subprocess.run(["git", "rev-parse", "--verify", "--quiet", REMOTE], cwd=ROOT,
+                            capture_output=True).returncode == 0
     if content is None:
         tree = git("mktree", data=b"")
     else:
@@ -130,10 +141,35 @@ def publish(content, message):
         tree = git("mktree", data=f"100644 blob {blob}\t{FILE_NAME}\n".encode("utf-8"))
     identity = {"GIT_AUTHOR_NAME": "PadelLiga Backup", "GIT_AUTHOR_EMAIL": "backup@padelliga.invalid",
                 "GIT_COMMITTER_NAME": "PadelLiga Backup", "GIT_COMMITTER_EMAIL": "backup@padelliga.invalid"}
-    parents = ["-p", git("rev-parse", remote)] if exists else []
+    parents = ["-p", git("rev-parse", REMOTE)] if exists else []
     commit = git("commit-tree", tree, *parents, "-m", message, env=identity)
     git("push", "--quiet", "origin", f"{commit}:refs/heads/{BRANCH}")
     return "entfernt" if content is None else "veroeffentlicht"
+
+
+def utc(value):
+    return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def serialize(backup):
+    return json.dumps(backup, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def kept(current, now, invalidate):
+    """Vorhandenes Backup ohne vergangene Tage; bei invalidate sofort ungueltig. None, wenn nichts bleibt."""
+    try:
+        backup = json.loads(current) if current else None
+    except ValueError:
+        return None
+    if not isinstance(backup, dict) or not isinstance(backup.get("days"), dict):
+        return None
+    today = now.date().isoformat()
+    backup["days"] = {day: courts for day, courts in sorted(backup["days"].items()) if day >= today}
+    if not backup["days"]:
+        return None
+    if invalidate and backup.get("validUntil", "") > utc(now):
+        backup["validUntil"] = utc(now)
+    return backup
 
 
 def main(argv):
@@ -144,7 +180,15 @@ def main(argv):
         print(f"{stamp}: ausserhalb der Laufzeiten, nichts zu tun.")
         return 0
 
-    def store(content, message):
+    if output:
+        current = output.read_text(encoding="utf-8") if output.exists() else None
+    else:
+        current = read_branch()
+
+    def store(backup, message):
+        content = serialize(backup) if backup else None
+        if content == current:
+            return "unveraendert"
         if output:
             if content is None:
                 output.unlink(missing_ok=True)
@@ -155,7 +199,9 @@ def main(argv):
 
     state = live_state()
     if state != "outage":
-        print(f"{stamp}: Live-Abfrage {state}, kein Playtomic-Abruf. Backup-Datei {store(None, f'Backup entfernt {stamp}')}.")
+        # Die Liga nutzt die Datei nur bei gestoerter Live-Abfrage; vergangene Tage fallen trotzdem weg.
+        result = store(kept(current, now, invalidate=False), f"Backup ohne vergangene Tage {stamp}")
+        print(f"{stamp}: Live-Abfrage {state}, kein Playtomic-Abruf. Backup-Datei {result}.")
         return 0
 
     days = {}
@@ -166,21 +212,15 @@ def main(argv):
                 f"https://playtomic.com/api/clubs/availability?tenant_id={TENANT_ID}&date={day}&sport_id=PADEL",
                 PLAYTOMIC_HEADERS))
             days[day] = free_slots(raw, day, now)
-    except Exception as error:  # noqa: BLE001 - ohne gueltige Daten darf keine alte Datei stehen bleiben
+    except Exception as error:  # noqa: BLE001 - ein gescheiterter Abruf macht das alte Backup sofort ungueltig
         detail = f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else type(error).__name__
-        result = store(None, f"Backup entfernt {stamp}")
-        print(f"{stamp}: Live-Abfrage gestoert, Playtomic-Abruf gescheitert ({detail}). Backup-Datei {result}.")
+        result = store(kept(current, now, invalidate=True), f"Backup ungueltig {stamp}")
+        print(f"{stamp}: Live-Abfrage gestoert, Playtomic-Abruf gescheitert ({detail}). Backup-Datei {result}, nicht mehr gueltig.")
         return 1
 
-    backup = {
-        "club": "Lucky Star Padel",
-        "fetchedAt": now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "validUntil": valid_until(now).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "days": days,
-    }
-    content = json.dumps(backup, ensure_ascii=False, separators=(",", ":")) + "\n"
+    backup = {"club": "Lucky Star Padel", "fetchedAt": utc(now), "validUntil": utc(valid_until(now)), "days": days}
     total = sum(len(times) for courts in days.values() for times in courts.values())
-    result = store(content, f"Backup freie Plaetze {stamp}")
+    result = store(backup, f"Backup freie Plaetze {stamp}")
     print(f"{stamp}: Live-Abfrage gestoert, {len(days)} Tage mit {total} freien Stunden. Backup-Datei {result}.")
     return 0
 
