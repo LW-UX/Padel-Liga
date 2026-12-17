@@ -293,7 +293,7 @@ test('Backup-Datei von GitHub liefert bei gestörter Live-Abfrage auswählbare Z
     return url.includes('raw.githubusercontent.com') ? Response.json(backup) : Response.json({ error: 'blocked' }, { status: 502 });
   };
   await api.load();
-  assert.match(urls[1], /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Auslastung\/main\/data\/lucky_star_backup\.json$/);
+  assert.match(urls[1], /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Liga\/lucky-star-backup\/lucky-star-backup\.json$/);
   assert.match(grid.innerHTML, /data-court-slot="8778f800-6d2d-46d8-b2b5-fbe35d9ad5b5:2099-11-04T11:00:00\.000Z"/,
     '12:00 Uhr Berliner Winterzeit ist 11:00 UTC');
   assert.equal((grid.innerHTML.match(/data-court-slot="8778f800[^"]*:2099/g) || []).length, 1, 'doppelte und ungültige Zeiten fallen weg');

@@ -36,8 +36,8 @@
     send_failed: 'Versanddienst nimmt keine Mails an',
     receive_failed: 'Buchungseingang gestört'
   };
-  // Backup-Datei der Cloud-Aufgabe; sie existiert nur während einer Störung der Live-Abfrage.
-  var BACKUP_URL = 'https://raw.githubusercontent.com/LW-UX/Padel-Auslastung/main/data/lucky_star_backup.json';
+  // Backup-Datei der Cloud-Aufgabe (Branch lucky-star-backup); sie existiert nur während einer Störung der Live-Abfrage.
+  var BACKUP_URL = 'https://raw.githubusercontent.com/LW-UX/Padel-Liga/lucky-star-backup/lucky-star-backup.json';
   var STATES = {
     operational: 'Betriebsbereit',
     outage: 'Störung',

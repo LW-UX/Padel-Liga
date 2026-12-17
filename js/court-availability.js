@@ -168,9 +168,9 @@
       slots: [], availabilityUnavailable: true, failureReason };
   }
 
-  // Backup der Claude-Cloud-Aufgabe im öffentlichen Repository Padel-Auslastung.
+  // Backup der Claude-Cloud-Aufgabe auf dem eigenen Branch lucky-star-backup dieses Repositorys.
   // Die Datei existiert nur, solange die Live-Abfrage gestört ist und das Backup gelingt.
-  const backupUrl = 'https://raw.githubusercontent.com/LW-UX/Padel-Auslastung/main/data/lucky_star_backup.json';
+  const backupUrl = 'https://raw.githubusercontent.com/LW-UX/Padel-Liga/lucky-star-backup/lucky-star-backup.json';
   let backupRequest = null;
 
   function loadBackupFile(signal) {

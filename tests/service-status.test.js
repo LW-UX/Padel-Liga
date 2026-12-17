@@ -77,7 +77,7 @@ test('Freie Plätze: gültige Backup-Datei macht nur die gestörte Live-Abfrage 
   assert.equal(status.withBackup([{ ...outage, state: 'operational' }], backup, now)[0].state, 'operational');
   assert.equal(status.withBackup([{ ...outage, id: 'court_access' }], backup, now)[0].state, 'outage');
   assert.equal(status.STATES.degraded, 'Eingeschränkt (Backup)');
-  assert.match(status.BACKUP_URL, /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Auslastung\/main\/data\/lucky_star_backup\.json$/);
+  assert.match(status.BACKUP_URL, /^https:\/\/raw\.githubusercontent\.com\/LW-UX\/Padel-Liga\/lucky-star-backup\/lucky-star-backup\.json$/);
 });
 
 function fakeDeps(overrides = {}) {
