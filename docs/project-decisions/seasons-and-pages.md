@@ -3,7 +3,7 @@
 Diese Datei ist die kanonische Quelle für Saisonidentitäten, Datenquellen, Saisonphasen, Navigation und saisonabhängige Seitenbereiche.
 
 - Die sichtbaren Produktnamen werden durchgängig ohne Bindestrich und in Binnenmajuskel geschrieben: `PadelLiga`, `PadelTipp` und `PadelPong`. Technische Bestandsadressen wie der GitHub-Pages-Pfad `/Padel-Liga/` bleiben davon unberührt.
-- Status- und 404-Seite zeigen auf Desktop und Mobil dieselbe kompakte App-Leiste. Links steht auf der Statusseite die unverlinkte Wortmarke „PadelStatus“ und auf der 404-Seite „PadelLiga“ als Link zur Ligastartseite. Rechts führt „Zur Startseite“ jeweils zur Ligastartseite, auf der Statusseite als Primärbutton mit reinem Text. Unter der Leiste folgt auf der Statusseite die Gesamtstatuskarte und auf der 404-Seite die Fehlerüberschrift.
+- Status- und 404-Seite zeigen auf Desktop und Mobil dieselbe kompakte App-Leiste. Links steht auf der Statusseite die unverlinkte Wortmarke „PadelStatus“ und auf der 404-Seite „PadelLiga“ als Link zur Ligastartseite. Rechts führt der Primärbutton „Zur Startseite“ mit reinem Text zur Ligastartseite. Unter der Leiste folgt auf der Statusseite die Gesamtstatuskarte und auf der 404-Seite die Fehlerüberschrift.
 - Nicht vorhandene öffentliche URLs führen auf eine eigene, gebrandete 404-Seite mit Rückweg zur Startseite. Sie lädt keine Saison-, Konto- oder Datenbanklogik und funktioniert unabhängig von der Tiefe des angeforderten Pfads.
 
 ## Saison- und Datenmodell

@@ -41,7 +41,7 @@ test('404 page offers recovery, branding and no application bootstrap', () => {
   const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1];
   assert.ok(header);
   assert.match(header, /<a class="app-bar-logo" href="\.\/"/);
-  assert.match(header, /<a class="secondary-button secondary-button--with-icon" href="\.\/">[\s\S]*?Zur Startseite\s*<\/a>/);
+  assert.match(header, /<a class="primary-button" href="\.\/">Zur Startseite<\/a>/);
   assert.match(html, /<button class="secondary-button" id="not-found-back"/);
   assert.match(html, /branding\/og-design\.css\?v=/);
   assert.doesNotMatch(html, /js\/(app|account|tipp-page)\.js/);
