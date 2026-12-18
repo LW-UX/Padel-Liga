@@ -1,3 +1,9 @@
+/* Fortschritt des schrumpfenden mobilen Startseitenkopfs; als registrierte Zahl lässt er sich weich überblenden. */
+@property --hero-condensed {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
 /* Markenspezifische Werte (Schriften, Überschriftengröße, Farben, Rollen-Radien, Bereichsabstand) liegen in branding/. */
 :root {
       /* Gemeinsame Typografie. Sonder- und responsive Größen bleiben lokal. */
@@ -9,6 +15,9 @@
       /* Form für Kreise und Pillen, unabhängig vom Branding. */
       --radius-full: 999px;
 
+      /* Abstand der mobilen Tab-Leiste zum unteren Rand; als Web-App liegt dort zusätzlich der Home-Balken. */
+      --tab-bar-offset: 16px;
+
       /* Schwarze Mauszeiger, in jedem Branding gleich. Hände und Bälle in der Akzentfarbe
          (--cursor-pointer, --cursor-grab, --cursor-grabbing, --cursor-help, --cursor-not-allowed, --cursor-move, --cursor-wait-1 bis -8, --cursor-progress-1 bis -8)
          erzeugt tools/build-cursors.mjs in jeder Branding-Datei. */
@@ -17,6 +26,9 @@
       --cursor-zoom-in: url('assets/cursors/zoom-in.svg?v=6') 8 8, zoom-in;
       --cursor-zoom-out: url('assets/cursors/zoom-out.svg?v=6') 8 8, zoom-out;
     }
+    /* Als Web-App liegt unten der Home-Balken; ohne viewport-fit=cover meldet iOS dafür keinen Sicherheitsabstand. */
+    @media (display-mode: standalone), (display-mode: fullscreen) { :root { --tab-bar-offset: 40px; } }
+    html.is-standalone { --tab-bar-offset: 40px; }
     html { cursor: var(--cursor-default); }
     :where(a[href], input[type="range"]) { cursor: var(--cursor-pointer); }
     /* Der Browser setzt bei diesen Formularelementen selbst den System-Pfeil; Bereichsregeln können sie weiter überschreiben. */
@@ -549,7 +561,10 @@
     .global-actions .text-link svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
     .global-actions .text-link svg { display: none; }
     .site-nav,
-    .auth-mode-toggle {
+    .auth-mode-toggle,
+    .info-menu,
+    .picker-menu,
+    .toggle {
       --menu-selection-color: var(--accent);
       --menu-selection-opacity: 10%;
       --menu-selection-bg: color-mix(in srgb, var(--menu-selection-color) var(--menu-selection-opacity), transparent);
@@ -784,10 +799,13 @@
       padding: 0.55rem 0.65rem;
       cursor: var(--cursor-pointer);
     }
+    /* Wie die Hauptnavigation: Kontur beim Überfahren, Fläche an der Auswahl. */
     .picker-option:hover:not(:disabled),
-    .picker-option.active {
-      background: color-mix(in srgb, var(--accent) 15%, transparent);
-      color: var(--accent);
+    .picker-option.active { color: var(--accent); }
+    .picker-option.active { background: var(--menu-selection-bg); }
+    .picker-option:hover:not(:disabled, .active),
+    .picker-option:focus-visible:not(.active) {
+      box-shadow: inset 0 0 0 var(--menu-outline-width) var(--menu-selection-bg);
     }
     .picker-search-empty {
       color: var(--muted);
@@ -884,8 +902,9 @@
         inset: 0;
       }
       #auth-dialog[data-mobile-page] .modal-close-button { display: none; }
+      html.account-page-pending :is(main, .site-footer, .site-header--mobile) { visibility: hidden; }
       #auth-dialog[data-mobile-page]:has(#auth-account-view) .dialog-card {
-        padding: calc(1.75rem + env(safe-area-inset-top)) 1rem calc(90px + env(safe-area-inset-bottom));
+        padding: calc(1.75rem + env(safe-area-inset-top)) 1rem calc(80px + var(--tab-bar-offset) + env(safe-area-inset-bottom));
       }
     }
     html:has(#auth-dialog[data-mobile-page][open]),
@@ -2148,8 +2167,11 @@
     .toggle:not(.disabled) button:not(:disabled):hover {
       color: var(--accent);
     }
+    .toggle:not(.disabled) button:not(:disabled, .active, [aria-pressed="true"]):hover {
+      box-shadow: inset 0 0 0 var(--menu-outline-width) var(--menu-selection-bg);
+    }
     .toggle button.active {
-      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      background: var(--menu-selection-bg);
       color: var(--accent);
     }
     .toggle button:disabled {
@@ -3202,6 +3224,53 @@
     }
     .info-menu a:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent);}
     .info-menu a:last-child { border-bottom: 0; }
+    @media (width > 768px) {
+      /* Wie das Kontomenü: linksbündig, durch eine senkrechte Linie vom Inhalt getrennt, „PadelPost“ als Zwischenüberschrift. */
+      .info-layout { grid-template-columns: 14.5rem minmax(0, 1fr); column-gap: 1.75rem; }
+      .info-layout > .info-menu-card {
+        max-height: calc(100vh - 78px - 1.5rem);
+        overflow-y: auto;
+        padding: 0 1.75rem 0 0;
+        border: 0;
+        border-right: 1px solid var(--border);
+        border-radius: 0;
+        background: transparent;
+      }
+      .info-menu-card h3 {
+        margin: 0 0 0.35rem;
+        padding-inline: 0.75rem;
+        text-align: left;
+      }
+      .info-menu a,
+      .info-menu a.is-sub {
+        padding: 0.5rem 0.75rem;
+        color: var(--menu-text, var(--dim));
+        font-size: var(--text-sm);
+        font-weight: 500;
+        text-align: left;
+        text-wrap: pretty;
+        transition: color 0.15s;
+      }
+      .info-menu a.active {
+        color: var(--menu-active-text, var(--accent));
+        background: var(--menu-selection-bg);
+      }
+      .info-menu a.info-menu-padelpost-link {
+        margin: 1.25rem 0 0.35rem;
+        padding-block: 0;
+        color: var(--dim);
+        font-weight: 600;
+        letter-spacing: 0.1rem;
+        text-transform: uppercase;
+      }
+      .info-menu a:hover { background: transparent; }
+      .info-menu a.active:hover { background: var(--menu-selection-bg); }
+      @media (hover: hover) {
+        .info-menu a:not(.active, .info-menu-padelpost-link):hover {
+          box-shadow: inset 0 0 0 var(--menu-outline-width) var(--menu-selection-bg);
+        }
+      }
+    }
     .info-menu-chevron {
       display: block;
       flex: 0 0 0.55rem;
@@ -6151,7 +6220,8 @@
         z-index: 200;
         top: 0;
         display: grid;
-        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        /* Gleich breite Außenspalten halten die Hauptbereiche mittig, unabhängig von Logo und Aktionen. */
+        grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
         align-items: center;
         gap: clamp(0.35rem, 0.9vw, 1rem);
         padding: 0.55rem 1rem;
@@ -6363,7 +6433,7 @@
         white-space: nowrap;
       }
       .app-bar-website-controls .season-option-trophy { flex-basis: 14px; width: 14px; height: 14px; }
-      .site-app-bar .context-actions { gap: clamp(0.25rem, 0.6vw, 0.5rem); }
+      .site-app-bar .context-actions { gap: clamp(0.25rem, 0.6vw, 0.5rem); justify-self: end; justify-content: flex-end; }
       .site-app-bar .context-actions .site-search-trigger { padding-inline: 0.85rem; }
       .app-bar-website-controls .season-picker-trophy,
       .site-app-bar .viewer-profile-button { display: none; }
@@ -6456,13 +6526,76 @@
       body:not(.is-cup-season):has(main > .section.active:not(#start, #tippstart)) main,
       body.is-cup-season:has(main > .section.active:not(#partien)) main { padding-top: calc(1.75rem + env(safe-area-inset-top)); }
 
+      /* Startseitenkopf: haftet oben mit mehr Luft. Nach dem Losscrollen verschwindet die Dachzeile und der Titel schrumpft.
+         Der Außenabstand wächst um genau die eingesparte Höhe, damit der Inhalt darunter nicht springt. */
+      .site-header--mobile {
+        --hero-pad-top: 2rem;
+        --hero-pad-bottom: 1.6rem;
+        --hero-pad-top-condensed: 0.7rem;
+        --hero-pad-bottom-condensed: 0.7rem;
+        --hero-eyebrow-height: calc(var(--text-xs) * 1.2);
+        --hero-eyebrow-gap: 0.65rem;
+        --hero-title-size: clamp(var(--text-heading) * 1.7, 8vw, var(--text-heading) * 3.2);
+        --hero-title-size-condensed: 1.7rem;
+        position: sticky;
+        z-index: 60;
+        top: 0;
+        margin-bottom: calc(var(--hero-condensed) * (
+          var(--hero-pad-top) - var(--hero-pad-top-condensed)
+          + var(--hero-pad-bottom) - var(--hero-pad-bottom-condensed)
+          + var(--hero-eyebrow-height) + var(--hero-eyebrow-gap)
+          + 0.9 * (var(--hero-title-size) - var(--hero-title-size-condensed))));
+        transition: --hero-condensed 220ms ease;
+      }
+      .site-header--mobile.is-condensed { --hero-condensed: 1; }
+      .site-header--mobile .hero {
+        padding-top: calc(var(--hero-pad-top) - var(--hero-condensed) * (var(--hero-pad-top) - var(--hero-pad-top-condensed)));
+        padding-bottom: calc(var(--hero-pad-bottom) - var(--hero-condensed) * (var(--hero-pad-bottom) - var(--hero-pad-bottom-condensed)));
+      }
+      .site-header--mobile .hero-topbar {
+        height: calc(var(--hero-eyebrow-height) * (1 - var(--hero-condensed)));
+        margin-bottom: calc(var(--hero-eyebrow-gap) * (1 - var(--hero-condensed)));
+        overflow: hidden;
+        opacity: calc(1 - var(--hero-condensed));
+      }
+      .site-header--mobile .hero h1 {
+        font-size: calc(var(--hero-title-size) - var(--hero-condensed) * (var(--hero-title-size) - var(--hero-title-size-condensed)));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .site-header--mobile { transition: none; }
+      }
+
+      /* Seitenköpfe ohne Unterzeile; der Umschalter steht mittig neben der Überschrift. */
+      main > .section :is(.sh > .sh-meta, .sh > .heading-row > .sh-meta) { display: none; }
+      .sh-with-control { align-items: center; }
+
+      /* Die Überschrift eines Bereichs haftet samt Umschaltern oben. Die nächste Überschrift übernimmt, sobald ihr Abschnitt beginnt. */
+      main > .section:not(#start, #tippstart) .sh:has(> h2, > .heading-row > h2):not(.widget .sh),
+      body:not(.is-cup-season) main > #partien .sh:has(> h2, > .heading-row > h2):not(.widget .sh) {
+        position: sticky;
+        z-index: 40;
+        top: 0.75rem;
+        background: var(--bg);
+      }
+      body.is-cup-season main > #partien .sh { position: static; }
+      /* Die Fläche reicht über den oberen Rand und etwas unter die Überschrift, damit der Inhalt sauber darunter verschwindet. */
+      main > .section:not(#start, #tippstart) .sh:has(> h2, > .heading-row > h2):not(.widget .sh)::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: -0.75rem -1rem -0.5rem;
+        background: var(--bg);
+        pointer-events: none;
+      }
+      body.is-cup-season main > #partien .sh::before { content: none; }
+
       /* Untere Tab-Leiste: schwebende, einfarbige Pille mit Symbol und kleiner Beschriftung. */
       .site-app-bar > .site-nav {
         position: fixed;
         z-index: 1200;
         top: auto;
         right: max(12px, env(safe-area-inset-right));
-        bottom: calc(10px + env(safe-area-inset-bottom));
+        bottom: calc(var(--tab-bar-offset) + env(safe-area-inset-bottom));
         left: max(12px, env(safe-area-inset-left));
         display: grid;
         grid-auto-flow: column;
@@ -6508,6 +6641,21 @@
         stroke-linecap: round;
         stroke-linejoin: round;
       }
+      /* Inaktive Tabs zeigen Umrisse, der aktive Tab dieselbe Form gefüllt; Aussparungen nehmen die Farbe der Auswahlfläche an. */
+      .site-nav-icon {
+        --site-nav-icon-cut: color-mix(in srgb, var(--menu-selection-color) var(--menu-selection-opacity), var(--surface));
+        transition: stroke-width 200ms ease;
+      }
+      .site-nav-icon-fill { fill: transparent; transition: fill 200ms ease; }
+      .site-nav-icon-cut { transition: stroke 200ms ease; }
+      .site-app-bar > .site-nav > a.active .site-nav-icon-fill { fill: currentColor; }
+      .site-app-bar > .site-nav > a.active .site-nav-icon-cut { stroke: var(--site-nav-icon-cut); }
+      .site-app-bar > .site-nav > a.active .site-nav-icon--lines { stroke-width: 2.1; }
+      @media (prefers-reduced-motion: reduce) {
+        .site-nav-icon,
+        .site-nav-icon-fill,
+        .site-nav-icon-cut { transition: none; }
+      }
       .site-nav-icon--cup,
       .is-cup-season .site-nav-icon--league { display: none; }
       .is-cup-season .site-nav-icon--cup { display: block; }
@@ -6549,11 +6697,11 @@
         animation: live-pulse 1.15s ease-in-out infinite;
       }
       main { padding-bottom: 2.5rem; }
-      .site-footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+      .site-footer { padding-bottom: calc(80px + var(--tab-bar-offset) + env(safe-area-inset-bottom)); }
       /* Mobil steht die Fußzeile nur unter dem Menü; dessen Gruppe „Status und Recht“ ersetzt die Linkzeile. */
       body:has(.site-menu) .site-footer-links { display: none; }
       body:has(.site-menu):not(:has(.site-menu.active)) .site-footer { display: none; }
-      body:has(.site-menu):not(:has(.site-menu.active)) main { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+      body:has(.site-menu):not(:has(.site-menu.active)) main { padding-bottom: calc(80px + var(--tab-bar-offset) + env(safe-area-inset-bottom)); }
 
       /* Menü-Bereich: ganze Seite mit gruppierten Listenzeilen. */
       .site-menu.active {
@@ -6745,12 +6893,15 @@
       }
       .site-menu .season-picker > [data-season-toggle] { padding-right: 2.6rem; }
       .site-menu .season-picker > [data-season-toggle]::after { right: 1.25rem; }
+      /* Profilbild und Auswahl sind zwei Flächen mit demselben Zwischenraum wie zwischen den Zeilen, ohne Trennlinie. */
       .site-menu .viewer-split-button {
         display: flex;
+        gap: 2px;
         width: 100%;
         min-height: 56px;
+        overflow: clip;
         border-radius: 0;
-        background: var(--surface);
+        background: transparent;
         box-shadow: none;
       }
       .site-menu .viewer-profile-button {
@@ -6759,12 +6910,15 @@
         min-height: 56px;
         border: 0;
         border-radius: 0;
+        background: var(--surface);
       }
-      .site-menu .viewer-combobox {
+      .site-menu .viewer-combobox,
+      .site-menu .viewer-profile-button + .viewer-combobox {
         flex: 1;
+        margin-left: 0;
         border: 0;
-        border-left: 1px solid var(--border);
         border-radius: 0;
+        background: var(--surface);
       }
       .site-menu .viewer-combobox::after { right: 1.25rem; }
       .site-menu .viewer-split-button .secondary-button {

@@ -45,6 +45,14 @@
         "import functools,http.server as h;h.ThreadingHTTPServer(('127.0.0.1',8773),functools.partial(h.SimpleHTTPRequestHandler,directory='/private/tmp/claude-502/s/925939465899/scratchpad/site')).serve_forever()"
       ],
       "port": 8773
+    },
+    {
+      "name": "padel-liga-claude",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "/private/tmp/claude-502/s/843117255494/scratchpad/serve.py"
+      ],
+      "port": 8781
     }
   ]
 }

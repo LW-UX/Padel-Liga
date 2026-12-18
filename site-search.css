@@ -233,7 +233,12 @@
 
 .site-search-results h3 {
   color: var(--text);
-  margin: 8px 0 3px;
+  /* Abstand vor Zwischenüberschriften wie in der Partienübersicht. */
+  margin: 2rem 0 3px;
+}
+
+.site-search-results > h3:first-child {
+  margin-top: 8px;
 }
 
 .site-search-result,
@@ -276,6 +281,7 @@
 }
 
 .site-search-match-season,
+.site-search-match-status,
 .site-search-match-date,
 .site-search-team-separator,
 span.site-search-pairing-separator,
@@ -290,7 +296,25 @@ span.site-search-pairing-separator,
 }
 
 .site-search-match-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font-size: var(--text-base);
+}
+
+.site-search-match-outcomes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.site-search-match-outcomes .form-chip {
+  width: 20px;
+  height: 20px;
+  margin-left: 0;
+  font-size: var(--text-xs);
+  cursor: inherit;
 }
 
 .site-search-match-date {
@@ -305,6 +329,7 @@ span.site-search-pairing-separator,
 }
 
 .site-search-match-season,
+.site-search-match-status,
 .site-search-match-date,
 .site-search-result > span,
 .site-search-comparison > span {
@@ -380,6 +405,79 @@ span.site-search-pairing-separator,
   .site-search-input input {
     font-size: max(16px, var(--text-sm));
   }
+
+  /* Aus dem Menü geöffnet bleibt das Suchfeld exakt an seiner Stelle; der Rest der Seite blendet aus. */
+  #site-search-dialog[data-anchored] {
+    background: var(--bg);
+  }
+
+  #site-search-dialog[data-anchored]::backdrop {
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  #site-search-dialog[data-anchored] .site-search-card {
+    padding-block-start: var(--search-anchor-top);
+    padding-inline: var(--search-anchor-left) var(--search-anchor-right);
+    overscroll-behavior: none;
+  }
+
+  #site-search-dialog[data-anchored] .site-search-field {
+    column-gap: 0;
+  }
+
+  #site-search-dialog[data-anchored] .site-search-input > svg {
+    inset-inline-start: 1rem;
+    width: 20px;
+    height: 20px;
+  }
+
+  #site-search-dialog[data-anchored] .site-search-input input {
+    min-height: 48px;
+    padding: 0.65rem 1rem 0.65rem calc(1.65rem + 20px);
+    font-size: max(16px, var(--text-base));
+  }
+
+  #site-search-dialog[data-anchored] .site-search-close {
+    width: 44px;
+    margin-inline-start: 10px;
+  }
+
+  #site-search-dialog[data-anchored][data-transition] {
+    background: transparent;
+  }
+
+  #site-search-dialog[data-anchored][data-transition] .site-search-close {
+    width: 0;
+    margin-inline-start: 0;
+    opacity: 0;
+    scale: 0.6;
+  }
+
+  #site-search-dialog[data-anchored][data-transition] :is(.site-search-filter-tray, .site-search-output-content) {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    #site-search-dialog[data-anchored] {
+      transition: background-color 280ms ease;
+    }
+
+    #site-search-dialog[data-anchored] .site-search-close {
+      transition: width 320ms cubic-bezier(0.22, 0.8, 0.25, 1), margin 320ms cubic-bezier(0.22, 0.8, 0.25, 1),
+        opacity 220ms 80ms ease-out, scale 320ms cubic-bezier(0.22, 0.8, 0.25, 1);
+    }
+
+    #site-search-dialog[data-anchored] .site-search-filter-tray {
+      transition: opacity 240ms 120ms ease-out, translate 320ms 120ms cubic-bezier(0.22, 0.8, 0.25, 1);
+    }
+
+    #site-search-dialog[data-anchored][data-transition] :is(.site-search-close, .site-search-filter-tray) {
+      transition-delay: 0ms;
+      transition-duration: 200ms;
+    }
+  }
 }
 
 .site-search-comparison.player-profile-compare {
@@ -452,4 +550,39 @@ span.site-search-pairing-separator,
 .site-search-player-stat-label {
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* Mobil steht alles in einer Zeile; die Beschriftungen stehen unter den Werten. */
+@media (max-width: 768px) {
+  .site-search-result.site-search-player {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+
+  .site-search-player-identity {
+    flex: 1 1 auto;
+  }
+
+  .site-search-player-details > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-search-player-stats {
+    flex: none;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .site-search-player-stat {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    line-height: 1.2;
+  }
+
+  .site-search-player-stat-label {
+    font-size: var(--text-xs);
+  }
 }

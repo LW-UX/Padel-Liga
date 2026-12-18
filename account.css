@@ -181,6 +181,8 @@
     .auth-mail-hint { margin: 0; color: var(--dim); font-size: 0.8rem; line-height: 1.4; }
     .auth-message { min-height: 1.25rem; color: var(--dim); font-size: 0.82rem; margin-top: 0.8rem; }
     #auth-dialog #auth-message { min-height: 2.5rem; line-height: 1.5; }
+    /* Im Konto schweben Meldungen unten; die leere Login-Meldungszeile würde dort nur Abstand unter dem Inhalt erzeugen. */
+    #auth-dialog:has(#auth-account-view:not([hidden])) #auth-message { display: none; }
     .auth-message.error { color: var(--negativ); }
     .auth-message.success { color: var(--positiv); }
     .account-auth-message {
@@ -233,34 +235,48 @@
     .account-header > div { min-width: 0; }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .account-header h2 { margin-bottom: 0.1rem; }
-    .account-section-nav { display: none; }
+    .account-section-nav,
+    .account-sidebar-actions,
+    .account-title-heading { display: none; }
     @media (width > 768px) {
-      /* Links das Kontomenü, rechts der Inhalt in der früheren Breite; eine Linie setzt das Menü ab. */
+      /* Links steht das Kontomenü fest, rechts scrollt der Inhalt in der früheren Breite. Die Trennlinie gehört zum festen Menü. */
       #auth-dialog:has(#auth-account-view:not([hidden])) { --dialog-width: 900px; }
+      #auth-dialog:has(#auth-account-view:not([hidden])) .dialog-card { padding: 0; }
       #auth-account-view > .site-nav[role="tablist"] { display: none; }
       .account-layout {
         display: grid;
-        grid-template-columns: 13rem minmax(0, 1fr);
-        align-items: stretch;
+        /* Die Menüspalte enthält jetzt auch den linken Dialogrand. */
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+        align-items: start;
+      }
+      .account-sidebar {
+        position: sticky;
+        top: 0;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        /* Volle Höhe des Kontodialogs, damit Linie und Buttons unten beim Scrollen stehen bleiben. */
+        height: min(calc(100vh - 64px), 900px);
+        padding: 1.5rem 1.75rem 1.5rem 1.5rem;
+        border-right: 1px solid var(--border);
       }
       .account-content {
         min-width: 0;
-        padding-left: 1.75rem;
-        border-left: 1px solid var(--border);
+        padding: 1.5rem 1.5rem 1.5rem 1.75rem;
       }
       .account-section-nav.site-nav {
-        position: sticky;
-        top: 0;
+        position: static;
         z-index: auto;
         display: flex;
+        flex: 1 1 auto;
         flex-direction: column;
-        align-self: start;
         gap: 2px;
         width: auto;
+        min-height: 0;
         max-width: none;
-        max-height: min(calc(100vh - 112px), 852px);
         margin: 0;
-        padding: 0 1.75rem 0 0;
+        padding: 0;
         overflow-y: auto;
         background: transparent;
       }
@@ -276,6 +292,11 @@
       }
       /* first-of-type statt first-child: Die Auswahlanimation setzt kurz eine Markierungsebene vor die erste Überschrift. */
       .account-section-nav > h3:first-of-type { margin-top: 0; }
+      /* Passwort ändern und Ausloggen sind eigenständige Aktionen unten links, kein Teil des Abschnittsmenüs. */
+      .account-sidebar-actions { display: grid; gap: 8px; }
+      .account-sidebar-actions .secondary-button { width: 100%; }
+      .account-settings-footer { display: none; }
+      .account-title-heading { display: flex; }
       /* Profil, Partienübersicht und Einstellungen sind Seitenabschnitte: Sie stehen weiter auseinander als Überschrift und erster Unterabschnitt. */
       .account-content #account-settings-panel { margin-block-start: calc(var(--section-gap) + 2rem); }
       /* Profil, Partienübersicht und Einstellungen sind eigene Seitenabschnitte und stehen gleich weit auseinander. */
@@ -1294,7 +1315,7 @@
       .tipp-invitation-card { padding: 2.25rem 1.25rem 1.25rem; }
       .account-auth-message { bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 32px); }
       /* Auf der Kontoseite steht die Meldung über der unteren Leiste. */
-      #auth-dialog[data-mobile-page] .account-auth-message { bottom: calc(80px + env(safe-area-inset-bottom)); }
+      #auth-dialog[data-mobile-page] .account-auth-message { bottom: calc(70px + var(--tab-bar-offset) + env(safe-area-inset-bottom)); }
       /* Mobil führt das Menü zu Partienübersicht, Einstellungen, Profil und E-Mails; Kopf und Tabs entfallen. */
       #auth-account-view .account-header,
       #auth-account-view > .site-nav[role="tablist"] { display: none; }

@@ -155,7 +155,7 @@ test('visitors and all account roles can open search and reveal filters by mouse
   const on = target => (name, handler) => listeners.set(`${target}:${name}`, handler);
   const button = {
     hidden: false, disabled: false, loading: false, querySelector: () => ({}), setAttribute() {},
-    removeAttribute() { this.loading = false; }, addEventListener: on('button')
+    removeAttribute() { this.loading = false; }, addEventListener: on('button'), closest: () => null
   };
   const input = { value: '', focus() {}, select() {}, setAttribute() {}, addEventListener: on('input') };
   const searchField = { contains: target => target === input };
@@ -183,6 +183,8 @@ test('visitors and all account roles can open search and reveal filters by mouse
   const stackedFilters = { matches: false };
   const dialog = {
     open: false,
+    dataset: {},
+    style: { setProperty() {} },
     setAttribute() {},
     showModal() { this.open = true; },
     close() { this.open = false; listeners.get('dialog:close')(); },
@@ -458,6 +460,55 @@ test('a player found through another season opens over the current league', () =
   assert.deepEqual(calls, [['prevent navigation'], ['close'], ['profile', 'irene_w', trigger]]);
 });
 
+test('search outcomes use the selected player’s team and only confirmed scores', () => {
+  const source = fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8');
+  const context = vm.createContext({
+    window: { PadelPreviewWindow: { availability: () => 'analysis' } },
+    routing: {
+      getSectionUrl: () => new URL('https://liga.test/partien/'),
+      getMatchListAnchor: () => '1',
+      getMatchUrl: () => new URL('https://liga.test/partie/1/')
+    },
+    titleLink: (title, url) => ({ title, url }), matchLabel: () => 'Partie 1',
+    document: { createElement: () => ({ children: [], append(child) { this.children.push(child); }, setAttribute() {} }) }
+  });
+  const extract = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+  vm.runInContext(fs.readFileSync(require.resolve('../js/score-input.js'), 'utf8')
+    + '\n' + fs.readFileSync(require.resolve('../js/profile-comparison.js'), 'utf8')
+    + '\n' + extract('  function matchLink(', '  function getMatches(')
+    + extract('  function getTrainingOutcomes(', '  function getTrainingResults(')
+    + extract('  function renderMatchOutcomes(', '  function renderPlayerAvatar('), context);
+
+  const teams = { team1: { playerIds: ['a', 'b'] }, team2: { playerIds: ['c', 'd'] } };
+  const match = { ...teams, winner: 2, sets: '1:2' };
+  const result = (match, player) => context.matchLink({ match, season: { id: 'winter' } }, new Map(), player);
+  assert.equal(result(match, 'c').outcomes[0].won, true);
+  assert.equal(result(match, 'c').outcomes[0].tiebreak, true);
+  assert.equal(result(match, 'a').outcomes[0].won, false);
+  assert.equal(result(match, 'other').outcomes.length, 0);
+  assert.equal(result(match).statusLabel, 'Gespielt');
+  assert.equal(result({ ...match, winner: null }, 'a').statusLabel, 'Offen');
+  assert.equal(result({ ...match, winner: null }, 'a').outcomes.length, 0);
+  assert.equal(result({ ...match, isCancelled: true }, 'a').outcomes.length, 0);
+
+  const round = { team_one_ids: ['a', 'b'], team_two_ids: ['c', 'd'], round_number: 1 };
+  const rounds = [
+    { ...round, is_complete: false, result_details: '7:6 (7:4), 6:7 (4:7) – 6:4' },
+    { ...round, round_number: 2, team_one_ids: ['a', 'c'], team_two_ids: ['b', 'd'],
+      is_complete: true, result_details: '6:1, 4:6 – 8:10' },
+    { ...round, round_number: 3, is_complete: false, result_details: '3:2' }
+  ];
+  const training = { confirmed: true, rounds };
+  const outcomes = context.getTrainingOutcomes(training, 'c');
+  assert.deepEqual(Array.from(outcomes, outcome => outcome.won), [false, true, false]);
+  assert.deepEqual(Array.from(outcomes, outcome => Boolean(outcome.tiebreak)), [false, false, true]);
+  assert.equal(context.getTrainingOutcomes(training, 'other').length, 0);
+  assert.equal(context.getTrainingOutcomes({ ...training, confirmed: false }, 'c').length, 0);
+  const { children: chips } = context.renderMatchOutcomes(outcomes, true);
+  assert.deepEqual(chips.map(chip => chip.textContent), ['N', 'S', 'N']);
+  assert.match(chips[2].className, /form-loss form-training form-tiebreak/);
+});
+
 test('table searches include normal and all-time rankings with a direct all-time destination', () => {
   const source = fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8');
   const pageLinks = source.match(/  function pageLinks\(active, players\) \{[\s\S]*?\n  \}/)[0];
@@ -607,7 +658,7 @@ test('search help appears only after a successful search with no results', () =>
   context.render();
   assert.equal(status.textContent, 'Keine Treffer gefunden');
   assert.match(results.innerHTML, /Mit „Alles“ kannst du nach allen Beispielen suchen/);
-  assert.match(results.innerHTML, /<dt>Artikel und Zitate<\/dt>[\s\S]*Zitat \+ Luca W\./);
+  assert.match(results.innerHTML, /<dt>Artikel und Zitate<\/dt>[\s\S]*Zitat \+ Luca“/);
 
   entry.error = true;
   context.render();

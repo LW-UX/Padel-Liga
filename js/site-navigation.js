@@ -254,7 +254,8 @@
     if (!menuTab) return;
     const activeId = main.querySelector(':scope > .section.active')?.id;
     const activeLink = links.find(link => link.dataset.section === activeId);
-    const accountPage = !desktop.matches && Boolean(accountDialog?.open && accountDialog.hasAttribute('data-mobile-page'));
+    const accountPage = !desktop.matches && (document.documentElement.classList.contains('account-page-pending')
+      || Boolean(accountDialog?.open && accountDialog.hasAttribute('data-mobile-page')));
     if (accountPage !== accountPageMarked) {
       accountPageMarked = accountPage;
       links.forEach(link => {
@@ -297,6 +298,7 @@
     .observe(section, { attributes: true, attributeFilter: ['class'] }));
   if (accountDialog) new MutationObserver(syncMenuTab)
     .observe(accountDialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] });
+  new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   const moreSelectionObserver = new MutationObserver(syncMoreSelection);
   moreLinks.forEach(link => moreSelectionObserver.observe(link, {
     attributes: true, attributeFilter: ['aria-current', 'hidden']
@@ -383,6 +385,22 @@
     pickerResizeObserver.observe(list);
   });
   window.addEventListener('scroll', positionWebsiteSelections, { passive: true });
+
+  // Mobil schrumpft der haftende Startseitenkopf nach dem Losscrollen; der Abstand zwischen beiden Schwellen verhindert Flackern.
+  const mobileHeader = document.querySelector('.site-header--mobile');
+  let mobileHeaderFrame = 0;
+  const updateMobileHeader = () => {
+    mobileHeaderFrame = 0;
+    const scrollTop = window.scrollY;
+    if (scrollTop <= 8) mobileHeader.classList.remove('is-condensed');
+    else if (scrollTop > 48) mobileHeader.classList.add('is-condensed');
+  };
+  if (mobileHeader) {
+    window.addEventListener('scroll', () => {
+      if (!mobileHeaderFrame) mobileHeaderFrame = requestAnimationFrame(updateMobileHeader);
+    }, { passive: true });
+    updateMobileHeader();
+  }
 
   window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions };
 })();

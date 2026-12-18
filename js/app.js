@@ -3894,6 +3894,10 @@ document.addEventListener('click', event => {
     const target = targetId ? document.getElementById(targetId) : null;
 
     if (target) {
+      const pinned = infoMenuLink.classList.contains('info-menu-padelpost-link')
+        ? infoMenuCard?.querySelector('#info-menu a.is-sub') : infoMenuLink;
+      pinnedInfoMenuHash = pinned?.hash || null;
+      syncInfoMenu();
       let didNavigate = false;
       const navigateToTarget = () => {
         if (didNavigate) return;
@@ -4270,6 +4274,7 @@ function renderActiveSection() {
   const id = document.querySelector('main > .section.active')?.id;
   ensureSectionRendered(id);
   if (appReady && id === 'verlauf') initChart();
+  syncInfoMenu();
 }
 
 function rememberSectionHistory() {
@@ -5084,7 +5089,7 @@ function renderRanking() {
   const gamesNote = maximumLeagueMatches > 0 ? `Spiele: ${maximumLeagueMatches}` : '';
   const withGamesNote = (...parts) => parts.filter(Boolean).join('  |  ');
   const showMarcoAbsence = normalizeSeasonId(PADEL_DATA.id) === '2026-sommer';
-  document.getElementById('rl-meta').textContent = getLeagueMatchProgress();
+  document.getElementById('rl-meta').textContent = `${getLeagueMatchProgress()} Partien`;
   const sortNotes = {
     points: getCompetitionConfig().qualificationPlaces
       ? withGamesNote(`Top ${getCompetitionConfig().qualificationPlaces}: Qualifikationsplätze`, gamesNote, 'Sortierung: Punkte · Spiel-Differenz · gewonnene Spiele')
@@ -7199,7 +7204,51 @@ function renderInfos() {
     ...PADEL_INFO.sections.map(section => renderInfoSection(section, sectionId(section.title))),
     articleSection
   ].join('');
+  syncInfoMenu();
 }
+
+// Desktop-Inhaltsmenü der Infoseite wie das Kontomenü: Aktuell ist der letzte Abschnitt, dessen Überschrift das obere
+// Drittel erreicht hat; „PadelPost“ ist Zwischenüberschrift, ihr erster Artikel zählt ab deren Überschrift.
+// Ein angeklickter Punkt bleibt markiert, bis wieder selbst gescrollt wird.
+let pinnedInfoMenuHash = null;
+function syncInfoMenu() {
+  const menu = document.getElementById('info-menu');
+  if (!menu) return;
+  const items = [...menu.querySelectorAll('a[href^="#"]:not(.info-menu-padelpost-link)')];
+  let current = null;
+  if (window.matchMedia('(width > 768px)').matches && document.getElementById('infos')?.classList.contains('active')) {
+    current = items.find(link => link.hash === pinnedInfoMenuHash) || null;
+    if (!current) {
+      const line = window.innerHeight / 3;
+      const firstArticle = items.find(link => link.classList.contains('is-sub'));
+      current = items[0] || null;
+      items.forEach(link => {
+        const marker = document.getElementById(link === firstArticle ? 'artikel' : decodeURIComponent(link.hash.slice(1)));
+        if (marker?.getClientRects().length && marker.getBoundingClientRect().top <= line) current = link;
+      });
+      if (items.length && window.scrollY > 0
+        && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = items.at(-1);
+    }
+  }
+  items.forEach(link => {
+    const active = link === current;
+    if (link.classList.contains('active') !== active) link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+let infoMenuFrame = 0;
+window.addEventListener('scroll', () => {
+  cancelAnimationFrame(infoMenuFrame);
+  infoMenuFrame = requestAnimationFrame(syncInfoMenu);
+}, { passive: true });
+window.addEventListener('resize', syncInfoMenu);
+['wheel', 'touchstart', 'keydown'].forEach(type => window.addEventListener(type, event => {
+  if (type === 'keydown' && !['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) return;
+  if (!pinnedInfoMenuHash) return;
+  pinnedInfoMenuHash = null;
+  syncInfoMenu();
+}, { passive: true }));
 
 // ── MATCHES ───────────────────────────────────────────────────────
 function isAuthenticatedPlayerMatch(match) {

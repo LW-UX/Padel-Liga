@@ -29,6 +29,17 @@
       : null);
   const requestedAccountOpen = readInitialUrlParam(initialSearch, 'konto') === '1'
     || Boolean(window.PadelSeasonRouting?.isAccountPath());
+  // Beim Neuladen der mobilen Kontoseite bleibt der Bereich darunter verdeckt, bis das Konto wieder offen ist.
+  const hasStoredSession = (() => {
+    try {
+      return Object.keys(window.localStorage).some(key => /^sb-.+-auth-token$/.test(key));
+    } catch {
+      return false;
+    }
+  })();
+  if (requestedAccountOpen && hasStoredSession && !accountDesktop.matches) {
+    document.documentElement.classList.add('account-page-pending');
+  }
   // Supabase verwirft ?auth=…, wenn die Zieladresse nicht freigegeben ist; type=… im Hash kommt immer mit.
   const requestedAuthFlow = String(window.location?.search || '')
     .match(/(?:^|[?&])auth=(invite|recovery)(?:&|$)/)?.[1]
@@ -666,7 +677,7 @@
     const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
     const settings = Array.from(document.querySelectorAll('.account-settings > .match-group h3')).filter(visible);
     const markup = [
-      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name">Profil</button>` : '',
+      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-title">Profil</button>` : '',
       group('Partienübersicht', games, 'account-games-title'),
       visible(document.getElementById('account-settings-title')) ? group('Einstellungen', settings, 'account-settings-title') : ''
     ].join('');
@@ -1633,7 +1644,7 @@
       return { ...group, items };
     });
     target.innerHTML = groupedItems
-      .filter(group => group.items.length || (group.key !== 'review' && group.key !== 'past'))
+      .filter(group => group.items.length || group.key === 'planned')
       .map(group => `<section class="match-group" data-result-task-group="${group.key}">
           <h3 id="account-games-${group.key}-title"><span>${escapeHtml(group.label)}</span></h3>
           ${group.items.length
@@ -3050,6 +3061,7 @@
   }
 
   function showAuthDialog(dialog) {
+    document.documentElement?.classList.remove('account-page-pending');
     const asPage = isAccountPagePresentation();
     dialog.toggleAttribute('data-mobile-page', asPage);
     if (asPage) dialog.show();
@@ -5440,6 +5452,7 @@ Dein Hanako-Leben-Squad`;
         console.error('Konto konnte nicht initialisiert werden:', error);
         render();
       }).finally(() => {
+        document.documentElement?.classList.remove('account-page-pending');
         window.dispatchEvent(new CustomEvent('padel:account-initialized'));
       });
     }

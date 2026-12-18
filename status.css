@@ -41,17 +41,40 @@
 .status-services.widget .status-service:first-child { padding-top: 0; }
 .status-services.widget .status-service:last-child { padding-bottom: 0; }
 .status-service-head {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.5rem 1rem;
 }
-.status-service-titles { min-width: 0; }
+.status-service-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
 .status-service-name {
-  margin: 0 0 0.2rem;
+  margin: 0;
   color: var(--text);
 }
-.status-service-titles .hint { margin: 0; }
+.status-service-help {
+  flex: none;
+  padding: 0;
+}
+.status-service-help:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.status-service-status {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin-left: auto;
+  text-align: right;
+}
+.status-service-checked {
+  margin: 0;
+}
 /* Zusatzinfos nur bei Abweichung: Hinweiskasten in der Farbe des Statuschips. */
 .status-service-facts {
   --facts-color: var(--border);
@@ -67,14 +90,6 @@
 .status-service-facts strong { font-weight: 600; }
 .status-service-facts--outage { --facts-color: var(--negativ); }
 .status-service-facts--degraded { --facts-color: var(--gold); }
-.status-service-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
-}
-.status-service-meta > :last-child:not(:first-child) { margin-left: auto; }
-
 .status-chip {
   flex: none;
   padding: 0.25rem 0.6rem;
@@ -88,6 +103,52 @@
 .status-chip--operational { color: var(--positiv); }
 .status-chip--outage { color: var(--negativ); }
 .status-chip--degraded { color: var(--gold); }
+
+/* Tagesdetails und Dienste-Hilfe liegen über dem Inhalt. */
+.status-timeline { position: relative; }
+.status-tooltip {
+  --tooltip-width: min(21rem, 100%);
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  left: clamp(0px, var(--tooltip-center) - var(--tooltip-width) / 2, 100% - var(--tooltip-width));
+  width: var(--tooltip-width);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--container-radius-xs);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  box-shadow: 0 14px 36px var(--shadow-color);
+}
+.status-tooltip::before {
+  position: absolute;
+  inset: -7px 0 auto;
+  height: 7px;
+  content: '';
+}
+.status-tooltip--above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.status-tooltip--above::before { inset: auto 0 -7px; }
+.status-tooltip p { margin: 0; }
+.status-tooltip p + p { margin-top: 0.35rem; }
+.status-tooltip-date { display: block; margin-bottom: 0.45rem; }
+.status-tooltip-incidents {
+  display: grid;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.status-tooltip-incidents li + li {
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border);
+}
+.status-tooltip-incidents li > * { display: block; }
+.status-tooltip-incidents span { color: var(--dim); }
 
 /* Tagesbalken: 90 Tage, bis 768 px die letzten 30 */
 .status-bar {
@@ -105,6 +166,7 @@
   min-width: 0;
   border-radius: 2px;
   background: var(--surface2);
+  cursor: var(--cursor-help);
 }
 .status-bar-day--ok { background: var(--positiv); }
 .status-bar-day--minor { background: var(--gold); }
@@ -125,6 +187,11 @@
 
 .status-range-short { display: none; }
 @media (max-width: 768px) {
+  .status-service-status {
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 58%;
+  }
   .status-range-long { display: none; }
   .status-range-short { display: inline; }
   .status-bar .status-bar-day:nth-child(-n+60) { display: none; }

@@ -50,7 +50,7 @@ test('cancelled matches stay visible but settle progress and leave open surfaces
   assert.match(app, /matchScope === 'open'[\s\S]*!isCancelledMatch\(match\)/);
   assert.match(app, /function getLeagueMatchProgress\(\) \{[^]*?matches\.filter\(isCompletedSeasonMatch\)\.length/);
   assert.match(app, /getElementById\('sp-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
-  assert.match(app, /getElementById\('rl-meta'\)\.textContent = getLeagueMatchProgress\(\)/);
+  assert.match(app, /getElementById\('rl-meta'\)\.textContent = `\$\{getLeagueMatchProgress\(\)\} Partien`/);
   assert.match(migration, /match\.cancelled_at is null[\s\S]*match\.actual_sets is null or match\.winner is null or match\.match_at is null/);
 });
 

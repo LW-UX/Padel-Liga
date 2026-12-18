@@ -8,12 +8,12 @@
   var HOUR_MS = 60 * 60 * 1000;
   var RUN_HOURS = [7, 11, 15];
   var SERVICES = [
-    { id: 'website', name: 'Website', description: 'Erreichbarkeit von padelliga.envidual.com' },
-    { id: 'supabase', name: 'Datenbank und Konten', description: 'Supabase: Spieldaten, Anmeldung und Tipps' },
-    { id: 'court_availability', name: 'Freie Plätze', description: 'Platzverfügbarkeit bei Playtomic' },
-    { id: 'court_access', name: 'Hallencode', description: 'Abruf der Zugangscodes bei Playtomic' },
-    { id: 'outlook', name: 'Outlook-Kalender', description: 'Abgleich der Spielerkalender bei der Platzsuche' },
-    { id: 'mail', name: 'E-Mail', description: 'Versand der Benachrichtigungen und Eingang der Buchungsmails' }
+    { id: 'website', name: 'Website', description: 'Prüft, ob die Startseite der PadelLiga erreichbar ist und die erwarteten Inhalte liefert.' },
+    { id: 'supabase', name: 'Datenbank und Konten', description: 'Supabase stellt Spieldaten, Anmeldung und Tipps bereit. Die festen Prüfläufe zeigen, ob die Datenbank erreichbar war.' },
+    { id: 'court_availability', name: 'Freie Plätze', description: 'Zeigt, ob freie Plätze bei Lucky Star live über Playtomic abgerufen werden können. Bei einer Störung kann ein gültiger Backup-Stand die Anzeige übernehmen.' },
+    { id: 'court_access', name: 'Hallencode', description: 'Prüft anhand einer anstehenden Buchung, ob der Hallencode bei Playtomic abrufbar ist. Bei Außenplätzen wird nur die Anmeldung geprüft.' },
+    { id: 'outlook', name: 'Outlook-Kalender', description: 'Prüft den Kalenderzugriff für den Abgleich freier Zeiten bei der Platzsuche.' },
+    { id: 'mail', name: 'E-Mail', description: 'Umfasst den Versand von Benachrichtigungen und Kalendereinladungen sowie den Empfang weitergeleiteter Buchungsbestätigungen.' }
   ];
   var CATEGORIES = {
     unreachable: 'Website nicht erreichbar',
@@ -88,11 +88,14 @@
     });
   }
 
-  function overlap(incident, start, end, now) {
-    var from = Date.parse(incident.start);
-    var to = incident.end ? Date.parse(incident.end) : now;
-    if (!Number.isFinite(from) || !Number.isFinite(to)) return 0;
-    return Math.max(0, Math.min(to, end) - Math.max(from, start));
+  function incidentPeriods(incidents, day, now, backup) {
+    return (incidents || []).flatMap(function (incident) {
+      var start = Math.max(Date.parse(incident.start), day.start);
+      var end = Math.min(incident.end ? Date.parse(incident.end) : now, day.end);
+      if (!(start < end)) return [];
+      return [{ start: start, end: end, category: incident.category, backup: backup,
+        ongoing: !incident.end && end === now }];
+    });
   }
 
   // Tageszustand aus Störungszeiträumen: grün ohne Störung, gelb unter einer
@@ -100,15 +103,18 @@
   function serviceDays(service, now, count) {
     var observed = {};
     (service.observedDays || []).forEach(function (date) { observed[String(date).slice(0, 10)] = true; });
-    var sum = function (list, day) {
-      return (list || []).reduce(function (total, incident) { return total + overlap(incident, day.start, day.end, now); }, 0);
+    var sum = function (periods) {
+      return periods.reduce(function (total, period) { return total + period.end - period.start; }, 0);
     };
     return dayList(now, count).map(function (day) {
-      var outage = sum(service.incidents, day);
-      var degraded = sum(service.degradedIncidents, day);
+      var outages = incidentPeriods(service.incidents, day, now, false);
+      var backups = incidentPeriods(service.degradedIncidents, day, now, true);
+      var outage = sum(outages);
+      var degraded = sum(backups);
       var state = !observed[day.date] && outage === 0 && degraded === 0 ? 'none'
         : outage >= HOUR_MS ? 'major' : outage > 0 || degraded > 0 ? 'minor' : 'ok';
       return { date: day.date, state: state, outageMs: outage, degradedMs: degraded,
+        periods: outages.concat(backups).sort(function (a, b) { return a.start - b.start; }),
         durationMs: Math.max(0, day.end - day.start) };
     });
   }
@@ -155,7 +161,7 @@
     return hours + ' Std.' + (rest ? ' ' + rest + ' Min.' : '');
   }
 
-  var dayFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'short' });
+  var dayFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'full' });
   var timeFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
   var dateTimeFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -166,16 +172,23 @@
       : dateTimeFormat.format(new Date(ms)) + ' Uhr';
   }
 
-  function dayLabel(day) {
-    var label = dayFormat.format(new Date(berlinTime(day.date) + 12 * HOUR_MS));
-    if (day.state === 'none') return label + ': keine Prüfung';
+  function formatDay(date) {
+    return dayFormat.format(new Date(berlinTime(date)));
+  }
+
+  function daySummary(day) {
+    if (day.state === 'none') return 'keine Prüfung';
     if (day.expected !== undefined) {
-      return label + ': ' + day.runs + ' von ' + day.expected + (day.expected === 1 ? ' Prüflauf' : ' Prüfläufen');
+      return day.runs + ' von ' + day.expected + (day.expected === 1 ? ' Prüflauf' : ' Prüfläufen');
     }
     var parts = [];
     if (day.outageMs) parts.push('Störung ' + formatDuration(day.outageMs));
     if (day.degradedMs) parts.push('Backup ' + formatDuration(day.degradedMs));
-    return label + ': ' + (parts.length ? parts.join(', ') : 'keine Störung');
+    return parts.length ? parts.join(', ') : 'keine Störung';
+  }
+
+  function dayLabel(day) {
+    return formatDay(day.date) + ': ' + daySummary(day);
   }
 
   function summary(services, unreachable) {
@@ -269,29 +282,170 @@
     return node;
   }
 
-  function renderBar(days, labelId) {
+  var activeTooltip;
+
+  function createTooltip(id) {
+    var tooltip = element('div', 'status-tooltip');
+    tooltip.id = id;
+    tooltip.hidden = true;
+    tooltip.setAttribute('role', 'tooltip');
+    return tooltip;
+  }
+
+  function closeTooltip(tooltip) {
+    if (!activeTooltip || (tooltip && activeTooltip.tooltip !== tooltip)) return;
+    activeTooltip.tooltip.hidden = true;
+    activeTooltip.trigger.removeAttribute('aria-describedby');
+    activeTooltip.anchor.classList.remove('is-selected');
+    activeTooltip = null;
+  }
+
+  function showTooltip(tooltip, trigger, anchor, pinned) {
+    closeTooltip();
+    var bounds = tooltip.parentElement.getBoundingClientRect();
+    var position = anchor.getBoundingClientRect();
+    var center = (position.left - bounds.left + position.width / 2) / bounds.width;
+    tooltip.style.setProperty('--tooltip-center', center * 100 + '%');
+    tooltip.hidden = false;
+    var height = tooltip.offsetHeight + 6;
+    tooltip.classList.toggle('status-tooltip--above', height > window.innerHeight - bounds.bottom && height <= bounds.top);
+    trigger.setAttribute('aria-describedby', tooltip.id);
+    if (anchor !== trigger) anchor.classList.add('is-selected');
+    activeTooltip = { tooltip: tooltip, trigger: trigger, anchor: anchor, pinned: pinned };
+  }
+
+  function dismissOnLeave(region, tooltip) {
+    region.addEventListener('pointerleave', function (event) {
+      if (event.pointerType === 'mouse' && activeTooltip && !activeTooltip.pinned) closeTooltip(tooltip);
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    if (activeTooltip && !activeTooltip.trigger.contains(event.target) && !activeTooltip.tooltip.contains(event.target)) {
+      closeTooltip();
+    }
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && activeTooltip) closeTooltip();
+  });
+
+  function renderServiceHelp(head, title, meta) {
+    var button = element('button', 'help-icon status-service-help', '?');
+    button.type = 'button';
+    button.setAttribute('aria-label', meta.name + ' erklären');
+    title.appendChild(button);
+    var tooltip = createTooltip('status-help-' + meta.id);
+    tooltip.appendChild(element('p', 'help-block', meta.description));
+    head.appendChild(tooltip);
+    button.addEventListener('pointerenter', function (event) {
+      if (event.pointerType === 'mouse') showTooltip(tooltip, button, button, false);
+    });
+    button.addEventListener('focus', function () {
+      if (button.matches(':focus-visible')) showTooltip(tooltip, button, button, true);
+    });
+    button.addEventListener('click', function () {
+      if (activeTooltip && activeTooltip.tooltip === tooltip && activeTooltip.pinned) closeTooltip();
+      else showTooltip(tooltip, button, button, true);
+    });
+    button.addEventListener('blur', function () { closeTooltip(tooltip); });
+    dismissOnLeave(head, tooltip);
+  }
+
+  function describePeriod(period, date) {
+    var start = timeFormat.format(new Date(period.start));
+    var end = berlinDate(period.end) === date ? timeFormat.format(new Date(period.end)) : '24:00';
+    return (period.ongoing ? start + ' Uhr bis jetzt · dauert an' : start + '–' + end + ' Uhr')
+      + ' · ' + formatDuration(period.end - period.start);
+  }
+
+  function renderDayDetails(tooltip, day) {
+    tooltip.replaceChildren(element('strong', 'status-tooltip-date', formatDay(day.date)));
+    if (day.state === 'none') {
+      tooltip.appendChild(element('p', '', 'Für diesen Tag liegt keine Prüfung vor.'));
+    } else if (day.expected !== undefined) {
+      tooltip.appendChild(element('p', '', daySummary(day) + ' erfolgt.'));
+      if (day.runs < day.expected) {
+        var missed = day.expected - day.runs;
+        tooltip.appendChild(element('p', '', missed + (missed === 1 ? ' Prüflauf ausgefallen.' : ' Prüfläufe ausgefallen.')));
+      }
+    } else if (!day.periods.length) {
+      tooltip.appendChild(element('p', '', 'An diesem Tag wurde keine Störung aufgezeichnet.'));
+    } else {
+      var list = element('ul', 'status-tooltip-incidents');
+      day.periods.forEach(function (period) {
+        var item = element('li');
+        var label = period.backup ? 'Platzanzeige aus dem Backup'
+          : Object.hasOwn(CATEGORIES, period.category) ? CATEGORIES[period.category] : 'Störung';
+        item.append(element('strong', '', label), element('span', '', describePeriod(period, day.date)));
+        list.appendChild(item);
+      });
+      tooltip.appendChild(list);
+    }
+  }
+
+  function renderBar(days, meta) {
+    var timeline = element('div', 'status-timeline');
     var bar = element('div', 'status-bar');
+    var tooltip = createTooltip('status-day-' + meta.id);
+    var announcement = element('div', 'sr-only');
+    announcement.setAttribute('aria-live', 'polite');
+    timeline.append(bar, tooltip, announcement);
     bar.tabIndex = 0;
     bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-describedby', labelId);
+    bar.setAttribute('aria-label', 'Tagesverlauf für ' + meta.name + ' (mit Pfeiltasten durchgehen)');
     days.forEach(function (day, index) {
       var cell = element('span', 'status-bar-day status-bar-day--' + day.state);
       cell.dataset.index = String(index);
-      cell.title = dayLabel(day);
+      cell.setAttribute('aria-hidden', 'true');
       bar.appendChild(cell);
     });
-    return bar;
+
+    var select = function (cell, pinned, announce) {
+      renderDayDetails(tooltip, days[cell.dataset.index]);
+      showTooltip(tooltip, bar, cell, pinned);
+      if (announce) announcement.textContent = tooltip.innerText;
+    };
+    bar.addEventListener('pointerover', function (event) {
+      if (event.pointerType === 'mouse' && event.target.matches('.status-bar-day')) select(event.target, false);
+    });
+    bar.addEventListener('click', function (event) {
+      if (!event.target.matches('.status-bar-day')) return;
+      if (activeTooltip && activeTooltip.anchor === event.target && activeTooltip.pinned) closeTooltip(tooltip);
+      else select(event.target, true);
+    });
+    bar.addEventListener('focus', function () {
+      if (bar.matches(':focus-visible')) select(bar.lastElementChild, true, true);
+    });
+    bar.addEventListener('keydown', function (event) {
+      var first = window.matchMedia('(max-width: 768px)').matches ? days.length - 30 : 0;
+      var last = days.length - 1;
+      var index = activeTooltip && activeTooltip.trigger === bar ? Number(activeTooltip.anchor.dataset.index) : last;
+      if (event.key === 'ArrowLeft') index--;
+      else if (event.key === 'ArrowRight') index++;
+      else if (event.key === 'Home') index = first;
+      else if (event.key === 'End') index = last;
+      else return;
+      event.preventDefault();
+      select(bar.children[Math.max(first, Math.min(last, index))], true, true);
+    });
+    bar.addEventListener('blur', function () { closeTooltip(tooltip); });
+    dismissOnLeave(timeline, tooltip);
+    return timeline;
   }
 
   function renderService(meta, service, history, now, unreachable) {
     var state = unreachable && meta.id !== 'supabase' ? 'unreachable' : service.state;
     var row = element('article', 'status-service status-service--' + state);
     var head = element('div', 'status-service-head');
-    var titles = element('div', 'status-service-titles');
-    titles.appendChild(element('h3', 'status-service-name', meta.name));
-    titles.appendChild(element('p', 'hint', meta.description));
-    head.appendChild(titles);
-    head.appendChild(element('span', 'status-chip status-chip--' + state, STATES[state] || STATES.unknown));
+    var title = element('div', 'status-service-title');
+    title.appendChild(element('h3', 'status-service-name', meta.name));
+    head.appendChild(title);
+    var status = element('div', 'status-service-status');
+    var checkedAt = formatMoment(service.checkedAt, now);
+    if (checkedAt) status.appendChild(element('span', 'hint status-service-checked', 'Zuletzt geprüft: ' + checkedAt));
+    status.appendChild(element('span', 'status-chip status-chip--' + state, STATES[state] || STATES.unknown));
+    head.appendChild(status);
+    renderServiceHelp(head, title, meta);
     row.appendChild(head);
 
     var facts = [];
@@ -317,17 +471,7 @@
 
     if (history) {
       var long = history(90), short = long.slice(-30);
-      var labelId = 'status-day-' + meta.id;
-      // Links der gewählte Tag, rechts die letzte Prüfung.
-      var metaRow = element('div', 'status-service-meta hint');
-      var detail = element('span', 'status-bar-detail', dayLabel(long[long.length - 1]));
-      detail.id = labelId;
-      detail.setAttribute('aria-live', 'polite');
-      metaRow.appendChild(detail);
-      if (service.checkedAt) metaRow.appendChild(element('span', '', 'zuletzt geprüft ' + formatMoment(service.checkedAt, now)));
-      row.appendChild(metaRow);
-      var bar = renderBar(long, labelId);
-      row.appendChild(bar);
+      row.appendChild(renderBar(long, meta));
       var legend = element('div', 'status-bar-legend hint');
       legend.appendChild(element('span', 'status-range-long', 'vor 90 Tagen'));
       legend.appendChild(element('span', 'status-range-short', 'vor 30 Tagen'));
@@ -338,42 +482,6 @@
       legend.appendChild(element('span', '', 'heute'));
       row.appendChild(legend);
 
-      var selected = long.length - 1;
-      var mark = function (index) {
-        Array.prototype.forEach.call(bar.children, function (cell, cellIndex) {
-          cell.classList.toggle('is-selected', cellIndex === index);
-        });
-      };
-      var select = function (index) {
-        selected = Math.max(0, Math.min(long.length - 1, index));
-        detail.textContent = dayLabel(long[selected]);
-        mark(selected);
-      };
-      // Ohne Zeiger oder Fokus zeigt die Zeile wieder heute, ohne Markierung.
-      var reset = function () {
-        selected = long.length - 1;
-        detail.textContent = dayLabel(long[selected]);
-        mark(-1);
-      };
-      var fromPointer = function (event) {
-        var cell = event.target.closest && event.target.closest('.status-bar-day');
-        if (cell) select(Number(cell.dataset.index));
-      };
-      bar.addEventListener('pointerover', fromPointer);
-      bar.addEventListener('pointerdown', fromPointer);
-      bar.addEventListener('keydown', function (event) {
-        var firstVisible = window.matchMedia('(max-width: 768px)').matches ? long.length - 30 : 0;
-        if (event.key === 'ArrowLeft') select(Math.max(firstVisible, selected - 1));
-        else if (event.key === 'ArrowRight') select(selected + 1);
-        else if (event.key === 'Home') select(firstVisible);
-        else if (event.key === 'End') select(long.length - 1);
-        else return;
-        event.preventDefault();
-      });
-      bar.addEventListener('pointerleave', function (event) {
-        if (event.pointerType === 'mouse') reset();
-      });
-      bar.addEventListener('blur', reset);
     }
     return row;
   }
@@ -391,6 +499,7 @@
     updated.textContent = unreachable ? 'Die Statusabfrage hat nicht geantwortet. Neuer Versuch in einer Minute.'
       : 'Aktualisiert ' + formatMoment(new Date(now).toISOString(), now);
 
+    closeTooltip();
     container.textContent = '';
     SERVICES.forEach(function (meta) {
       var service = meta.id === 'supabase' ? supabase : byId[meta.id] || { id: meta.id, state: 'unknown' };

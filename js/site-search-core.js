@@ -136,7 +136,7 @@
     if (!row.session_id || !row.played_on || !participants.length) return null;
     return {
       id: String(row.session_id), date: row.played_on, time: String(row.display_time || '').slice(0, 5).replace('.', ':'),
-      participants, confirmed: source === 'confirmed'
+      participants, confirmed: source === 'confirmed', rounds: source === 'confirmed' ? row.rounds || [] : []
     };
   }
 

@@ -22,6 +22,9 @@
   button.querySelector('kbd').textContent = isApple ? '⌘ K' : 'Strg K';
   button.setAttribute('aria-keyshortcuts', isApple ? 'Meta+K' : 'Control+K');
   const stackedFilters = matchMedia('(max-width: 768px), (hover: none), (any-pointer: coarse)');
+  const mobileMenu = matchMedia('(max-width: 768px)');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let closingTransition = null;
 
   const dialog = document.createElement('dialog');
   dialog.id = 'site-search-dialog';
@@ -75,7 +78,8 @@
   };
   const delay = 230;
   const maxAge = 60_000;
-  const pageSize = 16;
+  // Jede Gruppe zeigt zunächst sechs Treffer; „Weitere laden“ ergänzt jeweils sechs weitere.
+  const pageSize = 6;
   let filter = 'all';
   let query = { kind: 'idle' };
   let articlesReady = false;
@@ -115,7 +119,7 @@
     const client = getClient();
     const request = source.id === 'scheduled'
       ? client.rpc('get_my_training_tasks').select('session_id,played_on,display_time,status,player_ids,guest_names').eq('status', 'scheduled')
-      : client.rpc('get_training_sessions').select('session_id,played_on,display_time,players');
+      : client.rpc('get_training_sessions').select('session_id,played_on,display_time,players,rounds');
     const { data, error } = await request;
     if (source.id === 'scheduled' && error?.code === '42501') return [];
     if (error || !Array.isArray(data)) throw error || new Error('Trainingsdaten fehlen.');
@@ -321,7 +325,7 @@
     timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short'
   });
 
-  function matchLink({ match, season, data }, playerById) {
+  function matchLink({ match, season, data }, playerById, playerId) {
     const team = item => item?.playerIds?.length
       ? item.playerIds.map(id => playerById.get(id)?.name).filter(Boolean)
       : item?.qualifierLabels?.filter(Boolean) || [];
@@ -333,13 +337,18 @@
     const availability = window.PadelPreviewWindow.availability(match, data);
     const url = hasLive ? routing.getLiveUrl(season.id, match)
       : ['analysis', 'preview'].includes(availability) ? routing.getMatchUrl(season.id, match) : listUrl;
+    const cancelled = match.cancelledAt || match.isCancelled;
+    const played = !cancelled && [1, 2].includes(match.winner);
+    const playerTeam = playerId && [match.team1, match.team2].findIndex(team => team?.playerIds?.includes(playerId)) + 1;
     return {
       ...titleLink(matchLabel(match), url),
       pairing,
       pairingSeparator: match.sets || 'vs.',
       boldSeparator: Boolean(match.sets),
       seasonLabel: season.label,
-      dateLabel: match.cancelledAt || match.isCancelled ? 'Ohne Wertung'
+      statusLabel: cancelled ? '' : played ? 'Gespielt' : 'Offen',
+      outcomes: played && playerTeam ? [{ won: playerTeam === match.winner, tiebreak: /^(2:1|1:2)$/.test(match.sets) }] : [],
+      dateLabel: cancelled ? 'Ohne Wertung'
         : match.matchAt && dateLabel.format(new Date(match.matchAt))
     };
   }
@@ -382,7 +391,26 @@
 
   const trainingDateLabel = new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', dateStyle: 'medium' });
 
-  function getTrainingResults() {
+  function getTrainingOutcomes(training, playerId) {
+    if (!training.confirmed || !playerId) return [];
+    return training.rounds.flatMap(round => {
+      const playerTeam = [round.team_one_ids, round.team_two_ids].findIndex(ids => ids?.includes(playerId)) + 1;
+      if (!playerTeam) return [];
+      const [regular, tiebreak = ''] = String(round.result_details || '').split(/[–-]/, 2);
+      const [one, two] = tiebreak.split(':');
+      const decider = window.PadelScoreInput.classifyTiebreak(one, two, 10);
+      const label = `Paarung ${round.round_number}`;
+      const won = (teamOne, teamTwo) => (teamOne > teamTwo ? 1 : 2) === playerTeam;
+      if (round.is_complete && decider.state === 'complete') {
+        return [{ won: won(decider.team1, decider.team2), tiebreak: true, label }];
+      }
+      return getProfileCompletedSets(regular).map(({ teamOne, teamTwo }, index) => ({
+        won: won(teamOne, teamTwo), label: `${label}, Satz ${index + 1}`
+      }));
+    });
+  }
+
+  function getTrainingResults(playerId) {
     const timestamp = training => `${training.date}T${training.time}`;
     const byId = new Map(sharedSources.trainings.flatMap(source => (cache.trainings.get(source.id)?.data || [])
       .map(training => [training.id, training])));
@@ -393,7 +421,8 @@
           ? timestamp(b).localeCompare(timestamp(a)) : timestamp(a).localeCompare(timestamp(b))))
       .map(training => ({
         title: 'Training',
-        seasonLabel: training.confirmed ? 'Bestätigt' : 'Terminiert',
+        statusLabel: training.confirmed ? 'Gespielt' : 'Offen',
+        outcomes: getTrainingOutcomes(training, playerId),
         pairing: training.participants.map(player => [player.name]),
         pairingSeparator: '·',
         boldSeparator: true,
@@ -424,6 +453,7 @@
       (cache.matches.get(season.id)?.data?.participants || []).map(player => player.playerId)));
     const players = (window.PADEL_PLAYERS || []).filter(player => allowed.has(player.id) && player.firma !== 'Test');
     const byId = new Map(players.map(player => [player.id, player]));
+    const selectedPlayerId = window.PadelLigaGetSelectedViewerId?.();
     const names = query.kind === 'text' ? core.resolveNames(players, query.query) : [];
     const official = getMatches(availableSeasons);
     const matchTime = entry => entry.match.matchAt ? Date.parse(entry.match.matchAt) : Infinity;
@@ -446,8 +476,8 @@
           [season.label, season.shortLabel].some(textMatches)).map(season =>
           titleLink(season.label, routing.getSeasonUrl(season.id, isTip ? 'tipp' : 'league'))) : []],
         ['players', 'Spieler', filter === 'all' || filter === 'players' ? playerLinks : []],
-        ['matches', 'Partien', filter === 'all' || filter === 'matches' ? matches.map(entry => matchLink(entry, byId)) : []],
-        ['trainings', 'Trainings', filter === 'all' || filter === 'matches' ? getTrainingResults() : []],
+        ['matches', 'Partien', filter === 'all' || filter === 'matches' ? matches.map(entry => matchLink(entry, byId, selectedPlayerId)) : []],
+        ['trainings', 'Trainings', filter === 'all' || filter === 'matches' ? getTrainingResults(selectedPlayerId) : []],
         ['articles', 'Artikel', filter === 'all' || filter === 'articles' ? getArticleLinks(availableSeasons) : []],
         ['quotes', 'Zitate', filter === 'all' || filter === 'articles' ? getQuoteLinks(availableSeasons) : []]
       ]
@@ -474,10 +504,19 @@
         topLine.className = 'site-search-match-heading';
         const identity = document.createElement('span');
         identity.className = 'site-search-match-identity';
-        const season = document.createElement('span');
-        season.className = 'site-search-match-season';
-        season.textContent = item.seasonLabel;
-        identity.append(label, season);
+        identity.append(label);
+        if (item.statusLabel) {
+          const matchStatus = document.createElement('span');
+          matchStatus.className = 'site-search-match-status';
+          matchStatus.textContent = item.statusLabel;
+          identity.append(matchStatus);
+        }
+        if (item.seasonLabel) {
+          const season = document.createElement('span');
+          season.className = 'site-search-match-season';
+          season.textContent = item.seasonLabel;
+          identity.append(season);
+        }
         topLine.append(identity);
         if (item.dateLabel) {
           const date = document.createElement('span');
@@ -522,6 +561,7 @@
           const details = document.createElement('div');
           details.className = 'site-search-match-details';
           details.append(description);
+          if (item.outcomes?.length) details.append(renderMatchOutcomes(item.outcomes, key === 'trainings'));
           row.append(details);
         } else {
           row.append(description);
@@ -550,9 +590,26 @@
       more.type = 'button';
       more.className = 'text-link site-search-more';
       more.dataset.searchMore = key;
-      more.textContent = `Weitere Treffer (${items.length - limit})`;
+      more.textContent = 'Weitere laden';
+      more.setAttribute('aria-label', `Weitere ${title} laden (${items.length - limit} übrig)`);
       results.append(more);
     }
+  }
+
+  function renderMatchOutcomes(outcomes, training) {
+    const group = document.createElement('span');
+    group.className = 'site-search-match-outcomes';
+    for (const { won, tiebreak, label } of outcomes) {
+      const chip = document.createElement('span');
+      chip.className = `form-chip form-${won ? 'win' : 'loss'}${training ? ' form-training' : ''}${tiebreak ? ' form-tiebreak' : ''}`;
+      const result = `${won ? 'Sieg' : 'Niederlage'}${tiebreak ? ' im Match-Tiebreak' : ''}`;
+      chip.title = label ? `${label}: ${result}` : result;
+      chip.setAttribute('role', 'img');
+      chip.setAttribute('aria-label', chip.title);
+      chip.textContent = won ? 'S' : 'N';
+      group.append(chip);
+    }
+    return group;
   }
 
   function renderPlayerAvatar(playerId) {
@@ -701,8 +758,8 @@
             <div>
               <dt>Profile und Spielervergleiche</dt>
               <dd><ul>
-                <li>Spielerprofile nach Name oder Kürzel, z. B. „Luca W.“ oder „LW“</li>
-                <li>Zwei Spieler „Im Duell“ und „Im Team“ vergleichen, z. B. mit „Luca W. Marco M.“</li>
+                <li>Spielerprofile nach Name oder Kürzel, z. B. „Luca“ oder „LW“</li>
+                <li>Zwei Spieler „Im Duell“ und „Im Team“ vergleichen, z. B. mit „Luca Marco“</li>
                 <li>Spieler mit Auszeichnungen über „Medaille“ oder „Champion“</li>
               </ul></dd>
             </div>
@@ -719,7 +776,7 @@
               <dt>Artikel und Zitate</dt>
               <dd><ul>
                 <li>Artikel nach Titel, Textausschnitt oder Nummer, z. B. „A7“</li>
-                <li>Alle Zitate mit „Zitat“ oder Zitate einer Person, z. B. mit „Zitat + Luca W.“</li>
+                <li>Alle Zitate mit „Zitat“ oder Zitate einer Person, z. B. mit „Zitat + Luca“</li>
               </ul></dd>
             </div>
             <div>
@@ -791,7 +848,25 @@
     syncFilterTray();
   }
 
+  // Mobil aus dem Menü geöffnet, übernimmt das Suchfeld die Lage des Menü-Suchfelds, statt nach oben zu springen.
+  function anchorToTrigger() {
+    const rect = mobileMenu.matches && button.closest('.site-menu.active') ? button.getBoundingClientRect() : null;
+    if (!rect?.height || rect.bottom <= 0 || rect.top >= innerHeight) {
+      delete dialog.dataset.anchored;
+      return false;
+    }
+    // Der Button ist beim Antippen kurz verkleinert; Mitte und Layoutgröße ergeben seine ruhende Lage.
+    const left = rect.left + rect.width / 2 - button.offsetWidth / 2;
+    const top = rect.top + rect.height / 2 - button.offsetHeight / 2;
+    dialog.style.setProperty('--search-anchor-top', `${Math.max(top, 8)}px`);
+    dialog.style.setProperty('--search-anchor-left', `${left}px`);
+    dialog.style.setProperty('--search-anchor-right', `${document.documentElement.clientWidth - left - button.offsetWidth}px`);
+    dialog.dataset.anchored = '';
+    return true;
+  }
+
   function open() {
+    closingTransition?.cancel();
     if (dialog.open) {
       input.focus();
       return;
@@ -800,16 +875,47 @@
     window.PadelGlobalActions?.close();
     filtersRevealed = false;
     syncFilterTray();
+    const anchored = anchorToTrigger();
+    if (anchored) dialog.dataset.transition = '';
     dialog.showModal();
     // Establish the collapsed layout before restoring a query from the previous opening.
     void output.offsetHeight;
+    if (anchored) delete dialog.dataset.transition;
     schedule(true);
     input.focus();
     input.select();
   }
 
   function closeSearch() {
-    dialog.close();
+    closingTransition?.cancel();
+    if (!dialog.open || !('anchored' in dialog.dataset) || reducedMotion.matches || !anchorToTrigger()) {
+      dialog.close();
+      return;
+    }
+    // Rückwärts ausblenden: Das Feld bleibt stehen, das Menü erscheint wieder darunter.
+    input.blur();
+    dialog.dataset.transition = '';
+    const finish = () => {
+      clearTimeout(fallback);
+      dialog.removeEventListener('transitionend', onEnd);
+      closingTransition = null;
+    };
+    const onEnd = event => {
+      if (event.target !== dialog || event.propertyName !== 'background-color') return;
+      finish();
+      dialog.close();
+    };
+    const fallback = setTimeout(() => {
+      finish();
+      dialog.close();
+    }, 400);
+    dialog.addEventListener('transitionend', onEnd);
+    closingTransition = {
+      cancel() {
+        finish();
+        delete dialog.dataset.transition;
+      }
+    };
   }
 
   function selectFilter(value) {
@@ -845,6 +951,8 @@
     schedule(true, true);
   });
   dialog.addEventListener('close', () => {
+    closingTransition?.cancel();
+    delete dialog.dataset.transition;
     clearTimeout(timer);
     timer = null;
     setOutputVisible(false);

@@ -110,6 +110,7 @@ test('legacy profiles without app_role still publish their player id', async () 
   const window = {
     PADEL_SUPABASE_CONFIG: { url: 'https://example.test', publishableKey: 'public-test-key' },
     supabase: { createClient: () => client },
+    matchMedia: () => ({ matches: true, addEventListener() {} }),
     addEventListener() {},
     dispatchEvent() {},
     setTimeout(callback) { callback(); },

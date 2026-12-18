@@ -31,6 +31,10 @@ test('Tagesbalken und Verfügbarkeit folgen den Störungszeiträumen statt der N
   assert.deepEqual(days.map(day => day.state), ['none', 'ok', 'minor', 'major', 'major']);
   assert.equal(days[3].outageMs, 3 * 60 * 60 * 1000, 'nur der Anteil bis Mitternacht Berliner Zeit');
   assert.equal(days[4].outageMs, 90 * 60 * 1000, 'Rest der Vortagsstörung plus offene Störung bis jetzt');
+  assert.deepEqual(days[4].periods, [
+    { start: at('2026-12-16T23:00:00Z'), end: at('2026-12-16T23:30:00Z'), category: undefined, backup: false, ongoing: false },
+    { start: at('2026-12-17T11:00:00Z'), end: now, category: undefined, backup: false, ongoing: true },
+  ]);
   assert.equal(status.dayLabel(days[2]).endsWith('Störung 30 Min.'), true);
   assert.equal(status.dayLabel(days[0]).endsWith('keine Prüfung'), true);
   const percent = status.availabilityPercent(days);
@@ -101,6 +105,9 @@ test('Freie Plätze: Backup-Zeiträume färben Verlaufstage gelb und zählen als
     ['2026-12-17T10:10:00.000Z', '2026-12-17T21:00:00.000Z']]);
   const days = status.serviceDays(entry, now, 3);
   assert.deepEqual(days.map(day => day.state), ['minor', 'minor', 'major']);
+  assert.deepEqual(days[1].periods.map(period => [period.backup, period.category]), [
+    [false, 'playtomic_access_denied'], [true, 'backup_active'],
+  ]);
   assert.equal(status.dayLabel(days[1]).endsWith('Störung 10 Min., Backup 9 Std. 50 Min.'), true);
   const observed = days.reduce((sum, day) => sum + day.durationMs, 0);
   assert.equal(status.availabilityPercent(days), 1 - (30 + 10 + 130) * 60000 / observed, 'nur rote Zeit senkt die Verfügbarkeit');

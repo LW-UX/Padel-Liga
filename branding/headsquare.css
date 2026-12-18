@@ -137,13 +137,15 @@ html:root :is(.hero h1, .home-hero h1, .app-bar-logo, .site-footer-brand, #whats
   background: var(--accent);
 }
 
-/* Rotes Viereck hinter den Abschnittstiteln. Dialogtitel bleiben ohne Viereck. */
-h2:not(dialog h2) {
+/* Rotes Viereck hinter den Abschnittstiteln. Dialogtitel bleiben ohne Viereck; die Seitenabschnitte des Kontos sind Abschnittstitel. */
+h2:not(dialog h2),
+:where(#auth-account-view .sh) > h2 {
   position: relative;
   isolation: isolate;
 }
 
-h2:not(dialog h2)::before {
+h2:not(dialog h2)::before,
+:where(#auth-account-view .sh) > h2::before {
   content: '';
   position: absolute;
   top: 0;

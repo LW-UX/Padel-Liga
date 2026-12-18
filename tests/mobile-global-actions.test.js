@@ -72,7 +72,7 @@ test('the menu is a regular section with its own path that only exists on narrow
 });
 
 test('the tab bar floats at the bottom, hides behind dialogs and the keyboard, and the menu lists rows', () => {
-  assert.match(style, /\.site-app-bar > \.site-nav \{[\s\S]*position: fixed;[\s\S]*bottom: calc\(10px \+ env\(safe-area-inset-bottom\)\);[\s\S]*border-radius: var\(--radius-full\);[\s\S]*background: var\(--surface\);/);
+  assert.match(style, /\.site-app-bar > \.site-nav \{[\s\S]*position: fixed;[\s\S]*bottom: calc\(var\(--tab-bar-offset\) \+ env\(safe-area-inset-bottom\)\);[\s\S]*border-radius: var\(--radius-full\);[\s\S]*background: var\(--surface\);/);
   assert.match(style, /body:has\(dialog\[open\]:not\(\[data-mobile-page\]\)\) \.site-app-bar > \.site-nav,\s*body:has\(:is\(input[^{]*\):focus\) \.site-app-bar > \.site-nav \{\s*display: none;/);
   // Das eingeloggte Konto ist mobil eine Seite im Menü: unter der Leiste, ohne Schließen-Kreuz, mit markiertem Menü-Tab.
   assert.match(style, /#auth-dialog\[data-mobile-page\] \{\s*position: fixed;\s*z-index: 1100;/);
