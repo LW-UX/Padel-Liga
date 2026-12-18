@@ -255,7 +255,8 @@
         }
         routing.ensureDocumentBase(url);
         window.history.replaceState({ ...window.history.state, sectionScrollY: window.scrollY }, '', window.location.href);
-        window.history.pushState(null, '', url.href);
+        // Aus dem Menü geöffnete Bereiche merken sich den Rückweg für das Zurück-Wischen.
+        window.history.pushState(current === 'tippmenu' ? { menuReturn: true } : null, '', url.href);
       }
       showSection(id);
     }
@@ -289,11 +290,20 @@
     // Mobil per horizontalem Wischen zwischen den Bereichen der unteren Leiste einschließlich Menü wechseln.
     window.PadelSwipeGesture?.attach(document.querySelector('main'), {
       enabled: () => mobileViewportQuery.matches,
-      onSwipe: step => {
+      onSwipe: (step, { fromEdge } = {}) => {
+        const activeId = document.querySelector('main > .section.active')?.id;
+        // Aus dem Menü geöffnete Bereiche führt Wischen nach rechts wie die Zurück-Geste ins Menü zurück.
+        if (step < 0 && activeId && document.querySelector(`#tippmenu a[data-section="${activeId}"]`)) {
+          if (window.history.state?.menuReturn) window.history.back();
+          else navigate('tippmenu');
+          window.PadelSwipeGesture.animateIn(document.getElementById('tippmenu'), -1);
+          return;
+        }
+        if (fromEdge) return;
         const sections = [...document.querySelectorAll('nav.site-nav > a[data-section]')]
           .filter(link => !link.hidden && link.getClientRects().length)
           .map(link => link.dataset.section);
-        const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
+        const currentIndex = sections.indexOf(activeId);
         const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
         if (!targetId) return;
         navigate(targetId);

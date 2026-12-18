@@ -485,7 +485,7 @@ test('a player found through another season opens over the current league', () =
   assert.equal(details.childNodes[0].textContent, 'Irene W.');
   assert.equal(details.childNodes[0].classList.has('site-search-player-searched'), false);
   const selectedName = context.renderSearchPlayerName({ id: 'irene_w', name: 'Irene W.' }, 'irene_w', searchedPlayerIds);
-  assert.deepEqual([...selectedName.classList], ['site-search-player-selected']);
+  assert.deepEqual([...selectedName.classList], ['site-search-player-name', 'site-search-player-selected']);
   image.error();
   assert.equal(image.hidden, true);
   assert.equal(fallback.hidden, false);
@@ -513,40 +513,24 @@ test('search outcomes use the selected player’s team and only confirmed scores
     document: { createElement: () => ({ children: [], append(child) { this.children.push(child); }, setAttribute() {} }) }
   });
   const extract = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
-  vm.runInContext(fs.readFileSync(require.resolve('../js/score-input.js'), 'utf8')
-    + '\n' + fs.readFileSync(require.resolve('../js/profile-comparison.js'), 'utf8')
-    + '\n' + extract('  function matchLink(', '  function getMatches(')
-    + extract('  function getTrainingOutcomes(', '  function getTrainingResults(')
-    + extract('  function renderMatchOutcomes(', '  function renderPlayerAvatar('), context);
+  vm.runInContext(extract('  function matchLink(', '  function getMatches(')
+    + extract('  function renderMatchOutcome(', '  function renderPlayerAvatar('), context);
 
   const teams = { team1: { playerIds: ['a', 'b'] }, team2: { playerIds: ['c', 'd'] } };
   const match = { ...teams, winner: 2, sets: '1:2' };
   const result = (match, player) => context.matchLink({ match, season: { id: 'winter' } }, new Map(), player);
-  assert.equal(result(match, 'c').outcomes[0].won, true);
-  assert.equal(result(match, 'c').outcomes[0].tiebreak, true);
-  assert.equal(result(match, 'a').outcomes[0].won, false);
-  assert.equal(result(match, 'other').outcomes.length, 0);
+  assert.equal(result(match, 'c').outcome.won, true);
+  assert.equal(result(match, 'c').outcome.tiebreak, true);
+  assert.equal(result(match, 'a').outcome.won, false);
+  assert.equal(result(match, 'other').outcome, null);
   assert.equal(result(match).matchStatus, 'played');
   assert.equal(result({ ...match, winner: null }, 'a').matchStatus, 'open');
-  assert.equal(result({ ...match, winner: null }, 'a').outcomes.length, 0);
-  assert.equal(result({ ...match, isCancelled: true }, 'a').outcomes.length, 0);
-
-  const round = { team_one_ids: ['a', 'b'], team_two_ids: ['c', 'd'], round_number: 1 };
-  const rounds = [
-    { ...round, is_complete: false, result_details: '7:6 (7:4), 6:7 (4:7) – 6:4' },
-    { ...round, round_number: 2, team_one_ids: ['a', 'c'], team_two_ids: ['b', 'd'],
-      is_complete: true, result_details: '6:1, 4:6 – 8:10' },
-    { ...round, round_number: 3, is_complete: false, result_details: '3:2' }
-  ];
-  const training = { confirmed: true, rounds };
-  const outcomes = context.getTrainingOutcomes(training, 'c');
-  assert.deepEqual(Array.from(outcomes, outcome => outcome.won), [false, true, false]);
-  assert.deepEqual(Array.from(outcomes, outcome => Boolean(outcome.tiebreak)), [false, false, true]);
-  assert.equal(context.getTrainingOutcomes(training, 'other').length, 0);
-  assert.equal(context.getTrainingOutcomes({ ...training, confirmed: false }, 'c').length, 0);
-  const { children: chips } = context.renderMatchOutcomes(outcomes, true);
-  assert.deepEqual(chips.map(chip => chip.textContent), ['N', 'S', 'N']);
-  assert.match(chips[2].className, /form-loss form-training form-tiebreak/);
+  assert.equal(result({ ...match, winner: null, sets: null }, 'a').pairingSeparator, 'vs.');
+  assert.equal(result({ ...match, winner: null }, 'a').outcome, null);
+  assert.equal(result({ ...match, isCancelled: true }, 'a').outcome, null);
+  const chip = context.renderMatchOutcome(result(match, 'a').outcome);
+  assert.equal(chip.textContent, 'N');
+  assert.match(chip.className, /form-loss form-tiebreak/);
 });
 
 test('all recognized names in a match or training are highlighted, with blue taking precedence', () => {
@@ -554,8 +538,8 @@ test('all recognized names in a match or training are highlighted, with blue tak
   const season = { id: '2026-winter', label: 'Winter 2026' };
   const playerIds = ['luca_w', 'marcel_m', 'leonie_r', 'ludwig_w'];
   const members = playerIds.map(id => players.find(player => player.id === id));
-  const option = { team1: { playerIds: playerIds.slice(0, 2) }, team2: { playerIds: playerIds.slice(2) }, type: 'season' };
-  const training = { id: '1', date: '2026-12-17', time: '18:30', participants: members };
+  const match = { team1: { playerIds: playerIds.slice(0, 2) }, team2: { playerIds: playerIds.slice(2) }, type: 'season', winner: 1, sets: '2:0' };
+  const training = { id: '1', date: '2026-12-17', time: '18:30', participants: members, confirmed: true };
   let selectedPlayerId = 'ludwig_w';
   const createElement = () => ({ classList: new Set(), children: [], setAttribute() {}, append(...children) { this.children.push(...children); } });
   const results = createElement();
@@ -567,10 +551,10 @@ test('all recognized names in a match or training are highlighted, with blue tak
     core: search, query: search.parseQuery('LW, Mayr und LR', new Date(), players), filter: 'matches',
     currentSeason: () => season, seasons: () => [season], searchesAchievements: () => false,
     cache: {
-      matches: new Map([[season.id, { data: { participants: playerIds.map(playerId => ({ playerId })), matches: [option] } }]]),
-      trainings: new Map([['scheduled', { data: [training] }]])
+      matches: new Map([[season.id, { data: { participants: playerIds.map(playerId => ({ playerId })), matches: [match] } }]]),
+      trainings: new Map([['confirmed', { data: [training] }]])
     },
-    sharedSources: { trainings: [{ id: 'scheduled' }] },
+    sharedSources: { trainings: [{ id: 'confirmed' }] },
     titleLink: (title, url) => ({ title, url }), matchLabel: () => 'Partie 1',
     routing: { getSectionUrl: () => new URL('https://liga.test/partien/'), getMatchListAnchor: () => '1' },
     document: { createElement }, results, limits: new Map(), pageSize: 16
@@ -589,9 +573,23 @@ test('all recognized names in a match or training are highlighted, with blue tak
       const group = groups.find(([groupKey]) => groupKey === key);
       assert.equal(group[2].length, 1, key);
       context.renderGroup(...group, highlights);
-      const names = results.children.at(-1).children.at(-1).children.at(-1).children
-        .filter(element => members.some(member => member.name === element.textContent));
-      assert.deepEqual(names.map(name => [...name.classList][0]), expected, key);
+      const { children: details } = results.children.at(-1).children.at(-1);
+      const participants = details.at(-1);
+      let names = participants.children;
+      if (key === 'matches') {
+        const [left, score, right] = participants.children;
+        assert.match(details[0].className, /form-chip/);
+        assert.equal(score.textContent.trim(), '2:0');
+        assert.equal(left.className, 'site-search-match-team');
+        assert.equal(right.className, 'site-search-match-team');
+        names = [...left.children, ...right.children].filter(element => element.className !== 'site-search-team-separator');
+      } else {
+        assert.equal(details.length, 1, 'confirmed training has no result circle');
+        assert.equal(participants.className, 'site-search-training-participants');
+      }
+      assert.deepEqual(names.map(name => name.textContent), members.map(member => member.name));
+      assert.ok(names.every(name => name.classList.has('site-search-player-name')), key);
+      assert.deepEqual(names.map(name => [...name.classList].find(nameClass => nameClass === yellow || nameClass === blue)), expected, key);
     }
   }
 });

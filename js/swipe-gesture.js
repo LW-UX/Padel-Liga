@@ -7,6 +7,13 @@
   const DIRECTION_RATIO = 2;
   const EDGE_GUARD = 24;
   const ignoredTargets = 'input, select, textarea, canvas, [contenteditable], [data-no-swipe]';
+  const standaloneQuery = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)');
+
+  // Installiert gibt es keine Zurück-Geste des Browsers; dort darf das Wischen nach rechts am linken Rand beginnen.
+  function isStandalone() {
+    return standaloneQuery.matches || window.navigator.standalone === true
+      || document.documentElement.classList.contains('is-standalone');
+  }
 
   function hasHorizontalScrollAncestor(element, boundary) {
     for (let node = element; node && node !== boundary; node = node.parentElement) {
@@ -17,19 +24,21 @@
     return false;
   }
 
-  // onSwipe erhält 1 für Wischen nach links (nächstes Ziel) und -1 für Wischen nach rechts.
+  // onSwipe erhält 1 für Wischen nach links (nächstes Ziel) und -1 für Wischen nach rechts,
+  // dazu fromEdge für ein Zurück-Wischen vom linken Rand. enabled erhält das touchstart-Ereignis.
   function attach(area, { enabled = () => true, onSwipe }) {
     if (!area) return;
     let swipe = null;
 
     area.addEventListener('touchstart', event => {
       swipe = null;
-      if (!enabled() || event.touches.length !== 1) return;
+      if (!enabled(event) || event.touches.length !== 1) return;
       const touch = event.touches[0];
-      if (touch.clientX < EDGE_GUARD || touch.clientX > window.innerWidth - EDGE_GUARD) return;
+      const fromEdge = touch.clientX < EDGE_GUARD;
+      if ((fromEdge && !isStandalone()) || touch.clientX > window.innerWidth - EDGE_GUARD) return;
       if (event.target.closest(ignoredTargets)) return;
       if (hasHorizontalScrollAncestor(event.target, area)) return;
-      swipe = { x: touch.clientX, y: touch.clientY, time: Date.now(), cancelled: false };
+      swipe = { x: touch.clientX, y: touch.clientY, time: Date.now(), cancelled: false, fromEdge };
     }, { passive: true });
 
     area.addEventListener('touchmove', event => {
@@ -52,7 +61,8 @@
       const dy = touch.clientY - current.y;
       const minDistance = Math.max(MIN_DISTANCE, window.innerWidth * MIN_WIDTH_SHARE);
       if (Math.abs(dx) < minDistance || Math.abs(dx) < Math.abs(dy) * DIRECTION_RATIO) return;
-      onSwipe(dx < 0 ? 1 : -1);
+      if (current.fromEdge && dx < 0) return;
+      onSwipe(dx < 0 ? 1 : -1, { fromEdge: current.fromEdge });
     }, { passive: true });
 
     area.addEventListener('touchcancel', () => {

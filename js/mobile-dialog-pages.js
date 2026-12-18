@@ -81,6 +81,17 @@
     setTimeout(sync);
   });
 
+  // Ganzseitige Dialoge mit eigenem Verlaufseintrag schließt Wischen nach rechts wie die Zurück-Geste des Browsers.
+  const backSwipeDialogs = '#auth-dialog, #whats-new-dialog, #site-search-dialog, #player-profile-dialog';
+  window.addEventListener('DOMContentLoaded', () => {
+    window.PadelSwipeGesture?.attach(document.body, {
+      enabled: event => mobile.matches
+        && Boolean(event.target.closest?.('dialog')?.matches(`${backSwipeDialogs}[open]`))
+        && Boolean(window.history.state?.mobileDialogPage || window.history.state?.playerProfile),
+      onSwipe: step => { if (step < 0) window.history.back(); }
+    });
+  });
+
   window.PadelMobileDialogPages = {
     // close muss die Seite sofort schließen, sonst legt der Abgleich den Zurück-Schritt erneut an.
     register: page => pages.push(page),

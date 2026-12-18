@@ -4331,7 +4331,9 @@ function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
     window.PadelSeasonRouting.ensureDocumentBase(url);
     rememberSectionHistory();
     const method = previousSection === id || leavesDetail || replaceHistory ? 'replaceState' : 'pushState';
-    window.history[method]({ leagueSection: id }, '', url);
+    // Aus dem Menü geöffnete Bereiche merken sich den Rückweg, damit Zurück-Wischen den Eintrag wieder verlässt.
+    const menuReturn = method === 'pushState' && previousSection === 'menu';
+    window.history[method]({ leagueSection: id, ...(menuReturn ? { menuReturn } : {}) }, '', url);
   }
   renderActiveSection();
   if (id === 'start' && previousSection !== id) window.PadelHomeMatchday?.refreshHallCodes();
@@ -9955,11 +9957,23 @@ function getSwipeableSections() {
     .map(link => link.dataset.section);
 }
 
+// Infos und Rechner liegen im Menü: Wischen nach rechts führt wie die Zurück-Geste dorthin zurück.
+function swipeBackToMenu(sectionId) {
+  if (!sectionId || !document.querySelector(`#menu a[data-section="${sectionId}"]`)) return false;
+  if (window.history.state?.menuReturn) window.history.back();
+  else nav('menu', null, { replaceHistory: true });
+  window.PadelSwipeGesture.animateIn(document.getElementById('menu'), -1);
+  return true;
+}
+
 window.PadelSwipeGesture?.attach(document.querySelector('main'), {
   enabled: () => mobileViewportQuery.matches,
-  onSwipe: step => {
+  onSwipe: (step, { fromEdge } = {}) => {
+    const activeId = document.querySelector('main > .section.active')?.id;
+    if (step < 0 && swipeBackToMenu(activeId)) return;
+    if (fromEdge) return;
     const sections = getSwipeableSections();
-    const currentIndex = sections.indexOf(document.querySelector('main > .section.active')?.id);
+    const currentIndex = sections.indexOf(activeId);
     const targetId = currentIndex === -1 ? null : sections[currentIndex + step];
     if (!targetId) return;
     nav(targetId);

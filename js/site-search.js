@@ -119,7 +119,7 @@
     const client = getClient();
     const request = source.id === 'scheduled'
       ? client.rpc('get_my_training_tasks').select('session_id,played_on,display_time,status,player_ids,guest_names').eq('status', 'scheduled')
-      : client.rpc('get_training_sessions').select('session_id,played_on,display_time,players,rounds');
+      : client.rpc('get_training_sessions').select('session_id,played_on,display_time,players');
     const { data, error } = await request;
     if (source.id === 'scheduled' && error?.code === '42501') return [];
     if (error || !Array.isArray(data)) throw error || new Error('Trainingsdaten fehlen.');
@@ -333,7 +333,7 @@
     const team = item => item?.playerIds?.length
       ? item.playerIds.map(id => playerById.get(id)).filter(Boolean)
       : (item?.qualifierLabels || []).filter(Boolean).map(name => ({ name }));
-    const pairing = [team(match.team1), team(match.team2)].filter(players => players.length);
+    const pairing = [team(match.team1), team(match.team2)];
     const listUrl = routing.getSectionUrl(season.id, 'partien');
     listUrl.hash = routing.getMatchListAnchor(match);
     const hasLive = match.stage === 'final-four' && (window.PadelLiveTicker?.hasHistory?.(match.id)
@@ -351,7 +351,7 @@
       boldSeparator: Boolean(match.sets),
       seasonLabel: season.label,
       matchStatus: cancelled ? null : played ? 'played' : 'open',
-      outcomes: played && playerTeam ? [{ won: playerTeam === match.winner, tiebreak: /^(2:1|1:2)$/.test(match.sets) }] : [],
+      outcome: played && playerTeam ? { won: playerTeam === match.winner, tiebreak: /^(2:1|1:2)$/.test(match.sets) } : null,
       dateLabel: cancelled ? 'Ohne Wertung'
         : match.matchAt && dateLabel.format(new Date(match.matchAt))
     };
@@ -395,26 +395,7 @@
 
   const trainingDateLabel = new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', dateStyle: 'medium' });
 
-  function getTrainingOutcomes(training, playerId) {
-    if (!training.confirmed || !playerId) return [];
-    return training.rounds.flatMap(round => {
-      const playerTeam = [round.team_one_ids, round.team_two_ids].findIndex(ids => ids?.includes(playerId)) + 1;
-      if (!playerTeam) return [];
-      const [regular, tiebreak = ''] = String(round.result_details || '').split(/[–-]/, 2);
-      const [one, two] = tiebreak.split(':');
-      const decider = window.PadelScoreInput.classifyTiebreak(one, two, 10);
-      const label = `Paarung ${round.round_number}`;
-      const won = (teamOne, teamTwo) => (teamOne > teamTwo ? 1 : 2) === playerTeam;
-      if (round.is_complete && decider.state === 'complete') {
-        return [{ won: won(decider.team1, decider.team2), tiebreak: true, label }];
-      }
-      return getProfileCompletedSets(regular).map(({ teamOne, teamTwo }, index) => ({
-        won: won(teamOne, teamTwo), label: `${label}, Satz ${index + 1}`
-      }));
-    });
-  }
-
-  function getTrainingResults(playerId) {
+  function getTrainingResults() {
     const timestamp = training => `${training.date}T${training.time}`;
     const byId = new Map(sharedSources.trainings.flatMap(source => (cache.trainings.get(source.id)?.data || [])
       .map(training => [training.id, training])));
@@ -426,11 +407,8 @@
       .map(training => ({
         title: 'Training',
         matchStatus: training.confirmed ? 'played' : 'open',
-        outcomes: getTrainingOutcomes(training, playerId),
-        pairing: training.participants.map(player => [player]),
+        participants: training.participants,
         searchedPlayerIds: new Set(core.trainingSearchNames(training, query).flat().map(player => player.id)),
-        pairingSeparator: '·',
-        boldSeparator: true,
         dateLabel: [trainingDateLabel.format(new Date(`${training.date}T00:00:00Z`)), training.time].filter(Boolean).join(', ')
       }));
   }
@@ -485,7 +463,7 @@
           titleLink(season.label, routing.getSeasonUrl(season.id, isTip ? 'tipp' : 'league'))) : []],
         ['players', 'Spieler', filter === 'all' || filter === 'players' ? playerLinks : []],
         ['matches', 'Partien', filter === 'all' || filter === 'matches' ? matches.map(entry => matchLink(entry, byId, selectedPlayerId)) : []],
-        ['trainings', 'Trainings', filter === 'all' || filter === 'matches' ? getTrainingResults(selectedPlayerId) : []],
+        ['trainings', 'Trainings', filter === 'all' || filter === 'matches' ? getTrainingResults() : []],
         ['articles', 'Artikel', filter === 'all' || filter === 'articles' ? getArticleLinks(availableSeasons) : []],
         ['quotes', 'Zitate', filter === 'all' || filter === 'articles' ? getQuoteLinks(availableSeasons) : []]
       ]
@@ -532,45 +510,29 @@
       } else {
         row.append(label);
       }
-      if (item.pairing?.length || item.description) {
-        const description = document.createElement('span');
+      if (item.pairing?.some(team => team.length) || item.participants?.length) {
+        const details = document.createElement('div');
+        details.className = 'site-search-match-details';
+        if (item.outcome) details.append(renderMatchOutcome(item.outcome));
         if (item.pairing) {
-          item.pairing.forEach((players, index) => {
-            if (index > 0) {
-              const separator = document.createElement(item.boldSeparator ? 'strong' : 'span');
-              separator.className = 'site-search-pairing-separator';
-              const spacing = key === 'matches' && item.boldSeparator ? '  ' : ' ';
-              separator.textContent = `${spacing}${item.pairingSeparator}${spacing}`;
-              description.append(separator);
-            }
-            players.forEach((player, nameIndex) => {
-              if (nameIndex > 0) {
-                const ampersand = document.createElement('span');
-                ampersand.className = 'site-search-team-separator';
-                ampersand.textContent = ' & ';
-                description.append(ampersand);
-              }
-              description.append(renderSearchPlayerName(player, selectedPlayerId, item.searchedPlayerIds ?? searchedPlayerIds));
-            });
-          });
+          details.append(renderMatchPairing(item, selectedPlayerId, searchedPlayerIds));
         } else {
-          description.textContent = item.description;
-          if (key === 'pages') highlightPlayerName(description, item.playerId, selectedPlayerId, searchedPlayerIds);
-          if (item.descriptionCurrent) {
-            const current = document.createElement('em');
-            current.textContent = 'aktuell';
-            description.append(' ', current);
-          }
+          const participants = document.createElement('span');
+          participants.className = 'site-search-training-participants';
+          participants.append(...item.participants.map(player => renderSearchPlayerName(player, selectedPlayerId, item.searchedPlayerIds)));
+          details.append(participants);
         }
-        if (key === 'matches' || key === 'trainings') {
-          const details = document.createElement('div');
-          details.className = 'site-search-match-details';
-          if (item.outcomes?.length) details.append(renderMatchOutcomes(item.outcomes, key === 'trainings'));
-          details.append(description);
-          row.append(details);
-        } else {
-          row.append(description);
+        row.append(details);
+      } else if (item.description) {
+        const description = document.createElement('span');
+        description.textContent = item.description;
+        if (key === 'pages') highlightPlayerName(description, item.playerId, selectedPlayerId, searchedPlayerIds);
+        if (item.descriptionCurrent) {
+          const current = document.createElement('em');
+          current.textContent = 'aktuell';
+          description.append(' ', current);
         }
+        row.append(description);
       }
       if (item.inlineDiagram) {
         const diagram = document.createElement('div');
@@ -601,8 +563,36 @@
     }
   }
 
+  function renderMatchPairing(item, selectedPlayerId, searchedPlayerIds) {
+    const pairing = document.createElement('span');
+    pairing.className = 'site-search-match-pairing';
+    item.pairing.forEach((players, index) => {
+      if (index === 1 && players.length && item.pairing[0].length) {
+        const separator = document.createElement(item.boldSeparator ? 'strong' : 'span');
+        separator.className = 'site-search-pairing-separator';
+        const spacing = item.boldSeparator ? '  ' : ' ';
+        separator.textContent = `${spacing}${item.pairingSeparator}${spacing}`;
+        pairing.append(separator);
+      }
+      const team = document.createElement('span');
+      team.className = 'site-search-match-team';
+      players.forEach((player, nameIndex) => {
+        if (nameIndex > 0) {
+          const ampersand = document.createElement('span');
+          ampersand.className = 'site-search-team-separator';
+          ampersand.textContent = ' & ';
+          team.append(ampersand);
+        }
+        team.append(renderSearchPlayerName(player, selectedPlayerId, searchedPlayerIds));
+      });
+      pairing.append(team);
+    });
+    return pairing;
+  }
+
   function highlightPlayerName(element, playerId, selectedPlayerId, searchedPlayerIds) {
     if (!playerId) return;
+    element.classList.add('site-search-player-name');
     if (playerId === selectedPlayerId) element.classList.add('site-search-player-selected');
     else if (searchedPlayerIds?.has(playerId)) element.classList.add('site-search-player-searched');
   }
@@ -627,20 +617,14 @@
     return icon;
   }
 
-  function renderMatchOutcomes(outcomes, training) {
-    const group = document.createElement('span');
-    group.className = 'site-search-match-outcomes';
-    for (const { won, tiebreak, label } of outcomes) {
-      const chip = document.createElement('span');
-      chip.className = `form-chip form-${won ? 'win' : 'loss'}${training ? ' form-training' : ''}${tiebreak ? ' form-tiebreak' : ''}`;
-      const result = `${won ? 'Sieg' : 'Niederlage'}${tiebreak ? ' im Match-Tiebreak' : ''}`;
-      chip.title = label ? `${label}: ${result}` : result;
-      chip.setAttribute('role', 'img');
-      chip.setAttribute('aria-label', chip.title);
-      chip.textContent = won ? 'S' : 'N';
-      group.append(chip);
-    }
-    return group;
+  function renderMatchOutcome({ won, tiebreak }) {
+    const chip = document.createElement('span');
+    chip.className = `site-search-match-outcome form-chip form-${won ? 'win' : 'loss'}${tiebreak ? ' form-tiebreak' : ''}`;
+    chip.title = `${won ? 'Sieg' : 'Niederlage'}${tiebreak ? ' im Match-Tiebreak' : ''}`;
+    chip.setAttribute('role', 'img');
+    chip.setAttribute('aria-label', chip.title);
+    chip.textContent = won ? 'S' : 'N';
+    return chip;
   }
 
   function renderPlayerAvatar(playerId) {
@@ -722,7 +706,7 @@
     return { profile, other: pair.second, profiles, togetherMatches, comparePlayerIds, playersByName };
   }
 
-  function renderComparison(pair, selectedPlayerId, searchedPlayerIds) {
+  function renderComparison(pair) {
     const key = JSON.stringify([pair.first.id, pair.second.id]);
     let entry = cache.comparisons.get(key);
     if (!entry || Date.now() - entry.time >= maxAge) {
@@ -738,16 +722,15 @@
     }
     const card = document.createElement('section');
     card.className = 'site-search-comparison player-profile-compare';
-    const names = document.createElement('strong');
-    names.append(renderSearchPlayerName(pair.first, selectedPlayerId, searchedPlayerIds), ' und ',
-      renderSearchPlayerName(pair.second, selectedPlayerId, searchedPlayerIds));
+    const names = document.createElement('div');
+    names.append(renderSearchPlayerName(pair.first), ' und ', renderSearchPlayerName(pair.second));
     card.append(names);
     const content = document.createElement('div');
     if (entry.data) {
       content.innerHTML = renderPlayerProfileComparisonTables(entry.data);
       const duelNames = content.querySelector('.player-profile-compare-names');
-      highlightPlayerName(duelNames.firstElementChild, pair.first.id, selectedPlayerId, searchedPlayerIds);
-      highlightPlayerName(duelNames.lastElementChild, pair.second.id, selectedPlayerId, searchedPlayerIds);
+      duelNames.firstElementChild.classList.add('site-search-player-name');
+      duelNames.lastElementChild.classList.add('site-search-player-name');
     } else {
       content.className = 'hint';
       content.setAttribute('role', 'status');
@@ -836,7 +819,7 @@
       const entry = cache.matches.get(season.id);
       return entry?.data && !entry.loading && !entry.error;
     })) {
-      renderComparison(pair, selectedPlayerId, searchedPlayerIds);
+      renderComparison(pair);
     }
     groups.forEach(group => renderGroup(...group, { selectedPlayerId, searchedPlayerIds }));
     setOutputVisible(true);
