@@ -13,7 +13,7 @@ test('PadelPost is rendered on the league home and in the league archive', () =>
   assert.match(left, /<div class="home-main">[\s\S]*id="home-articles"/);
   assert.doesNotMatch(left, /id="home-(ranking|next-matches|recent-matches)"/);
   assert.match(right, /id="home-ranking"[\s\S]*id="home-next-matches"[\s\S]*id="home-recent-matches"/);
-  assert.match(appSource, /const article = getCurrentArticle\(PADEL_DATA\.articles\);[\s\S]*?renderArticleCard\(article\)/);
+  assert.match(appSource, /const article = getCurrentArticle\(PADEL_DATA\.articles\);[\s\S]*?renderArticleCard\(article, \{\s*bodyId: 'home-article-body'/);
   assert.match(appSource, /articles\.map\(renderInfoArticle\)/);
 });
 

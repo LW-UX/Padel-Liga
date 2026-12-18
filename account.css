@@ -289,7 +289,6 @@
       .account-section-nav.site-nav > button:has(> .account-section-count) {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: 0.5rem;
       }
       .account-section-nav .account-section-count {

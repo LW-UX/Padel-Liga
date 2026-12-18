@@ -51,53 +51,31 @@
       } catch (error) { /* Ohne Speicher bleibt das veroeffentlichte Branding. */ }
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026-11-27-mini-ranking-gap">
-  <link rel="stylesheet" href="404.css?v=2026-11-05">
+  <link rel="stylesheet" href="style.css?v=2026-12-18-compact-header">
+  <link rel="stylesheet" href="404.css?v=2026-12-18-compact-header">
   <script defer src="js/press-feedback.js?v=2026-11-26-text"></script>
 </head>
 <body class="not-found-page">
-  <header class="site-header">
-    <div class="hero">
-      <div class="hero-topbar">
-        <div class="hero-eyebrow">Headsquare × Hanako × Envidual</div>
-        <div class="context-actions not-found-header-spacers" aria-hidden="true">
-          <div class="season-picker">
-            <button class="secondary-button secondary-button--dropdown secondary-button--with-icon" type="button" tabindex="-1">
-              <span class="season-picker-trophy">
-                <svg viewBox="0 0 28 32" focusable="false">
-                  <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"></path>
-                  <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"></path>
-                  <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"></path>
-                </svg>
-              </span>
-              <span>So26</span>
-            </button>
-          </div>
-          <button class="primary-button auth-button not-found-header-spacer" type="button" tabindex="-1">
-            <svg viewBox="0 0 24 24" focusable="false"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7 8a7 7 0 0 0-14 0"></path></svg>
-            <span>Login</span>
-          </button>
-        </div>
-      </div>
-      <div class="hero-title-row">
-        <h1><a class="hero-home-button" href="./" aria-label="Zur Startseite">Padel<em>Liga</em></a></h1>
-      </div>
-    </div>
+  <header class="site-app-bar site-app-bar--compact">
+    <a class="app-bar-logo" href="./" aria-label="PadelLiga – Startseite">
+      <span class="app-bar-wordmark">Padel<em>Liga</em></span>
+    </a>
+    <a class="secondary-button secondary-button--with-icon" href="./">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+      Zur Startseite
+    </a>
   </header>
 
   <main class="not-found-main">
     <section class="widget not-found-card" aria-labelledby="not-found-title">
       <div class="not-found-copy">
         <div class="eyebrow">Fehler 404</div>
-        <h2 id="not-found-title">
+        <h1 class="page-title" id="not-found-title">
           <span class="not-found-title-line">Diese Seite</span>
           <span class="not-found-title-line">ist im Aus.</span>
-        </h2>
+        </h1>
         <p>Die aufgerufene Adresse gibt es nicht oder sie ist nicht mehr im Spiel.</p>
-        <div class="not-found-actions">
-          <a class="primary-button" href="./">Zur Startseite</a>
-          <button class="secondary-button" id="not-found-back" type="button">Eine Seite zurück</button>
-        </div>
+        <button class="secondary-button" id="not-found-back" type="button" hidden>Eine Seite zurück</button>
       </div>
 
       <div class="not-found-visual" aria-hidden="true">
@@ -142,8 +120,10 @@
   <script>
     (function () {
       var back = document.getElementById('not-found-back');
-      if (window.history.length <= 1) back.hidden = true;
-      else back.addEventListener('click', function () { window.history.back(); });
+      if (window.history.length > 1) {
+        back.hidden = false;
+        back.addEventListener('click', function () { window.history.back(); });
+      }
 
       var theme = document.querySelector('meta[name="theme-color"]');
       var updateTheme = function () {

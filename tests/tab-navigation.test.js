@@ -49,7 +49,7 @@ function navigation() {
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'data/seasons.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'js/season-routing.js'), 'utf8'), context);
-  vm.runInContext(app.slice(app.indexOf('function rememberSectionHistory()'), app.indexOf('async function openLiveTicker(')), context);
+  vm.runInContext(app.slice(app.indexOf('function rememberSectionHistory('), app.indexOf('async function openLiveTicker(')), context);
   vm.runInContext(app.slice(app.indexOf('function pushPlayerProfileHistory('), app.indexOf('function rememberPlayerProfileHistoryEntry(')), context);
   return { context, window, sections, links, entries };
 }
@@ -94,6 +94,32 @@ test('unavailable sections do not change the URL or history', () => {
   context.nav('infos');
   assert.equal(window.location.pathname, '/rechner/');
   assert.equal(entries.length, 1);
+});
+
+test('opening the PadelPost archive scrolls to the archive after rendering Infos', () => {
+  const { context, window, sections, entries } = navigation();
+  context.selectedSeason.id = '2026-sommer';
+  const infosClasses = sections.find(section => section.id === 'infos').classList;
+  const activate = infosClasses.add;
+  infosClasses.add = name => {
+    activate(name);
+    window.scrollY = 0;
+  };
+  const getElementById = context.document.getElementById;
+  let archive;
+  let scrolled = false;
+  context.document.getElementById = id => id === 'artikel' ? archive : getElementById(id);
+  context.renderActiveSection = () => {
+    archive = { classList: { contains: () => false }, scrollIntoView: () => { scrolled = true; } };
+  };
+  vm.runInContext(app.slice(app.indexOf('function revealSearchTarget()'), app.indexOf('window.PadelLigaRevealSearchTarget =')), context);
+
+  context.nav('infos', null, { hash: '#artikel' });
+
+  assert.equal(window.location.href, 'https://padelliga.envidual.com/so26/infos/#artikel');
+  assert.equal(scrolled, true);
+  assert.equal(entries.length, 2);
+  assert.equal(entries[0].state.sectionScrollY, 430);
 });
 
 test('desktop selection lists open in available space and the player list expands to the right', () => {

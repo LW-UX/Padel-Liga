@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="../data/favicon.svg?v=2026-11-18-opaque">
   <link rel="apple-touch-icon" href="../apple-touch-icon.png">
   <link rel="mask-icon" href="../data/safari-pinned-tab.svg" color="#d4f53a">
-  <link rel="stylesheet" href="../branding/og-design.css?v=aa66e7b04e">
+  <link rel="stylesheet" href="../branding/og-design.css?v=4e25d5ca7b">
   <script>
     // Die gespeicherte Designauswahl greift vor dem ersten Zeichnen.
     (function () {
@@ -35,56 +35,44 @@
       } catch (error) { /* Ohne Speicher bleibt das veroeffentlichte Branding. */ }
     })();
   </script>
-  <link rel="stylesheet" href="../style.css?v=2026-12-16-threshold-inline">
-  <link rel="stylesheet" href="../status.css?v=2026-12-18-tooltip">
+  <link rel="stylesheet" href="../style.css?v=2026-12-18-status-wortmarke">
+  <link rel="stylesheet" href="../status.css?v=2026-12-18-status-pruefzeit">
   <script defer src="../js/press-feedback.js?v=2026-11-26-text"></script>
   <script defer src="../data/supabase-config.js"></script>
-  <script defer src="../js/service-status.js?v=2026-12-18-tooltip"></script>
+  <script defer src="../js/service-status.js?v=2026-12-18-status-tooltip-puls"></script>
 </head>
 <body class="status-page">
-  <header class="site-header">
-    <div class="hero">
-      <div class="hero-topbar">
-        <div class="hero-eyebrow">Headsquare × Hanako × Envidual</div>
-        <!-- Unsichtbar: hält die Leiste so hoch wie auf den übrigen Seiten, damit der Titel nicht springt. -->
-        <div class="context-actions status-header-spacer" aria-hidden="true">
-          <span class="secondary-button">Status</span>
-        </div>
-      </div>
-      <div class="hero-title-row">
-        <h1><a class="hero-home-button" href="../" aria-label="Zur Startseite">Padel<em>Liga</em></a></h1>
-      </div>
-    </div>
+  <header class="site-app-bar site-app-bar--compact">
+    <span class="app-bar-logo">
+      <span class="app-bar-wordmark">Padel<em>Status</em></span>
+    </span>
+    <a class="primary-button" href="../">Zur Startseite</a>
   </header>
 
-  <!-- Unsichtbar: hält den Inhalt an derselben Stelle wie auf den übrigen Seiten. -->
-  <div class="site-nav status-nav-spacer" aria-hidden="true" inert>
-    <a data-section="status">Status</a>
-  </div>
-
   <main class="status-main">
-    <section class="status-summary widget" aria-live="polite" aria-labelledby="status-title">
-      <span class="status-summary-dot" data-status-summary-dot aria-hidden="true"></span>
+    <section class="status-summary widget" data-status-state="loading" aria-live="polite" aria-labelledby="status-title">
+      <span class="status-summary-dot" aria-hidden="true"></span>
       <div class="status-summary-copy">
-        <div class="eyebrow">Status</div>
-        <h2 id="status-title" data-status-summary>Status wird geladen …</h2>
-        <p class="hint" data-status-updated></p>
+        <h1 class="status-summary-title" id="status-title" data-status-summary>Status wird geladen …</h1>
+        <p class="hint status-service-checked" data-status-updated></p>
       </div>
     </section>
 
     <section class="widget-group" aria-labelledby="status-services-title">
-      <div class="sh">
-        <h2 id="status-services-title">Dienste</h2>
+      <div class="sh status-services-heading">
+        <div class="sh-title-with-help">
+          <h2 id="status-services-title">Dienste</h2>
+          <button class="help-icon status-service-help" id="status-measurement-button" type="button" aria-label="So wird gemessen">?</button>
+        </div>
         <div class="sh-meta"><span class="status-range-long">Letzte 90 Tage</span><span class="status-range-short">Letzte 30 Tage</span></div>
+        <div class="status-tooltip" id="status-measurement-tooltip" role="tooltip" hidden>
+          <p class="help-block"><strong>So wird gemessen</strong>Die Dienste werden geprüft, wenn sie auf der Seite ohnehin gebraucht werden, und zusätzlich jeden Tag um 7, 11 und 15 Uhr.</p>
+          <p class="help-block">Eine Störung beginnt mit der ersten fehlgeschlagenen Prüfung und endet mit der ersten erfolgreichen. Beginn und Ende sind deshalb nur so genau wie die Prüfungen. Die Verfügbarkeit ist der Anteil der beobachteten Zeit ohne Störung.</p>
+        </div>
       </div>
       <div class="widget status-services" data-status-services>
         <p class="hint status-loading">Status wird geladen …</p>
       </div>
-    </section>
-
-    <section class="status-notes" aria-labelledby="status-notes-title">
-      <h3 id="status-notes-title">So wird gemessen</h3>
-      <p class="hint">Die Dienste werden geprüft, wenn sie auf der Seite ohnehin gebraucht werden, und zusätzlich jeden Tag um 7, 11 und 15 Uhr. Eine Störung beginnt mit der ersten fehlgeschlagenen Prüfung und endet mit der ersten erfolgreichen. Beginn und Ende sind deshalb nur so genau wie die Prüfungen. Die Verfügbarkeit ist der Anteil der beobachteten Zeit ohne Störung.</p>
     </section>
   </main>
 
@@ -97,7 +85,7 @@
       <span class="site-footer-service site-footer-credit"><span>Ein Service des</span> <strong>HANAKO-LEBEN-SQUADS</strong></span>
     </p>
     <p class="site-footer-links">
-      <a class="text-link" href="../">Zur Startseite</a>
+      <a class="text-link" href="../">Startseite</a>
       <a class="text-link" href="https://www.envidual.com/impressum" target="_blank" rel="noopener" aria-label="Impressum von Envidual (öffnet in einem neuen Tab)">
         Impressum
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 5h6v6m0-6-9 9m0-9H5v14h14v-5"/></svg>

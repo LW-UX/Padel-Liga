@@ -1,35 +1,73 @@
-/* Öffentliche Statusseite. Farben und Größen kommen aus dem Branding. */
-.status-page .hero-home-button { text-decoration: none; }
-.status-header-spacer { visibility: hidden; pointer-events: none; }
-.status-nav-spacer { position: static; visibility: hidden; pointer-events: none; }
-@media (max-width: 768px) {
-  .status-header-spacer { display: none; }
-}
+.status-page .site-app-bar--compact { margin-bottom: clamp(0.65rem, 1.5vw, 1rem); }
 
 .status-main {
   display: grid;
   gap: var(--section-gap);
   align-content: start;
 }
-
-/* Gesamtzustand */
-.status-summary {
-  display: flex;
+.status-summary.widget {
+  --summary-color: var(--muted);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 1rem;
+  gap: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-color: color-mix(in srgb, var(--summary-color) 25%, var(--border));
+  background: color-mix(in srgb, var(--summary-color) 8%, var(--surface));
 }
+.status-summary[data-status-state="ok"] { --summary-color: var(--positiv); }
+.status-summary[data-status-state="minor"] { --summary-color: var(--gold); }
+.status-summary[data-status-state="major"] { --summary-color: var(--negativ); }
+
+.status-summary-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.85rem;
+}
+.status-summary .status-summary-title {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: clamp(var(--text-base), 2vw, 1.18rem);
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.3;
+  text-transform: none;
+}
+.status-summary .hint {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  max-width: 34ch;
+  text-align: right;
+}
+.status-summary .hint:empty { display: none; }
+
 .status-summary-dot {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--border);
+  display: grid;
+  width: 2rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--summary-color) 45%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--summary-color) 12%, transparent);
 }
-.status-summary-dot--ok { background: var(--positiv); }
-.status-summary-dot--minor { background: var(--gold); }
-.status-summary-dot--major { background: var(--negativ); }
+.status-summary-dot::after {
+  width: 0.55rem;
+  aspect-ratio: 1;
+  border-radius: var(--radius-full);
+  background: var(--summary-color);
+  content: '';
+}
+@media (prefers-reduced-motion: no-preference) {
+  .status-summary:not([data-status-state="loading"]) .status-summary-dot::after {
+    animation: live-pulse 1.15s ease-in-out infinite;
+  }
+}
 
 /* Ein Dienst je Zeile */
+.status-services-heading { position: relative; }
 .status-services { display: grid; }
 .status-loading { padding: 1rem 0; }
 .status-service {
@@ -74,22 +112,8 @@
 }
 .status-service-checked {
   margin: 0;
+  font-size: var(--text-xs);
 }
-/* Zusatzinfos nur bei Abweichung: Hinweiskasten in der Farbe des Statuschips. */
-.status-service-facts {
-  --facts-color: var(--border);
-  margin: 0;
-  padding: 0.45rem 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--facts-color) 50%, transparent);
-  border-radius: var(--container-radius-xs);
-  background: color-mix(in srgb, var(--facts-color) 8%, transparent);
-  color: var(--text);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-.status-service-facts strong { font-weight: 600; }
-.status-service-facts--outage { --facts-color: var(--negativ); }
-.status-service-facts--degraded { --facts-color: var(--gold); }
 .status-chip {
   flex: none;
   padding: 0.25rem 0.6rem;
@@ -171,9 +195,8 @@
 .status-bar-day--ok { background: var(--positiv); }
 .status-bar-day--minor { background: var(--gold); }
 .status-bar-day--major { background: var(--negativ); }
-.status-bar-day.is-selected { outline: 2px solid var(--text); outline-offset: 1px; }
-@media (hover: hover) {
-  .status-bar-day:hover { opacity: 0.7; }
+.status-bar-day.is-selected {
+  box-shadow: inset 0 0 0 1px var(--text);
 }
 
 .status-bar-legend {
@@ -187,6 +210,8 @@
 
 .status-range-short { display: none; }
 @media (max-width: 768px) {
+  .status-summary-copy { display: grid; }
+  .status-summary .hint { text-align: start; }
   .status-service-status {
     flex-direction: column;
     align-items: flex-end;
@@ -197,7 +222,3 @@
   .status-bar .status-bar-day:nth-child(-n+60) { display: none; }
   .status-bar { gap: 3px; }
 }
-
-.status-notes { display: grid; gap: 0.5rem; max-width: 46rem; }
-.status-notes h3 { margin-bottom: 0.25rem; }
-.status-notes .hint { margin: 0; line-height: 1.55; }

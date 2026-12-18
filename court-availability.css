@@ -120,13 +120,20 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
 @media (max-width: 768px) {
   #court-availability-dialog { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; }
   #court-availability-dialog .court-dialog-card { height: 100%; max-height: 100dvh; overflow-y: auto; padding: 20px 12px; }
+  #court-availability-dialog header { padding-right: 0; }
+  #court-availability-dialog header .eyebrow { padding-right: 36px; }
+  #court-availability-dialog h2 { font-size: min(var(--text-heading), 8vw); }
+  .court-title-separator { display: none; }
+  .court-title-subtitle { display: block; }
   .court-grid-stage { flex: none; }
   .court-grid-wrap { height: auto; max-height: none; overflow-x: auto; overflow-y: hidden; }
   .court-grid th:first-child { width: 48px; min-width: 48px; max-width: 48px; }
   .court-name-full { display: none; }
   .court-name-short { display: inline; }
   .court-controls { align-items: flex-start; }
-  .court-date-controls { grid-template-columns: 40px 4.6rem 10.5rem 40px; }
+  .court-date-controls { grid-template-columns: 40px 4.6rem minmax(0, 8rem) 40px; max-width: 100%; }
+  .court-date-controls input { width: 100%; }
+  .court-date-controls [data-court-day="1"] { margin-left: 0; }
   .court-date-controls [data-court-booking-show] { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
 }
 
@@ -138,8 +145,14 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
 .court-legend-item[hidden] { display: none; }
 
 .court-outlook-health { margin: 0; }
-.court-backup-health { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-  gap: 0.25rem 1rem; margin: 0; border-color: var(--gold); }
+.court-backup-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+.court-backup-health > .text-link { margin-top: 0; }
 .court-backup-health[hidden] { display: none; }
 .court-plan-proposal { display: flex; min-width: 0; }
 .court-plan-proposal > button { white-space: normal; }

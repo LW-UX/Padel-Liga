@@ -3806,7 +3806,8 @@ document.addEventListener('click', event => {
       window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       return;
     }
-    nav(navControl.dataset.navTarget || navControl.dataset.section, navControl.matches('nav [data-section]') ? navControl : null);
+    nav(navControl.dataset.navTarget || navControl.dataset.section,
+      navControl.matches('nav [data-section]') ? navControl : null, { hash: navControl.hash });
     return;
   }
 
@@ -3864,16 +3865,16 @@ document.addEventListener('click', event => {
     return;
   }
 
-  const homeArticleControl = event.target.closest('[data-expand-home-article]');
-  if (homeArticleControl) {
-    document.getElementById('home-article-preview').classList.add('expanded');
-    homeArticleControl.hidden = true;
-    return;
-  }
-
-  const infoArticleControl = event.target.closest('[data-expand-info-article]');
-  if (infoArticleControl) {
-    expandInfoArticle(Number(infoArticleControl.dataset.expandInfoArticle));
+  const articleControl = event.target.closest('[data-toggle-article]');
+  if (articleControl) {
+    const expanded = articleControl.getAttribute('aria-expanded') === 'false';
+    const body = setArticleExpanded(articleControl, expanded);
+    if (expanded) {
+      body.focus({ preventScroll: true });
+    } else {
+      const card = articleControl.closest('.info-anchor') || body.parentElement;
+      card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
     return;
   }
 
@@ -4277,9 +4278,9 @@ function renderActiveSection() {
   syncInfoMenu();
 }
 
-function rememberSectionHistory() {
+function rememberSectionHistory(scrollY = window.scrollY) {
   const state = window.history.state || {};
-  window.history.replaceState({ ...state, sectionScrollY: window.scrollY }, '', window.location.href);
+  window.history.replaceState({ ...state, sectionScrollY: scrollY }, '', window.location.href);
 }
 
 function updateSectionLinks() {
@@ -4299,7 +4300,7 @@ function syncSectionWithHistory() {
   }
 }
 
-function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
+function nav(id, el, { updateUrl = true, replaceHistory = false, hash = '' } = {}) {
   const target = document.getElementById(id);
   if (!target || target.hidden) return;
   const previousSection = document.querySelector('main > .section.active')?.id;
@@ -4307,6 +4308,7 @@ function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
   if (updateUrl && leavesDetail && previousSection === id) return;
   // Vor dem Umschalten messen: Ein noch nicht gerenderter Bereich verkürzt die Seite kurzzeitig.
   const navigationPinned = isNavigationPinned();
+  const previousScrollY = window.scrollY;
   const panelContext = getPlayerProfilePanelContext()?.id;
   const keepsPanelContext = (panelContext === 'ranking' && id === 'rangliste')
     || (panelContext === 'all-time-ranking' && id === 'verlauf');
@@ -4328,8 +4330,9 @@ function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
   });
   if (updateUrl && appReady && !isDetailEmbed && Object.hasOwn(window.PadelSeasonRouting.SECTION_PATHS, id)) {
     const url = window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, id, { preserveSearch: true, preserveHash: id === 'infos' });
+    if (hash) url.hash = hash;
     window.PadelSeasonRouting.ensureDocumentBase(url);
-    rememberSectionHistory();
+    rememberSectionHistory(previousScrollY);
     const method = previousSection === id || leavesDetail || replaceHistory ? 'replaceState' : 'pushState';
     // Aus dem Menü geöffnete Bereiche merken sich den Rückweg, damit Zurück-Wischen den Eintrag wieder verlässt.
     const menuReturn = method === 'pushState' && previousSection === 'menu';
@@ -4337,7 +4340,8 @@ function nav(id, el, { updateUrl = true, replaceHistory = false } = {}) {
   }
   renderActiveSection();
   if (id === 'start' && previousSection !== id) window.PadelHomeMatchday?.refreshHallCodes();
-  if (navigationPinned || id === 'detail-view') scrollToTopInstantly();
+  if (hash) revealSearchTarget();
+  else if (navigationPinned || id === 'detail-view') scrollToTopInstantly();
 }
 
 async function openLiveTicker(matchId, options = {}) {
@@ -5733,15 +5737,44 @@ function renderArticleNewspaperHeader(article) {
   </header>`;
 }
 
-function renderArticleCard(article, { newspaper = true } = {}) {
+const articleMatchLinkPattern = /\[([^\]]+)\]\(partie:([A-Za-z0-9_-]+)\)/g;
+
+function renderArticleExcerpt(blocks) {
+  const text = blocks.map(block => block.text).join(' ');
+  return escapeHtml(text.replace(articleMatchLinkPattern, '$1'));
+}
+
+function renderHomeArticleArchiveLink() {
+  const archiveUrl = window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, 'infos');
+  archiveUrl.hash = 'artikel';
+  return `<a class="text-link article-archive-link" href="${escapeHtml(archiveUrl.href)}" data-nav-target="infos">Zum PadelPost-Archiv</a>`;
+}
+
+function renderArticleCard(article, { newspaper = true, bodyId, footerLink = '' } = {}) {
+  const preview = bodyId && article.body?.length;
+  const bodyAttributes = preview ? ` id="${escapeHtml(bodyId)}" tabindex="-1" hidden` : '';
   return `<article class="article-card${newspaper ? ' article-newspaper' : ''}">
     ${newspaper
       ? renderArticleNewspaperHeader(article)
       : article.meta ? renderArticleMeta(article.meta) : ''}
     <h2>${article.title}</h2>
     ${newspaper ? '<div class="article-newspaper-publisher">United we Padel</div>' : ''}
-    ${article.body ? `<div class="article-body">${article.body.map(renderArticleBlock).join('')}</div>` : ''}
+    ${preview ? `<p class="article-excerpt">${renderArticleExcerpt(article.body)}</p>` : ''}
+    ${article.body ? `<div class="article-body"${bodyAttributes}>${article.body.map(renderArticleBlock).join('')}</div>` : ''}
+    ${preview ? `<footer class="heading-row heading-row--between article-actions">
+      <button class="text-link" type="button" data-toggle-article aria-controls="${escapeHtml(bodyId)}" aria-expanded="false">Weiterlesen</button>
+      ${footerLink}
+    </footer>` : ''}
   </article>`;
+}
+
+function setArticleExpanded(control, expanded) {
+  const body = document.getElementById(control.getAttribute('aria-controls'));
+  body.hidden = !expanded;
+  body.parentElement.querySelector('.article-excerpt').hidden = expanded;
+  control.setAttribute('aria-expanded', String(expanded));
+  control.textContent = expanded ? 'Einklappen' : 'Weiterlesen';
+  return body;
 }
 
 function escapeRegExp(value) {
@@ -5772,7 +5805,7 @@ function linkArticlePlayerNames(html) {
 
 // Redaktionelle Partie-Links im Fließtext: [Linktext](partie:<match-id>).
 function linkArticleMatches(html) {
-  return String(html).replace(/\[([^\]]+)\]\(partie:([A-Za-z0-9_-]+)\)/g, (match, label, matchId) => {
+  return String(html).replace(articleMatchLinkPattern, (match, label, matchId) => {
     const id = escapeHtml(matchId);
     const attributes = window.PadelLiveTicker?.hasHistory(matchId)
       ? `data-live-open-match="${id}" aria-label="Spielverlauf öffnen: ${escapeHtml(label)}"`
@@ -6141,13 +6174,9 @@ function renderHome() {
   const homeArticle = document.getElementById('home-articles');
   homeArticle.closest('.widget-articles').hidden = !article;
   updateHomeArticleLayout(Boolean(article));
-  homeArticle.innerHTML = article ? `
-    <div class="home-article-preview" id="home-article-preview">${renderArticleCard(article)}</div>
-    <div class="home-article-actions">
-      <button class="text-link article-readmore" type="button" data-expand-home-article>Weiterlesen</button>
-      <button class="text-link article-archive-link" type="button" data-nav-target="infos">Zum PadelPost-Archiv</button>
-    </div>
-  ` : '';
+  homeArticle.innerHTML = article ? renderArticleCard(article, {
+    bodyId: 'home-article-body', footerLink: renderHomeArticleArchiveLink()
+  }) : '';
 
   const finalFourCta = document.getElementById('home-final-four-cta');
   const finalFourLink = document.getElementById('home-final-four-link');
@@ -7085,18 +7114,11 @@ function renderInfoSection(section, id) {
   </div>`;
 }
 
-function renderInfoArticle(article, index) {
-  return `<article class="info-anchor" id="artikel-${article.spieltag}">
-    <div class="info-article-preview" id="info-article-preview-${index}">
-      ${renderArticleCard(article)}
-    </div>
-    <button class="text-link info-article-readmore" id="info-article-readmore-${index}" data-expand-info-article="${index}">Weiterlesen</button>
-  </article>`;
-}
-
-function expandInfoArticle(index) {
-  document.getElementById(`info-article-preview-${index}`).classList.add('expanded');
-  document.getElementById(`info-article-readmore-${index}`).style.display = 'none';
+function renderInfoArticle(article) {
+  const id = `artikel-${article.spieltag}`;
+  return `<div class="info-anchor" id="${escapeHtml(id)}">
+    ${renderArticleCard(article, { bodyId: `${id}-body` })}
+  </div>`;
 }
 
 function revealSearchTarget() {
@@ -7142,11 +7164,12 @@ function revealSearchTarget() {
     document.getElementById(fragment)?.scrollIntoView({ block: 'start' });
     return;
   }
-  if (url.searchParams.get('artikelLesen') !== '1') return;
-  const index = (PADEL_DATA.articles || []).findIndex(article => `artikel-${article.spieltag}` === fragment);
-  if (index < 0) return;
-  expandInfoArticle(index);
-  document.getElementById(fragment)?.scrollIntoView({ block: 'start' });
+  if (url.searchParams.get('artikelLesen') !== '1' || !fragment.startsWith('artikel-')) return;
+  const article = document.getElementById(fragment);
+  const articleControl = article?.querySelector('[data-toggle-article]');
+  if (!articleControl) return;
+  setArticleExpanded(articleControl, true);
+  article.scrollIntoView({ block: 'start' });
 }
 window.PadelLigaRevealSearchTarget = revealSearchTarget;
 window.addEventListener('hashchange', revealSearchTarget);

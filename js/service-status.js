@@ -270,8 +270,8 @@
 
   // ── Darstellung ──
   var container = document.querySelector('[data-status-services]');
+  var summaryPanel = document.querySelector('[data-status-state]');
   var summaryText = document.querySelector('[data-status-summary]');
-  var summaryDot = document.querySelector('[data-status-summary-dot]');
   var updated = document.querySelector('[data-status-updated]');
   if (!container) return;
 
@@ -337,6 +337,10 @@
     var tooltip = createTooltip('status-help-' + meta.id);
     tooltip.appendChild(element('p', 'help-block', meta.description));
     head.appendChild(tooltip);
+    bindHelpTooltip(button, tooltip);
+  }
+
+  function bindHelpTooltip(button, tooltip) {
     button.addEventListener('pointerenter', function (event) {
       if (event.pointerType === 'mouse') showTooltip(tooltip, button, button, false);
     });
@@ -348,7 +352,7 @@
       else showTooltip(tooltip, button, button, true);
     });
     button.addEventListener('blur', function () { closeTooltip(tooltip); });
-    dismissOnLeave(head, tooltip);
+    dismissOnLeave(tooltip.parentElement, tooltip);
   }
 
   function describePeriod(period, date) {
@@ -495,11 +499,11 @@
       category: null, checkedAt: data && data.generatedAt };
     var result = summary(services, unreachable);
     summaryText.textContent = result.text;
-    summaryDot.className = 'status-summary-dot status-summary-dot--' + result.state;
+    summaryPanel.dataset.statusState = result.state;
     updated.textContent = unreachable ? 'Die Statusabfrage hat nicht geantwortet. Neuer Versuch in einer Minute.'
       : 'Aktualisiert ' + formatMoment(new Date(now).toISOString(), now);
 
-    closeTooltip();
+    if (activeTooltip && container.contains(activeTooltip.trigger)) closeTooltip();
     container.textContent = '';
     SERVICES.forEach(function (meta) {
       var service = meta.id === 'supabase' ? supabase : byId[meta.id] || { id: meta.id, state: 'unknown' };
@@ -539,6 +543,7 @@
     });
   }
 
+  bindHelpTooltip(document.getElementById('status-measurement-button'), document.getElementById('status-measurement-tooltip'));
   load();
   window.setInterval(function () { if (document.visibilityState === 'visible') load(); }, 60000);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') load(); });

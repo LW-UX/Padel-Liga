@@ -142,14 +142,13 @@
   }
 
   // Stand der Backup-Zeiten der Claude-Cloud-Aufgabe, in Berliner Zeit.
-  function backupNotice(fetchedAt, now = Date.now()) {
+  function backupStand(fetchedAt, now = Date.now()) {
     const at = new Date(fetchedAt);
     if (!Number.isFinite(at.getTime())) return '';
     const zone = { timeZone: 'Europe/Berlin' };
     const day = value => value.toLocaleDateString('de-DE', { ...zone, day: '2-digit', month: '2-digit' });
     const time = at.toLocaleTimeString('de-DE', { ...zone, hour: '2-digit', minute: '2-digit' });
-    const stand = day(at) === day(new Date(now)) ? `${time} Uhr` : `${day(at)}, ${time} Uhr`;
-    return `Stand ${stand} – Playtomic ist live nicht erreichbar. Platz vor dem Buchen bei Playtomic prüfen.`;
+    return day(at) === day(new Date(now)) ? `Stand ${time} Uhr` : `Stand ${day(at)}, ${time} Uhr`;
   }
 
   function bookingCalendar(date, bookings, failureReason = 'availability_unavailable') {
@@ -221,7 +220,10 @@
   dialog.setAttribute('aria-labelledby', 'court-availability-title');
   dialog.innerHTML = `<div class="dialog-card court-dialog-card">
     <button class="secondary-button modal-close-button" type="button" data-court-close aria-label="Freie Plätze schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
-    <header><div class="eyebrow" data-court-context></div><h2 id="court-availability-title">Lucky Star Padel · Freie Plätze</h2></header>
+    <header>
+      <div class="eyebrow" data-court-context></div>
+      <h2 id="court-availability-title">Lucky Star Padel <span class="court-title-separator">· </span><span class="court-title-subtitle">Freie Plätze</span></h2>
+    </header>
     <div class="court-controls">
       <div class="court-date-controls"><button class="secondary-button detail-view-step" type="button" data-court-day="-1" aria-label="Vorheriger Tag"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"></path></svg></button>
         <label><span data-court-weekday aria-hidden="true">Wochentag</span><input type="date" data-court-date aria-label="Datum" required></label>
@@ -236,8 +238,8 @@
       </div>
     </div>
     <div class="court-access-health court-outlook-health" data-court-outlook-health role="status" aria-live="polite" hidden></div>
-    <div class="court-access-health court-backup-health" data-court-backup role="status" aria-live="polite" hidden>
-      <span data-court-backup-text></span>
+    <div class="status-service-facts status-service-facts--degraded court-backup-health" data-court-backup role="status" aria-live="polite" hidden>
+      <span><strong data-court-backup-stand></strong> – Playtomic ist live nicht erreichbar. Platz vor dem Buchen bei Playtomic prüfen.</span>
       <a class="text-link" href="https://playtomic.com/clubs/lucky-star-padel" target="_blank" rel="noopener noreferrer">Playtomic öffnen</a>
     </div>
     <div class="court-grid-stage">
@@ -560,9 +562,9 @@
     const unavailable = Boolean(data?.availabilityUnavailable);
     dialog.querySelector('[data-court-outage]').hidden = !unavailable;
     dialog.querySelector('[data-court-outage-reason]').textContent = unavailable ? availabilityFailureMessage(data.failureReason) : '';
-    const backupText = !unavailable && data?.backup?.fetchedAt ? backupNotice(data.backup.fetchedAt) : '';
-    dialog.querySelector('[data-court-backup]').hidden = !backupText;
-    dialog.querySelector('[data-court-backup-text]').textContent = backupText;
+    const stand = !unavailable && data?.backup?.fetchedAt ? backupStand(data.backup.fetchedAt) : '';
+    dialog.querySelector('[data-court-backup]').hidden = !stand;
+    dialog.querySelector('[data-court-backup-stand]').textContent = stand;
     dialog.querySelector('[data-court-free-legend]').hidden = unavailable;
     dialog.querySelector('[data-court-unavailable-label]').textContent = unavailable ? 'Nicht prüfbar' : 'Belegt';
     dialog.querySelector('.court-legend-swatch.is-unavailable').classList.toggle('is-unknown', unavailable);

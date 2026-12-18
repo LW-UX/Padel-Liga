@@ -38,7 +38,10 @@ test('404 assets resolve at the site root for GitHub Pages, custom domains and l
 });
 
 test('404 page offers recovery, branding and no application bootstrap', () => {
-  assert.match(html, /<a class="primary-button" href="\.\/">Zur Startseite<\/a>/);
+  const header = html.match(/<header\b[^>]*>([\s\S]*?)<\/header>/)?.[1];
+  assert.ok(header);
+  assert.match(header, /<a class="app-bar-logo" href="\.\/"/);
+  assert.match(header, /<a class="secondary-button secondary-button--with-icon" href="\.\/">[\s\S]*?Zur Startseite\s*<\/a>/);
   assert.match(html, /<button class="secondary-button" id="not-found-back"/);
   assert.match(html, /branding\/og-design\.css\?v=/);
   assert.doesNotMatch(html, /js\/(app|account|tipp-page)\.js/);

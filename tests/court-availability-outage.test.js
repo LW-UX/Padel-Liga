@@ -300,13 +300,13 @@ test('Backup-Datei von GitHub liefert bei gestörter Live-Abfrage auswählbare Z
   assert.doesNotMatch(grid.innerHTML, /is-unknown/);
   assert.equal(element('[data-court-outage]').hidden, true);
   assert.equal(element('[data-court-backup]').hidden, false);
-  assert.match(element('[data-court-backup-text]').textContent, /^Stand 01\.12\., 09:10 Uhr – Playtomic ist live nicht erreichbar\. Platz vor dem Buchen bei Playtomic prüfen\.$/);
+  assert.equal(element('[data-court-backup-stand]').textContent, 'Stand 01.12., 09:10 Uhr');
 
   context.fetch = async () => Response.json({ date, opening: { from: '07:00', until: '24:00' },
     courts: [{ id: 'hall', name: 'Halle', location: 'indoor' }], slots: [] });
   await api.load(true);
   assert.equal(element('[data-court-backup]').hidden, true, 'Live-Daten zeigen keinen Backup-Hinweis');
-  assert.equal(element('[data-court-backup-text]').textContent, '');
+  assert.equal(element('[data-court-backup-stand]').textContent, '');
 });
 
 test('abgelaufene Backup-Datei führt zur Ausfallanzeige', async () => {
