@@ -4275,6 +4275,7 @@ function renderActiveSection() {
   const id = document.querySelector('main > .section.active')?.id;
   ensureSectionRendered(id);
   if (appReady && id === 'verlauf') initChart();
+  if (id === 'start' || id === 'infos') scheduleArticleExcerptFit();
   syncInfoMenu();
 }
 
@@ -5738,11 +5739,57 @@ function renderArticleNewspaperHeader(article) {
 }
 
 const articleMatchLinkPattern = /\[([^\]]+)\]\(partie:([A-Za-z0-9_-]+)\)/g;
+const articleExcerptSources = new WeakMap();
+let articleExcerptFrame = 0;
 
 function renderArticleExcerpt(blocks) {
   const text = blocks.map(block => block.text).join(' ');
   return escapeHtml(text.replace(articleMatchLinkPattern, '$1'));
 }
+
+function fitArticleExcerpt(excerpt) {
+  if (!excerpt.clientWidth) return;
+  if (!articleExcerptSources.has(excerpt)) {
+    const text = excerpt.textContent.replace(/\s+/g, ' ').trim();
+    articleExcerptSources.set(excerpt, window.PadelNameWrap?.protect(text) ?? text);
+  }
+  const text = articleExcerptSources.get(excerpt);
+  excerpt.textContent = text;
+  const height = excerpt.clientHeight;
+  if (excerpt.scrollHeight <= height) return;
+
+  const characters = Array.from(text);
+  const suffix = '\u00a0…';
+  const truncate = end => characters.slice(0, end).join('').trimEnd();
+  let first = 0;
+  let last = characters.length - 1;
+  while (first < last) {
+    const end = Math.ceil((first + last) / 2);
+    excerpt.textContent = truncate(end) + suffix;
+    if (excerpt.scrollHeight <= height) first = end;
+    else last = end - 1;
+  }
+
+  const fitted = truncate(first);
+  const boundary = fitted.lastIndexOf(' ');
+  if (boundary > 0 && characters[first] !== ' ' && characters[first - 1] !== ' ') {
+    excerpt.textContent = fitted.slice(0, boundary) + suffix;
+    if (excerpt.clientHeight === height && excerpt.scrollHeight <= height) return;
+  }
+  excerpt.textContent = fitted + suffix;
+}
+
+function scheduleArticleExcerptFit() {
+  if (articleExcerptFrame) return;
+  articleExcerptFrame = requestAnimationFrame(() => {
+    articleExcerptFrame = 0;
+    document.querySelectorAll('main > .section.active .article-excerpt:not([hidden])').forEach(fitArticleExcerpt);
+  });
+}
+
+window.addEventListener('resize', scheduleArticleExcerptFit);
+window.addEventListener('padel:branding-change', scheduleArticleExcerptFit);
+document.fonts?.addEventListener('loadingdone', scheduleArticleExcerptFit);
 
 function renderHomeArticleArchiveLink() {
   const archiveUrl = window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, 'infos');
@@ -5750,19 +5797,19 @@ function renderHomeArticleArchiveLink() {
   return `<a class="text-link article-archive-link" href="${escapeHtml(archiveUrl.href)}" data-nav-target="infos">Zum PadelPost-Archiv</a>`;
 }
 
-function renderArticleCard(article, { newspaper = true, bodyId, footerLink = '' } = {}) {
+function renderArticleCard(article, { newspaper = true, bodyId, footerLink = '', expanded = false } = {}) {
   const preview = bodyId && article.body?.length;
-  const bodyAttributes = preview ? ` id="${escapeHtml(bodyId)}" tabindex="-1" hidden` : '';
+  const bodyAttributes = preview ? ` id="${escapeHtml(bodyId)}" tabindex="-1"${expanded ? '' : ' hidden'}` : '';
   return `<article class="article-card${newspaper ? ' article-newspaper' : ''}">
     ${newspaper
       ? renderArticleNewspaperHeader(article)
       : article.meta ? renderArticleMeta(article.meta) : ''}
     <h2>${article.title}</h2>
     ${newspaper ? '<div class="article-newspaper-publisher">United we Padel</div>' : ''}
-    ${preview ? `<p class="article-excerpt">${renderArticleExcerpt(article.body)}</p>` : ''}
+    ${preview ? `<p class="article-excerpt"${expanded ? ' hidden' : ''}>${renderArticleExcerpt(article.body)}</p>` : ''}
     ${article.body ? `<div class="article-body"${bodyAttributes}>${article.body.map(renderArticleBlock).join('')}</div>` : ''}
     ${preview ? `<footer class="heading-row heading-row--between article-actions">
-      <button class="text-link" type="button" data-toggle-article aria-controls="${escapeHtml(bodyId)}" aria-expanded="false">Weiterlesen</button>
+      <button class="text-link" type="button" data-toggle-article aria-controls="${escapeHtml(bodyId)}" aria-expanded="${expanded}">${expanded ? 'Einklappen' : 'Weiterlesen'}</button>
       ${footerLink}
     </footer>` : ''}
   </article>`;
@@ -5771,7 +5818,9 @@ function renderArticleCard(article, { newspaper = true, bodyId, footerLink = '' 
 function setArticleExpanded(control, expanded) {
   const body = document.getElementById(control.getAttribute('aria-controls'));
   body.hidden = !expanded;
-  body.parentElement.querySelector('.article-excerpt').hidden = expanded;
+  const excerpt = body.parentElement.querySelector('.article-excerpt');
+  excerpt.hidden = expanded;
+  if (!expanded) fitArticleExcerpt(excerpt);
   control.setAttribute('aria-expanded', String(expanded));
   control.textContent = expanded ? 'Einklappen' : 'Weiterlesen';
   return body;
@@ -6175,7 +6224,7 @@ function renderHome() {
   homeArticle.closest('.widget-articles').hidden = !article;
   updateHomeArticleLayout(Boolean(article));
   homeArticle.innerHTML = article ? renderArticleCard(article, {
-    bodyId: 'home-article-body', footerLink: renderHomeArticleArchiveLink()
+    bodyId: 'home-article-body', footerLink: renderHomeArticleArchiveLink(), expanded: !isMobileViewport()
   }) : '';
 
   const finalFourCta = document.getElementById('home-final-four-cta');

@@ -525,6 +525,7 @@ test('an article search link expands its card and leaves its toggle available to
     setAttribute: (name, value) => attributes.set(name, value)
   };
   let scrolled = false;
+  let fittedExcerpt;
   const elements = {
     infos: { classList: { contains: () => true } },
     'artikel-3': {
@@ -537,7 +538,8 @@ test('an article search link expands its card and leaves its toggle available to
   const context = vm.createContext({
     appReady: true, isDetailEmbed: false, URL,
     window: { location: { href: 'https://liga.test/infos/?artikelLesen=1#artikel-3' } },
-    document: { getElementById: id => elements[id] }
+    document: { getElementById: id => elements[id] },
+    fitArticleExcerpt: element => { fittedExcerpt = element; }
   });
   vm.runInContext(`${setExpanded}\n${reveal}\nrevealSearchTarget();`, context);
   assert.equal(scrolled, true);
@@ -549,6 +551,7 @@ test('an article search link expands its card and leaves its toggle available to
   context.setArticleExpanded(control, false);
   assert.equal(body.hidden, true);
   assert.equal(excerpt.hidden, false);
+  assert.equal(fittedExcerpt, excerpt);
   assert.equal(control.textContent, 'Weiterlesen');
   assert.equal(attributes.get('aria-expanded'), 'false');
 });

@@ -2930,9 +2930,7 @@
       font-style: normal;
     }
     .article-card .article-excerpt {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
+      max-block-size: calc(var(--article-excerpt-lines, 3) * 1lh);
       overflow: hidden;
       overflow-wrap: anywhere;
       margin: 1rem 0 0;
@@ -3311,7 +3309,7 @@
     }
     .info-table th { color: var(--dim); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.12em; }
     .info-articles-stack { display: grid; gap: var(--section-gap); }
-    .info-articles-stack .article-excerpt { -webkit-line-clamp: 10; }
+    .info-articles-stack .article-excerpt { --article-excerpt-lines: 10; }
 
     /* ── RANKING TABLE ── */
     .ranking-wrap { overflow-x: auto; overflow-y: hidden; margin-bottom: 0.75rem; }
