@@ -512,6 +512,47 @@ test('info search anchors reveal the matching section without expanding an artic
   }
 });
 
+test('an article search link expands its card and leaves its toggle available to collapse it', () => {
+  const source = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
+  const reveal = source.slice(source.indexOf('function revealSearchTarget()'), source.indexOf('window.PadelLigaRevealSearchTarget ='));
+  const setExpanded = source.slice(source.indexOf('function setArticleExpanded('), source.indexOf('function escapeRegExp('));
+  const excerpt = { hidden: false };
+  const body = { hidden: true, parentElement: { querySelector: () => excerpt } };
+  const attributes = new Map([['aria-controls', 'artikel-3-body'], ['aria-expanded', 'false']]);
+  const control = {
+    textContent: 'Weiterlesen',
+    getAttribute: name => attributes.get(name),
+    setAttribute: (name, value) => attributes.set(name, value)
+  };
+  let scrolled = false;
+  const elements = {
+    infos: { classList: { contains: () => true } },
+    'artikel-3': {
+      classList: { contains: () => false },
+      querySelector: () => control,
+      scrollIntoView: () => { scrolled = true; }
+    },
+    'artikel-3-body': body
+  };
+  const context = vm.createContext({
+    appReady: true, isDetailEmbed: false, URL,
+    window: { location: { href: 'https://liga.test/infos/?artikelLesen=1#artikel-3' } },
+    document: { getElementById: id => elements[id] }
+  });
+  vm.runInContext(`${setExpanded}\n${reveal}\nrevealSearchTarget();`, context);
+  assert.equal(scrolled, true);
+  assert.equal(body.hidden, false);
+  assert.equal(excerpt.hidden, true);
+  assert.equal(control.textContent, 'Einklappen');
+  assert.equal(attributes.get('aria-expanded'), 'true');
+
+  context.setArticleExpanded(control, false);
+  assert.equal(body.hidden, true);
+  assert.equal(excerpt.hidden, false);
+  assert.equal(control.textContent, 'Weiterlesen');
+  assert.equal(attributes.get('aria-expanded'), 'false');
+});
+
 
 test('info subgroup anchors match their search destinations', () => {
   const source = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
