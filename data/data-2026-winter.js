@@ -324,7 +324,7 @@
       body: [
         {
           type: "p",
-          text: "Die Überraschung der vergangenen zwei Wochen lieferte Partie 8. Die Rechnung sah Florian Z. und Lisa S. mit 61 Prozent vorn. Gewonnen haben Martin B. und Christian H. mit 6:2, 6:2."
+          text: "Die Überraschung der vergangenen zwei Wochen lieferte Partie 8. Die Rechnung sah Florian Z. und Lisa S. mit 61 Prozent vorn, gewonnen haben aber Martin B. und Christian H. mit 6:2, 6:2."
         },
         {
           type: "p",

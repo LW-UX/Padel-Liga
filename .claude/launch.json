@@ -62,6 +62,15 @@
         "import functools,http.server as h;h.ThreadingHTTPServer(('127.0.0.1',8783),functools.partial(h.SimpleHTTPRequestHandler,directory='/private/tmp/claude-502/s/715199045892/scratchpad/site')).serve_forever()"
       ],
       "port": 8783
+    },
+    {
+      "name": "padel-liga-tabpress",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-c",
+        "import functools,http.server as h;h.ThreadingHTTPServer(('127.0.0.1',8785),functools.partial(h.SimpleHTTPRequestHandler,directory='/private/tmp/claude-502/s/068421622066/scratchpad/site')).serve_forever()"
+      ],
+      "port": 8785
     }
   ]
 }

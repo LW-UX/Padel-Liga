@@ -1,0 +1,399 @@
+const $ = selector => document.querySelector(selector);
+const video = $('video'), statusText = $('#status'), file = $('#file'), net = $('#net');
+const {names,types} = analysisData;
+let removed = [];
+let events = [], stopped = false, timeline = [];
+const markers = names.map((name,id) => {
+  const marker = document.createElement('button');
+  marker.textContent = name;
+  $('#markers').append(marker);
+  return marker;
+});
+function updateAnchors() {
+  const ready=timeline.some(f=>f.players.length);
+  $('#anchors').hidden = !ready;
+  $('#showControl').hidden = !ready;
+  $('#trackNote').textContent = ready
+    ? 'Bei Erkennungslücken können einzelne Namen fehlen. „Nur Spieler erkennen“ lässt die Schlagliste unverändert.'
+    : 'Noch keine Markierungen. „Nur Spieler erkennen“ lässt die Schlagliste unverändert.';
+  for (const [first,button] of [[0,$('#nearAnchor')],[2,$('#farAnchor')]]) {
+    const reference = timeline.find(frame=>{
+      const a=frame.players.find(p=>p.id===first);
+      const b=frame.players.find(p=>p.id===first+1);
+      return a && b && a.x<480 && b.x>480;
+    });
+    button.disabled = !reference;
+    button.onclick = () => {
+      if (!reference) return;
+      video.pause();
+      $('#showPlayers').checked = true;
+      video.currentTime = reference.time;
+    };
+  }
+}
+function showPlayers() {
+  const layer = $('#markers');
+  layer.hidden = !timeline.length || !$('#showPlayers').checked || $('#start').disabled;
+  if (layer.hidden) return;
+  const t = video.currentTime;
+  const visible = playerTracking.visibleAt(timeline,t);
+  const height = 960*video.videoHeight/video.videoWidth;
+  markers.forEach((marker,id)=>{
+    marker.hidden = !visible[id];
+    if (marker.hidden) return;
+    const {frame,player,x,top} = visible[id];
+    marker.title = player.manual ? 'Korrektur hier zurücknehmen' : 'Zu „'+names[id^1]+'“ wechseln';
+    marker.textContent = names[id]+(player.manual ? ' ✓' : player.inherited ? ' ↪' : player.uncertain ? ' ?' : '');
+    marker.onclick = () => {
+      video.pause();
+      video.currentTime = frame.time;
+      playerTracking.correct(timeline,frame,player,$('#forwardCorrection').checked);
+      updateAnchors();
+      saveProject();
+      showPlayers();
+      markers[player.id].focus({preventScroll:true});
+    };
+    marker.style.left = Math.max(10,Math.min(90,x/9.6))+'%';
+    marker.style.top = Math.max(10,player.top/height*100)+'%';
+  });
+}
+video.onseeked = $('#showPlayers').onchange = showPlayers;
+$('#method').onchange = () => $('#playerHelp').hidden = $('#method').value!=='players';
+const head = $('thead').insertRow();
+for (const name of ['Schlag',...names,'Alle']) {
+  const th = document.createElement('th');
+  th.textContent = name;
+  head.append(th);
+}
+const handRow = $('tbody').insertRow();
+handRow.insertCell().textContent = 'LH';
+const hands = names.map(name=>{
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('aria-label','Linkshänder '+name);
+  handRow.insertCell().append(input);
+  return input;
+});
+handRow.insertCell();
+const rows = [...types,'Gesamt'].map(type=>{
+  const row = $('tbody').insertRow();
+  row.insertCell().textContent = type;
+  return Array.from({length:5},()=>row.insertCell());
+});
+function totals() {
+  const counts = rows.map(()=>Array(5).fill(0));
+  for (const {id,type} of events) {
+    for (const i of [id,4]) {
+      counts[types.indexOf(type)][i]++;
+      counts[types.length][i]++;
+    }
+  }
+  rows.forEach((row,i)=>row.forEach((cell,j)=>cell.textContent=counts[i][j]));
+  $('#save').disabled = !events.length;
+  $('#training').disabled = !events.length && !removed.length;
+  drawWaveform();
+}
+function render(edited) {
+  totals();
+  const list = $('#list');
+  list.replaceChildren();
+  events.sort((a,b) => a.time-b.time);
+  let editedRow;
+  for (const event of [...events].reverse()) {
+    const row = document.createElement('div');
+    const verified = document.createElement('input');
+    function setVerified(value) {
+      event.verified = verified.checked = value;
+      if (value) {
+        event.review = false;
+        row.querySelector('small')?.remove();
+      }
+      saveProject();
+    }
+    const seek = document.createElement('button');
+    seek.textContent = formatSeconds(event.time);
+    seek.onclick = () => { video.pause(); video.currentTime = event.time; };
+    const retime = document.createElement('button');
+    retime.textContent = 'Bildzeit übernehmen';
+    retime.onclick = () => {
+      video.pause();
+      if (event.time === video.currentTime) return;
+      event.time = video.currentTime;
+      setVerified(true);
+      render(event);
+    };
+    row.append(seek,retime);
+    for (const options of [names,types]) {
+      const field = document.createElement('select');
+      for (const label of options) field.add(new Option(label));
+      field.selectedIndex = options===names ? event.id : types.indexOf(event.type);
+      field.onchange = () => {
+        if (options===names) event.id = field.selectedIndex;
+        else event.type = field.value;
+        setVerified(true);
+        totals();
+      };
+      row.append(field);
+    }
+    const check = document.createElement('label');
+    verified.type = 'checkbox';
+    verified.checked = !!event.verified;
+    verified.onchange = () => setVerified(verified.checked);
+    check.append(verified,'Geprüft');
+    row.append(check);
+    if (event.review) {
+      const review = document.createElement('small');
+      review.textContent = 'Zuordnung prüfen';
+      row.append(review);
+    }
+    const remove = document.createElement('button');
+    remove.textContent = 'Entfernen';
+    remove.onclick = () => {
+      if (event.prediction) removed.push(event.prediction);
+      events.splice(events.indexOf(event),1);
+      row.remove();
+      totals();
+      saveProject();
+    };
+    row.append(remove);
+    list.append(row);
+    if (event===edited) editedRow=row;
+  }
+  list.scrollTop = editedRow ? editedRow.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop : 0;
+}
+for (const button of document.querySelectorAll('[data-step]')) {
+  button.onclick = () => {
+    video.pause();
+    video.currentTime = Math.max(0, Math.min(video.duration,video.currentTime+Number(button.dataset.step)));
+  };
+}
+$('#add').onclick = () => {
+  video.pause();
+  const event = {time:video.currentTime,id:0,type:'Unklar',source:'manual',verified:true};
+  events.push(event);
+  render(event);
+  saveProject();
+};
+$('#save').onclick = () => {
+  const lines = events.map(e => [e.time.toFixed(3).replace('.',','),names[e.id],e.type].join(';'));
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\uFEFFSekunden;Position;Schlag\n'+lines.join('\n')],{type:'text/csv'}));
+  link.download = 'padel-schlaege.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),10000);
+};
+net.oninput = () => $('#line').style.top = net.value+'%';
+file.onchange = () => {
+  if (!file.files.length) return;
+  $('#workspace').hidden = true;
+  if (video.src) URL.revokeObjectURL(video.src);
+  resetProject();
+  video.src = URL.createObjectURL(file.files[0]);
+  timeline = [];
+  updateAnchors();
+  showPlayers();
+  events = [];
+  $('#keep').value = 0;
+  $('#reference').value = '';
+  render();
+  $('progress').value = 0;
+  statusText.textContent = 'Video wird geladen …';
+};
+video.onloadeddata = () => openProject();
+video.onerror = () => statusText.textContent = 'Video nicht lesbar. Versuche eine MP4-Datei mit H.264.';
+function seekFrame(time) {
+  if (!video.seeking && video.currentTime===time && video.readyState>=2) return Promise.resolve();
+  return new Promise((resolve,reject) => {
+    const timer = setTimeout(() => {
+      video.removeEventListener('seeked',done);
+      reject(new Error('Videobild nicht verfügbar'));
+    },10000);
+    function done() { clearTimeout(timer); resolve(); }
+    video.addEventListener('seeked',done,{once:true});
+    video.currentTime = time;
+  });
+}
+$('#reference').onchange = async () => {
+  const csv = $('#reference').files[0];
+  if (!csv) return;
+  const source = video.src;
+  try {
+    const lines = (await csv.text()).trim().split(/\r?\n/);
+    if (source !== video.src || $('#start').disabled) return;
+    if (lines.shift() !== 'Sekunden;Position;Schlag' || !lines.length) throw Error();
+    const imported = lines.map(line => {
+      const [stamp,position,type,...extra] = line.split(';');
+      const time = Number(stamp.replace(',','.'));
+      const id = names.indexOf(position);
+      if (!stamp.trim() || !Number.isFinite(time) || time<0 || time>video.duration+.001 ||
+          id<0 || !types.includes(type) || extra.length) throw Error();
+      return {time,id,type,source:'csv'};
+    });
+    if (events.length && !confirm('Schlagliste durch die CSV ersetzen?')) return;
+    events = imported;
+    removed = [];
+    render();
+    $('#keep').value = Math.ceil(events.at(-1).time);
+    saveProject();
+    statusText.textContent = events.length+' Einträge geladen. Prüfe die Grenze für das Behalten vor dem Start.';
+  } catch {
+    statusText.textContent = 'CSV passt nicht zum Video oder zum Exportformat. Die Liste bleibt erhalten.';
+  } finally {
+    $('#reference').value = '';
+  }
+};
+$('#stop').onclick = () => { stopped = true; };
+async function scanPlayers(model,shots,handedness,startProgress) {
+  const canvas=document.createElement('canvas');
+  const observed=[];
+  const times=new Set(Array.from({length:Math.ceil(video.duration*2.5)},(_,i)=>i/2.5));
+  for (const e of shots) {
+    for (const delta of [-.2,0,.2]) {
+      const t=e.time+delta;
+      if (t>=0 && t<video.duration) times.add(t);
+    }
+  }
+  for (const t of [...times].sort((a,b)=>a-b)) {
+    if (stopped) return [];
+    await seekFrame(t);
+    observed.push({time:t,people:playerTracking.detect(model,video,canvas,net.value/100)});
+    $('progress').value=startProgress+(1-startProgress)*observed.length/times.size;
+    statusText.textContent='Spieler erkennen · Bild '+observed.length+' von '+times.size;
+  }
+  return playerTracking.identify(observed,shots,handedness);
+}
+
+$('#trackOnly').onclick = () => analyze(true);
+$('#start').onclick = () => analyze(false);
+async function analyze(onlyPlayers) {
+  const position=video.currentTime;
+  const until = onlyPlayers ? Math.ceil(video.duration)+1 : $('#keep').valueAsNumber;
+  if (!Number.isFinite(until) || until<0) {
+    statusText.textContent = 'Bitte eine gültige Zeitgrenze eingeben.';
+    return;
+  }
+  const keep = onlyPlayers ? events : events.filter(e => until>0 && e.time<=until);
+  if (keep.length<events.length && !confirm('Nur die ersten '+keep.length+' Einträge behalten und die übrigen ersetzen?')) return;
+  const controls = [file,net,$('#trackOnly'),$('#showPlayers'),$('#training'),$('#restore'),$('#backup'),...hands,...document.querySelectorAll('[data-step]'),$('#add'),$('#start'),$('#keep'),$('#reference'),$('#method'),$('#save')];
+  $('#anchors').hidden = true;
+  $('#list').inert = true;
+  controls.forEach(c => c.disabled = true);
+  $('#stop').disabled = false;
+  video.pause();
+  video.controls = false;
+  stopped = false;
+  $('progress').value = 0;
+  statusText.textContent = 'Lade Körpererkennung …';
+  let model, frames = 0, four = 0;
+  const useBall = $('#method').value !== 'pose';
+  const withPlayers = $('#method').value === 'players';
+  const handsAtStart = hands.map(h=>h.checked);
+  showPlayers();
+  try {
+    if (onlyPlayers) {
+      model=await loadModel(true);
+      const detected=await scanPlayers(model,events,handsAtStart,0);
+      if (stopped) {statusText.textContent='Gestoppt. Bisherige Markierungen bleiben erhalten.';return;}
+      if (!detected.some(f=>f.players.length)) {
+        statusText.textContent='Keine Spieler zugeordnet. Prüfe die Netzlinie. Der bisherige Stand bleibt erhalten.';
+        return;
+      }
+      timeline=retainCorrections(timeline,detected);
+      $('#showPlayers').checked=true;
+      statusText.textContent='Spielermarkierungen erstellt · '+events.length+' Schläge unverändert.';
+      return;
+    }
+    if (useBall) {
+      statusText.textContent = 'Prüfe Tonspur …';
+      const sounds = await impactSounds(file.files[0]).catch(() => []);
+      if (stopped) { statusText.textContent = 'Gestoppt.'; return; }
+      await seekFrame(0);
+      const samples = await capture(video,net.value/100,()=>stopped,time=>{
+        $('progress').value = time/video.duration*(withPlayers ? .5 : 1);
+        statusText.textContent = 'Ballflug · Sekunde '+Math.floor(time)+' von '+Math.ceil(video.duration);
+      });
+      if (stopped) { statusText.textContent = 'Gestoppt. Bisherige Liste bleibt erhalten.'; return; }
+      const floor = Math.round(960*video.videoHeight/video.videoWidth)*net.value/100;
+      let found = ballEvents(samples,sounds,floor,handsAtStart);
+      let trackingStatus = '';
+      let newTimeline = [];
+      if (withPlayers) {
+        try {
+          statusText.textContent = 'Lade Spielererkennung …';
+          model = await loadModel(true);
+          newTimeline = await scanPlayers(model,[...keep,...found],handsAtStart,.5);
+          if (!stopped) {
+            found = playerTracking.assign(found,newTimeline,handsAtStart);
+            const teams = new Set(newTimeline.flatMap(f=>f.players.map(p=>Math.floor(p.id/2))));
+            trackingStatus = teams.size===2 ? 'Startpositionen bleiben je Team erhalten. ' :
+              'Für mindestens ein Team fehlt ein gemeinsames Referenzbild. Dort gilt die Bildposition. ';
+          }
+        } catch (error) {
+          console.error(error);
+          trackingStatus = 'Spielererkennung fehlgeschlagen. Nur Ball und Ton ausgewertet. ';
+        }
+        if (stopped) { statusText.textContent = 'Gestoppt. Bisherige Liste bleibt erhalten.'; return; }
+      }
+      if (newTimeline.some(f=>f.players.length)) {
+        timeline = retainCorrections(timeline,newTimeline);
+        $('#showPlayers').checked=true;
+      }
+      events = keep.concat(found.filter(e=>!until || e.time>until).map(e=>analysisData.predicted(e,$('#method').value)));
+      removed = removed.filter(e=>until && e.time<=until);
+      saveProject();
+      $('progress').value = 1;
+      statusText.textContent = keep.length+' behalten · '+(events.length-keep.length)+' neue Vorschläge. '+
+        (!sounds.length ? 'Keine nutzbare Tonspur. Nur nahe Ballflüge ausgewertet. ' : '')+
+        (samples.length/video.duration<12 ? 'Wenige Videobilder erfasst. Tab sichtbar lassen. ' : '')+
+        trackingStatus+'Bitte Positionen und Schlagarten prüfen.';
+      video.currentTime = 0;
+      return;
+    }
+    const tracker = createTracker(net.value/100,video.videoWidth/video.videoHeight,hands.map(h => h.checked));
+    model = await loadModel(false);
+    if (stopped) { statusText.textContent = 'Gestoppt.'; return; }
+
+    for (let ms=0; ms<video.duration*1000 && !stopped; ms+=100) {
+      await seekFrame(ms/1000);
+      const result = model.detectForVideo(video,ms);
+      if (tracker.frame(ms/1000,result.landmarks)===4) four++;
+      frames++;
+      $('progress').value = (ms+100)/(1000*video.duration);
+      if (frames%5===1) {
+        statusText.textContent = 'Analysiere Sekunde '+Math.floor(ms/1000)+' von '+Math.ceil(video.duration)+' …';
+      }
+    }
+    if (stopped) { statusText.textContent = 'Gestoppt. Bisherige Liste bleibt erhalten.'; return; }
+    events = keep.concat(tracker.events.filter(e=>!until || e.time>until).map(e=>analysisData.predicted(e,'pose')));
+    removed = removed.filter(e=>until && e.time<=until);
+    saveProject();
+    statusText.textContent = 'Fertig · Vier Personen in '+four+' von '+frames+' Bildern zugeordnet. Bitte alle Vorschläge prüfen.';
+    video.currentTime = 0;
+  } catch (error) {
+    console.error(error);
+    statusText.textContent = onlyPlayers ? 'Spielererkennung fehlgeschlagen. Prüfe Internetverbindung und Videoformat. Die Schlagliste bleibt erhalten.' : useBall || model ? 'Analyse unterbrochen. Bitte Videoformat prüfen.' : 'KI konnte nicht starten. Prüfe Internet und WebGL. Manuelle Erfassung bleibt verfügbar.';
+  } finally {
+    controls.forEach(c => c.disabled = false);
+    $('#stop').disabled = true;
+    video.controls = true;
+    $('#list').inert = false;
+    if (onlyPlayers) {
+      video.currentTime=position;
+      totals();
+      saveProject();
+    } else render();
+    updateAnchors();
+    showPlayers();
+    model?.close();
+  }
+};
+
+async function loadModel(crops) {
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+    const {FilesetResolver,PoseLandmarker} = await import(base+'/vision_bundle.mjs');
+    return PoseLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(base+'/wasm'),{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'},
+      ...(crops ? {runningMode:'IMAGE',numPoses:3,minPoseDetectionConfidence:.25,minPosePresenceConfidence:.4}
+        : {runningMode:'VIDEO',numPoses:4})
+    });
+}

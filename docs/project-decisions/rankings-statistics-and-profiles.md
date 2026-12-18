@@ -129,3 +129,12 @@ Diese Datei ist die kanonische Quelle für Elo, Ranglisten, Statistik, öffentli
 ## Spieler in der globalen Suche
 
 - Öffentliche Profile und Partien lassen sich über Anzeigenamen, Vornamen, Initialen, Namensanfänge und ausdrücklich freigegebene Suchnamen finden. Freigegebene Suchnamen gehören zu den öffentlichen Spielerstammdaten. Mailadressen und Kontodaten sind keine Suchquelle. Mehrdeutige Anfänge oder Suchnamen können mehrere Spieler finden.
+
+## Lokale Videoanalyse
+
+- Spielermarkierungen lassen sich unabhängig von der Schlaganalyse erstellen und aktualisieren. Dabei bleiben alle eingegebenen Schläge und Prüfstatus erhalten. Die Anzeige überbrückt nur kurze Erkennungslücken. Korrekturen beziehen sich auf das nächstgelegene erkannte Bild.
+
+- Der Bearbeitungsstand gehört zum jeweiligen Video. Er umfasst die Schlagliste, Schlaghände und manuelle Spielermarkierungen samt Übernahme in Folgebilder. Er lässt sich lokal sichern und wieder laden. Die CSV bleibt ein Austauschformat für die Schlagliste.
+- Als Schlagarten stehen ausschließlich Aufschlag, Vorhand, Rückhand, Vorhandvolley, Rückhandvolley, Smash, Überkopf, Lob und Unklar zur Auswahl.
+- Manuell ergänzte Schläge und Änderungen an Zeitpunkt, Spieler oder Schlagart setzen automatisch den Status „Geprüft“. Unveränderte automatische Vorschläge benötigen eine manuelle Bestätigung. Der Haken kann wieder entfernt werden.
+- Der Trainingsdatenexport verbindet die Beschriftung mit Zeitpunkt, Einzelbild und verfügbaren Bewegungs- und Balldaten. Automatische Vorschläge, manuelle Änderungen und der Prüfstatus bleiben unterscheidbar. Die lokale Analyse verändert keine Ligastatistiken.

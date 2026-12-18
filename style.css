@@ -6630,6 +6630,16 @@
         line-height: 1.1;
       }
       .site-app-bar > .site-nav > a[data-section][hidden] { display: none; }
+      /* Ohne Hover fehlt mobil jede Rückmeldung bis zum Seitenwechsel; der Tab schrumpft deshalb wie ein Button. */
+      @media (prefers-reduced-motion: no-preference) {
+        .site-app-bar > .site-nav > a[data-section] {
+          transition: color 0.15s, scale var(--press-scale-duration, 160ms) ease-out;
+        }
+        .site-app-bar > .site-nav > a[data-section]:is(:active:not(:focus-visible), .is-pressing) {
+          --press-scale-duration: 0ms;
+          scale: 0.97;
+        }
+      }
       /* Offene Dialoge decken die Seite ab; bei geöffneter Tastatur gibt die Leiste den Platz frei. Die Kontoseite behält die Leiste. */
       body:has(dialog[open]:not([data-mobile-page])) .site-app-bar > .site-nav,
       body:has(:is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"]), textarea, [contenteditable="true"]):focus) .site-app-bar > .site-nav {
