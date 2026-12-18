@@ -119,7 +119,8 @@ test('the account button stays icon-only until the session check and updates bef
       render: () => context.renderAuthButton(),
       getProfileDisplayName: () => 'Testkonto',
       renderMenuAccount: () => {},
-      getActionableResultTasks: () => [],
+      getResultTaskGroupCounts: () => ({ review: 0, past: 0 }),
+      renderAccountSectionNav: () => {},
       refresh: () => new Promise(resolve => {
         finishRefresh = resolve;
         startRefresh();

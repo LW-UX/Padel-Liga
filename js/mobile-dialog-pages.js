@@ -1,4 +1,4 @@
-// Das Konto führt auf allen Bildschirmgrößen einen URL-Zustand; „Was ist neu?“ auf dem Handy einen Zurück-Schritt.
+// Das Konto führt auf allen Bildschirmgrößen einen URL-Zustand; „Was ist neu?“ und die Suche auf dem Handy einen Zurück-Schritt.
 // Spielerprofile führen überall einen eigenen Verlaufseintrag und gehören deshalb nicht hierher.
 (() => {
   // Eingebettet teilt der Rahmen den Verlauf der Tippseite; dort führt die Tippseite den Zurück-Schritt.
@@ -12,6 +12,9 @@
   ];
   const mobile = window.matchMedia('(max-width: 768px)');
   let entryId = null;
+  // Nach dem Neuladen der Kontoseite steht ihr Eintrag samt Rückweg (etwa ins Menü) schon im Verlauf.
+  let restoredAccountEntry = window.history.state?.accountPage && window.PadelSeasonRouting?.isAccountRequested()
+    ? window.history.state.mobileDialogPage || null : null;
 
   // Partie- und Liveansicht führen einen eigenen Verlauf; darüber geöffnete Profile gehören zu deren Eintrag.
   const isDetailActive = () => Boolean(
@@ -27,6 +30,13 @@
     if (isDetailActive() && !authDialog?.open && !entryId) return;
     const anyOpen = pages.some(page => page.isOpen());
     const accountOpen = Boolean(authDialog?.open);
+    if (accountOpen && !entryId && restoredAccountEntry) {
+      entryId = restoredAccountEntry;
+      restoredAccountEntry = null;
+      window.history.replaceState({ ...window.history.state, mobileDialogPage: entryId, accountPage: true }, '', window.location.href);
+      return;
+    }
+    restoredAccountEntry = null;
     if (anyOpen && !entryId && (accountOpen || mobile.matches) && !isAuthLink()) {
       entryId = String(Date.now());
       let url = new URL(window.location.href);
@@ -74,6 +84,12 @@
   window.PadelMobileDialogPages = {
     // close muss die Seite sofort schließen, sonst legt der Abgleich den Zurück-Schritt erneut an.
     register: page => pages.push(page),
-    sync
+    sync,
+    // Ein Folgeziel, das die Seite verlässt, ersetzt deren Eintrag selbst; ohne Zurück-Schritt freigeben.
+    release() {
+      const owned = Boolean(entryId) && window.history.state?.mobileDialogPage === entryId;
+      entryId = null;
+      return owned;
+    }
   };
 })();

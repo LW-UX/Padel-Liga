@@ -36,6 +36,27 @@
     return { kind: 'date', key, label };
   }
 
+  function parsePlayerPeriod(query, players) {
+    const words = query.replace(/\s*\+\s*/g, ' ').split(' ');
+    const seasonTypes = { sommer: 'summer', winter: 'winter' };
+    const periodIndex = words.findIndex(word => months.has(nameKey(word)) || Object.hasOwn(seasonTypes, word));
+    if (periodIndex === -1) {
+      const yearIndex = words.findIndex(word => /^[1-9]\d{3}$/.test(word));
+      if (yearIndex === -1) return null;
+      const year = Number(words.splice(yearIndex, 1)[0]);
+      const names = words.join(' ');
+      return resolveNames(players, names).length ? { kind: 'player-period', query: names, period: { year } } : null;
+    }
+    const term = words[periodIndex];
+    const yearWord = /^(?:\d{2}|[1-9]\d{3})$/.test(words[periodIndex + 1]) ? words[periodIndex + 1] : '';
+    words.splice(periodIndex, yearWord ? 2 : 1);
+    const names = words.join(' ');
+    if (!resolveNames(players, names).length) return null;
+    const period = Object.hasOwn(seasonTypes, term) ? { seasonType: seasonTypes[term] } : { month: months.get(nameKey(term)) };
+    if (yearWord) period.year = Number(yearWord) + (yearWord.length === 2 ? 2000 : 0);
+    return { kind: 'player-period', query: names, period };
+  }
+
   function parseQuery(input, now = new Date(), players = typeof window !== 'undefined' ? window.PADEL_PLAYERS || [] : []) {
     const text = String(input ?? '').trim().normalize('NFC');
     const query = normalize(text);
@@ -47,7 +68,7 @@
     if (numbered) return { kind: numbered[1] === 'final four' ? 'final-four' : numbered[1] || 'partie', number: Number(numbered[2]) };
     if (championTerms.has(query)) return { kind: 'text', query, achievementMode: 'champion' };
     if (achievementTerms.has(query)) return { kind: 'text', query, achievementMode: 'all' };
-    return parseDate(query, now) || { kind: 'text', query };
+    return parseDate(query, now) || parsePlayerPeriod(query, players) || { kind: 'text', query };
   }
 
   function groupPlayerAchievements(rows, mode, playerIds, seasonIds) {
@@ -79,8 +100,8 @@
   }
 
   // Prefer a full name such as "Luca W." over splitting it into two separate players.
-  function resolveNames(players, text) {
-    const words = nameKey(text).split(' ');
+  function resolveNameGroups(players, name) {
+    const words = name.split(' ');
     const groups = [];
     for (let start = 0; start < words.length;) {
       const end = words.length;
@@ -96,6 +117,13 @@
       start = cursor;
     }
     return groups;
+  }
+
+  function resolveNames(players, text) {
+    const parts = String(text ?? '').split(/[,+&]|\s+und\s+/i).map(nameKey).filter(Boolean);
+    const resolved = parts.map(part => resolveNameGroups(players, part));
+    const groups = resolved.flat();
+    return groups.length <= 4 && resolved.every(part => part.length) ? groups : [];
   }
 
   const teamIds = (match, team) => match[team]?.playerIds || [];
@@ -140,12 +168,22 @@
     };
   }
 
+  function trainingSearchNames(training, query) {
+    if (query.kind !== 'text' && query.kind !== 'player-period') return [];
+    return resolveNames(training.participants, query.query.replace(/^trainings?\s+/, ''));
+  }
+
+  function dateInPeriod(date, { year, month }) {
+    const [dateYear, dateMonth] = date.split('-').map(Number);
+    return (!year || dateYear === year) && (!month || dateMonth === month);
+  }
+
   function trainingMatches(training, query) {
     if (query.kind === 'date') return training.date.startsWith(query.key);
-    if (query.kind !== 'text') return false;
-    if ('trainings'.startsWith(query.query)) return true;
-    const names = query.query.replace(/^trainings?\s+/, '');
-    return hasParticipants(training.participants.map(player => player.id), resolveNames(training.participants, names));
+    if (query.kind === 'player-period'
+      && (!training.confirmed || query.period.seasonType || !dateInPeriod(training.date, query.period))) return false;
+    if (query.kind === 'text' && 'trainings'.startsWith(query.query)) return true;
+    return hasParticipants(training.participants.map(player => player.id), trainingSearchNames(training, query));
   }
 
   function summarizePair(matches, groups) {
@@ -170,11 +208,17 @@
     return Number(fromLabel || fromId || 0);
   }
 
-  function matchesQuery(match, query, groups) {
+  function matchesQuery(match, query, groups, season) {
     const finalFour = ['final-four', 'final_four'].includes(match.stage);
     if (query.kind === 'partie') return !finalFour && query.number > 0 && matchNumber(match) === query.number;
     if (query.kind === 'final-four') return finalFour && query.number > 0 && matchNumber(match, true) === query.number;
     if (query.kind === 'date') return Boolean(match.matchAt && berlinDate.format(new Date(match.matchAt)).startsWith(query.key));
+    if (query.kind === 'player-period') {
+      if (match.cancelledAt || match.isCancelled || ![1, 2].includes(match.winner) || !hasPlayers(match, groups)) return false;
+      const { seasonType, year } = query.period;
+      if (seasonType) return season?.visualTheme === seasonType && (!year || season.id.startsWith(`${year}-`));
+      return Boolean(match.matchAt && dateInPeriod(berlinDate.format(new Date(match.matchAt)), query.period));
+    }
     return query.kind === 'text' && hasPlayers(match, groups);
   }
 
@@ -266,7 +310,7 @@
     </figure>`;
   }
 
-  const api = { normalize, parseQuery, resolveNames, matchesQuery, matchNumber, summarizePair, quoteAuthorQuery, articleQuotes, articleMatches, normalizeTraining, trainingMatches, groupPlayerAchievements, playerSummaryStats, infoGroupAnchor, renderQualificationFlow };
+  const api = { normalize, parseQuery, resolveNames, matchesQuery, matchNumber, summarizePair, quoteAuthorQuery, articleQuotes, articleMatches, normalizeTraining, trainingMatches, trainingSearchNames, groupPlayerAchievements, playerSummaryStats, infoGroupAnchor, renderQualificationFlow };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.PadelSearchCore = api;
 })();

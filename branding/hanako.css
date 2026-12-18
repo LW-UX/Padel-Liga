@@ -251,6 +251,11 @@ html:root .viewer-combobox {
   box-shadow: none;
 }
 
+/* Im Menü sind Profilbild und Auswahl zwei eigene Zeilenflächen; das Profilbild behält deshalb seine Fläche. */
+html:root .site-menu .viewer-profile-button {
+  background: var(--surface);
+}
+
 /* Beim Überfahren füllt sich die Fläche mit dem blauen Akzent; Zähler bleiben ohne Hover. */
 html:root :is(.secondary-button, .global-action:not(:where(.text-link))):is(:hover, :focus, :focus-visible),
 html:root .datetime-input-shell:hover input,
@@ -309,6 +314,14 @@ html:root:root .viewer-picker.open .viewer-combobox {
   border-color: var(--accent);
   background: var(--surface);
   color: var(--text);
+}
+
+/* Im Menü sind Spieler- und Saisonzeile Teil einer Liste mit eckigen Innenkanten. Zeigen sie beim Überfahren, Fokus oder
+   Öffnen einen Rahmen, rundet er alle Ecken ab, damit er nicht an einer Seite eckig ausläuft. */
+html:root:root .site-menu :is(.viewer-profile-button, .viewer-combobox, .season-picker > [data-season-toggle]):is(:hover, :focus-visible),
+html:root:root .site-menu .viewer-combobox:has(:focus-visible),
+html:root:root .site-menu .viewer-picker.open .viewer-combobox {
+  border-radius: var(--container-radius-sm);
 }
 
 /* Kontobereiche stehen frei ohne Schatten. */

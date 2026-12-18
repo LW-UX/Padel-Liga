@@ -96,6 +96,42 @@ test('dates prefer the current and next Berlin month and otherwise look back', (
   assert.ok(search.matchesQuery({ matchAt: '2026-11-20T23:30:00Z' }, search.parseQuery('21.11.', november), []));
 });
 
+test('player searches can be restricted to a league season, month across years, or calendar year', () => {
+  const now = new Date('2026-12-18T10:00:00Z');
+  const winter = { id: '2026-winter', visualTheme: 'winter' };
+  const summer = { id: '2026-sommer', visualTheme: 'summer' };
+  const match = { team1: { playerIds: ['luca_w', 'marco_m'] }, matchAt: '2026-04-30T22:30:00Z', winner: 1 };
+  const parse = text => search.parseQuery(text, now, players);
+  const matches = (text, match, season) => {
+    const query = parse(text);
+    assert.equal(query.kind, 'player-period', text);
+    return search.matchesQuery(match, query, search.resolveNames(players, query.query), season);
+  };
+  assert.ok(matches('LW + Winter 26', match, winter));
+  assert.ok(matches('Luca Sommer', match, summer));
+  assert.equal(matches('Luca Winter', match, summer), false);
+  assert.equal(matches('Luca Winter 25', match, winter), false);
+  assert.ok(matches('Luca W. Mai', match, winter));
+  const nextMay = { ...match, matchAt: '2027-05-01T10:00:00Z' };
+  assert.ok(matches('Luca Mai', nextMay, winter));
+  assert.ok(matches('Mai 2026 Luca Marco', match, winter));
+  assert.equal(matches('Luca Mai 2026', nextMay, winter), false);
+  assert.equal(matches('Luca Mai 2026', { ...match, team1: { playerIds: ['marco_m'] } }, winter), false);
+  assert.ok(matches('Luca 2026', match, winter));
+  assert.equal(matches('Luca 2026', nextMay, winter), false);
+  assert.equal(matches('Luca Mai', { ...match, matchAt: null }, winter), false);
+  assert.equal(matches('Luca Winter', { ...match, winner: null }, winter), false);
+  assert.equal(matches('Luca Mai', { ...match, isCancelled: true }, winter), false);
+  assert.equal(parse('Rangliste Winter 2026').kind, 'text');
+  assert.equal(parse('Mai').key, '2026-05');
+
+  const training = { date: '2027-05-12', confirmed: true, participants: players.filter(player => player.id === 'luca_w') };
+  assert.ok(search.trainingMatches(training, parse('Luca Mai')));
+  assert.equal(search.trainingMatches({ ...training, confirmed: false }, parse('Luca Mai')), false);
+  assert.equal(search.trainingMatches(training, parse('Luca Mai 2026')), false);
+  assert.equal(search.trainingMatches(training, parse('Luca Winter')), false);
+});
+
 test('part number, final four number and article number search different kinds', () => {
   const league = { id: 'season-partie-2', stage: 'league' };
   const finalFour = { id: 'season-final-2', stage: 'final-four', displayLabel: 'Final Four 2' };
@@ -402,7 +438,7 @@ test('a player found through another season opens over the current league', () =
   const summer = { id: 'summer' };
   const trigger = { matches: () => false };
   const createElement = () => ({
-    dataset: {}, childNodes: [], classList: { add() {} },
+    dataset: {}, childNodes: [], classList: new Set(),
     setAttribute() {}, addEventListener(type, handler) { this[type] = handler; },
     append(...children) { this.childNodes.push(...children); }
   });
@@ -436,9 +472,10 @@ test('a player found through another season opens over the current league', () =
   vm.runInContext(extract('  function titleLink(', '  function pickerLink(')
     + extract('  function getGroups()', '  function loadSearchPlayerProfile(')
     + extract("  results.addEventListener('click'", "  dialog.addEventListener('keydown'"), context);
-  const [, , items] = context.getGroups().groups.find(([key]) => key === 'players');
+  const { groups, searchedPlayerIds } = context.getGroups();
+  const [, , items] = groups.find(([key]) => key === 'players');
   assert.equal(items.length, 1);
-  context.renderGroup('players', 'Spieler', items);
+  context.renderGroup('players', 'Spieler', items, { searchedPlayerIds });
   const link = results.childNodes[1];
   assert.equal(link.href, 'https://liga.test/winter/spieler/irene_w/');
   const [avatar, details] = link.childNodes.at(-2).childNodes;
@@ -446,6 +483,9 @@ test('a player found through another season opens over the current league', () =
   assert.equal(image.dataset.playerImage, 'irene_w');
   assert.equal(image.dataset.playerImageVariant, 'thumb');
   assert.equal(details.childNodes[0].textContent, 'Irene W.');
+  assert.equal(details.childNodes[0].classList.has('site-search-player-searched'), false);
+  const selectedName = context.renderSearchPlayerName({ id: 'irene_w', name: 'Irene W.' }, 'irene_w', searchedPlayerIds);
+  assert.deepEqual([...selectedName.classList], ['site-search-player-selected']);
   image.error();
   assert.equal(image.hidden, true);
   assert.equal(fallback.hidden, false);
@@ -486,8 +526,8 @@ test('search outcomes use the selected player’s team and only confirmed scores
   assert.equal(result(match, 'c').outcomes[0].tiebreak, true);
   assert.equal(result(match, 'a').outcomes[0].won, false);
   assert.equal(result(match, 'other').outcomes.length, 0);
-  assert.equal(result(match).statusLabel, 'Gespielt');
-  assert.equal(result({ ...match, winner: null }, 'a').statusLabel, 'Offen');
+  assert.equal(result(match).matchStatus, 'played');
+  assert.equal(result({ ...match, winner: null }, 'a').matchStatus, 'open');
   assert.equal(result({ ...match, winner: null }, 'a').outcomes.length, 0);
   assert.equal(result({ ...match, isCancelled: true }, 'a').outcomes.length, 0);
 
@@ -507,6 +547,53 @@ test('search outcomes use the selected player’s team and only confirmed scores
   const { children: chips } = context.renderMatchOutcomes(outcomes, true);
   assert.deepEqual(chips.map(chip => chip.textContent), ['N', 'S', 'N']);
   assert.match(chips[2].className, /form-loss form-training form-tiebreak/);
+});
+
+test('all recognized names in a match or training are highlighted, with blue taking precedence', () => {
+  const source = fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8');
+  const season = { id: '2026-winter', label: 'Winter 2026' };
+  const playerIds = ['luca_w', 'marcel_m', 'leonie_r', 'ludwig_w'];
+  const members = playerIds.map(id => players.find(player => player.id === id));
+  const option = { team1: { playerIds: playerIds.slice(0, 2) }, team2: { playerIds: playerIds.slice(2) }, type: 'season' };
+  const training = { id: '1', date: '2026-12-17', time: '18:30', participants: members };
+  let selectedPlayerId = 'ludwig_w';
+  const createElement = () => ({ classList: new Set(), children: [], setAttribute() {}, append(...children) { this.children.push(...children); } });
+  const results = createElement();
+  const context = vm.createContext({
+    window: {
+      PADEL_PLAYERS: players, PadelLigaGetSelectedViewerId: () => selectedPlayerId,
+      PadelPreviewWindow: { availability: () => null }
+    },
+    core: search, query: search.parseQuery('LW, Mayr und LR', new Date(), players), filter: 'matches',
+    currentSeason: () => season, seasons: () => [season], searchesAchievements: () => false,
+    cache: {
+      matches: new Map([[season.id, { data: { participants: playerIds.map(playerId => ({ playerId })), matches: [option] } }]]),
+      trainings: new Map([['scheduled', { data: [training] }]])
+    },
+    sharedSources: { trainings: [{ id: 'scheduled' }] },
+    titleLink: (title, url) => ({ title, url }), matchLabel: () => 'Partie 1',
+    routing: { getSectionUrl: () => new URL('https://liga.test/partien/'), getMatchListAnchor: () => '1' },
+    document: { createElement }, results, limits: new Map(), pageSize: 16
+  });
+  const extract = (start, end) => source.slice(source.indexOf(start), source.indexOf(end));
+  vm.runInContext(extract('  const dateLabel', '  function getArticleLinks(')
+    + extract('  const trainingDateLabel', '  function getAchievementLinks(')
+    + extract('  function getGroups()', '  function renderPlayerAvatar('), context);
+
+  const yellow = 'site-search-player-searched';
+  const blue = 'site-search-player-selected';
+  for (const [selected, expected] of [['ludwig_w', [yellow, yellow, yellow, blue]], ['marcel_m', [yellow, blue, yellow, undefined]]]) {
+    selectedPlayerId = selected;
+    const { groups, ...highlights } = context.getGroups();
+    for (const key of ['matches', 'trainings']) {
+      const group = groups.find(([groupKey]) => groupKey === key);
+      assert.equal(group[2].length, 1, key);
+      context.renderGroup(...group, highlights);
+      const names = results.children.at(-1).children.at(-1).children.at(-1).children
+        .filter(element => members.some(member => member.name === element.textContent));
+      assert.deepEqual(names.map(name => [...name.classList][0]), expected, key);
+    }
+  }
 });
 
 test('table searches include normal and all-time rankings with a direct all-time destination', () => {

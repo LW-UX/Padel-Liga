@@ -6569,25 +6569,45 @@
       main > .section :is(.sh > .sh-meta, .sh > .heading-row > .sh-meta) { display: none; }
       .sh-with-control { align-items: center; }
 
-      /* Die Überschrift eines Bereichs haftet samt Umschaltern oben. Die nächste Überschrift übernimmt, sobald ihr Abschnitt beginnt. */
-      main > .section:not(#start, #tippstart) .sh:has(> h2, > .heading-row > h2):not(.widget .sh),
-      body:not(.is-cup-season) main > #partien .sh:has(> h2, > .heading-row > h2):not(.widget .sh) {
+      /* So weit über das Abschnittsende hinaus bleibt eine haftende Überschrift stehen: Abstand zum nächsten Abschnitt plus eine Überschrift.
+         Steht an der Wurzel, weil auch der Inhalt nach der Überschrift den Wert zum Ausgleich braucht. */
+      :root { --sticky-heading-handoff: 9rem; }
+      /* Die Überschrift eines Bereichs haftet samt Umschaltern genau dort, wo sie steht. Eine folgende Abschnittsüberschrift
+         schiebt sich darüber und deckt sie ganz ab; die vorige bleibt so lange darunter stehen, damit nichts durchscheint. */
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh),
+      #auth-account-view .sh:has(> h2) {
+        --sticky-heading-top: calc(1.75rem + env(safe-area-inset-top));
+        --sticky-heading-gap: max(0.75rem, calc(var(--section-gap) * 0.25));
         position: sticky;
         z-index: 40;
-        top: 0.75rem;
+        top: var(--sticky-heading-top);
         background: var(--bg);
       }
-      body.is-cup-season main > #partien .sh { position: static; }
-      /* Die Fläche reicht über den oberen Rand und etwas unter die Überschrift, damit der Inhalt sauber darunter verschwindet. */
-      main > .section:not(#start, #tippstart) .sh:has(> h2, > .heading-row > h2):not(.widget .sh)::before {
+      /* Im Konto scrollt der Dialog selbst; die Haftlinie beginnt dort schon an seinem Innenabstand. Die Fläche deckt diesen Abstand ab. */
+      #auth-account-view .sh:has(> h2) {
+        top: 0;
+        --sticky-heading-cover: calc(1.75rem + env(safe-area-inset-top));
+      }
+      :is(#ranking-profile-main > .widget-group, #match-statistics-list-pane, #prediction-statistics-list-pane) > .sh-with-control {
+        --sticky-heading-gap: 1.5rem;
+      }
+      /* Ein negativer Außenabstand verlängert die Haftstrecke; der nächste Inhalt gleicht ihn aus, sodass nichts verrutscht. */
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh):has(+ :not([hidden])) {
+        margin-bottom: calc(var(--sticky-heading-gap) - var(--sticky-heading-handoff));
+      }
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh) + :not([hidden]) {
+        margin-top: var(--sticky-heading-handoff);
+      }
+      /* Die Fläche reicht bis zum oberen Rand und etwas unter die Überschrift, damit der Inhalt sauber darunter verschwindet. */
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh)::before,
+      #auth-account-view .sh:has(> h2)::before {
         content: '';
         position: absolute;
         z-index: -1;
-        inset: -0.75rem -1rem -0.5rem;
+        inset: calc(-1 * var(--sticky-heading-cover, var(--sticky-heading-top))) -1rem -0.5rem;
         background: var(--bg);
         pointer-events: none;
       }
-      body.is-cup-season main > #partien .sh::before { content: none; }
 
       /* Untere Tab-Leiste: schwebende, einfarbige Pille mit Symbol und kleiner Beschriftung. */
       .site-app-bar > .site-nav {
@@ -6650,11 +6670,34 @@
       .site-nav-icon-cut { transition: stroke 200ms ease; }
       .site-app-bar > .site-nav > a.active .site-nav-icon-fill { fill: currentColor; }
       .site-app-bar > .site-nav > a.active .site-nav-icon-cut { stroke: var(--site-nav-icon-cut); }
+      /* Das Menü-Icon füllt sich nicht, sondern zieht seine Linien versetzt zurück. */
+      .site-nav-icon--lines path {
+        stroke-dasharray: 1 2;
+        transition: stroke-dasharray 320ms cubic-bezier(0.22, 0.8, 0.25, 1);
+      }
+      .site-nav-icon--lines path:nth-child(2) { transition-delay: 40ms; }
+      .site-nav-icon--lines path:nth-child(3) { transition-delay: 80ms; }
       .site-app-bar > .site-nav > a.active .site-nav-icon--lines { stroke-width: 2.1; }
+      .site-app-bar > .site-nav > a.active .site-nav-icon--lines path:nth-child(2) { stroke-dasharray: 0.667 2; }
+      .site-app-bar > .site-nav > a.active .site-nav-icon--lines path:nth-child(3) { stroke-dasharray: 0.4 2; }
+      /* Die Statistik-Balken füllen sich und wechseln dabei versetzt ihre Höhe; die Grundlinie bleibt stehen. */
+      .site-nav-icon-bar {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        vector-effect: non-scaling-stroke;
+        transition: fill 200ms ease, transform 420ms cubic-bezier(0.34, 1.45, 0.64, 1);
+      }
+      .site-nav-icon--bars .site-nav-icon-bar:nth-child(3) { transition-delay: 0ms, 50ms; }
+      .site-nav-icon--bars .site-nav-icon-bar:nth-child(4) { transition-delay: 0ms, 100ms; }
+      .site-app-bar > .site-nav > a.active .site-nav-icon-bar:nth-child(2) { transform: scaleY(1.8); }
+      .site-app-bar > .site-nav > a.active .site-nav-icon-bar:nth-child(3) { transform: scaleY(0.6); }
+      .site-app-bar > .site-nav > a.active .site-nav-icon-bar:nth-child(4) { transform: scaleY(1.43); }
       @media (prefers-reduced-motion: reduce) {
         .site-nav-icon,
         .site-nav-icon-fill,
-        .site-nav-icon-cut { transition: none; }
+        .site-nav-icon-cut,
+        .site-nav-icon--lines path { transition: none; }
+        .site-nav-icon-bar { transition: none; }
       }
       .site-nav-icon--cup,
       .is-cup-season .site-nav-icon--league { display: none; }
@@ -6712,6 +6755,9 @@
       .site-menu .sh { margin-bottom: 0; }
       .site-menu [hidden] { display: none !important; }
       .site-menu-slot { display: contents; }
+      /* Direkt unter der haftenden Überschrift braucht der Platz eine eigene Box, sonst greift deren Ausgleichsabstand nicht
+         und das Suchfeld rutscht unter die Überschrift. */
+      .site-menu-slot.site-menu-search { display: block; }
       .site-menu-group {
         display: grid;
         gap: 0.7rem;

@@ -189,6 +189,10 @@
     if (query.kind === 'artikel') return filter === 'all' || filter === 'articles' ? ['articles'] : [];
     const showsMatches = filter === 'all' || filter === 'matches';
     if (query.kind === 'date') return showsMatches ? ['matches', 'trainings'] : [];
+    if (query.kind === 'player-period') {
+      if (!showsMatches) return [];
+      return query.period.seasonType ? ['matches'] : ['matches', 'trainings'];
+    }
     if (['partie', 'final-four'].includes(query.kind)) return showsMatches ? ['matches'] : [];
     if (query.kind !== 'text') return [];
     if (filter === 'articles') return ['articles'];
@@ -327,9 +331,9 @@
 
   function matchLink({ match, season, data }, playerById, playerId) {
     const team = item => item?.playerIds?.length
-      ? item.playerIds.map(id => playerById.get(id)?.name).filter(Boolean)
-      : item?.qualifierLabels?.filter(Boolean) || [];
-    const pairing = [team(match.team1), team(match.team2)].filter(names => names.length);
+      ? item.playerIds.map(id => playerById.get(id)).filter(Boolean)
+      : (item?.qualifierLabels || []).filter(Boolean).map(name => ({ name }));
+    const pairing = [team(match.team1), team(match.team2)].filter(players => players.length);
     const listUrl = routing.getSectionUrl(season.id, 'partien');
     listUrl.hash = routing.getMatchListAnchor(match);
     const hasLive = match.stage === 'final-four' && (window.PadelLiveTicker?.hasHistory?.(match.id)
@@ -346,7 +350,7 @@
       pairingSeparator: match.sets || 'vs.',
       boldSeparator: Boolean(match.sets),
       seasonLabel: season.label,
-      statusLabel: cancelled ? '' : played ? 'Gespielt' : 'Offen',
+      matchStatus: cancelled ? null : played ? 'played' : 'open',
       outcomes: played && playerTeam ? [{ won: playerTeam === match.winner, tiebreak: /^(2:1|1:2)$/.test(match.sets) }] : [],
       dateLabel: cancelled ? 'Ohne Wertung'
         : match.matchAt && dateLabel.format(new Date(match.matchAt))
@@ -416,14 +420,15 @@
       .map(training => [training.id, training])));
     return [...byId.values()]
       .filter(training => core.trainingMatches(training, query))
-      .sort((a, b) => query.kind === 'date' ? timestamp(a).localeCompare(timestamp(b))
+      .sort((a, b) => query.kind === 'date' || query.kind === 'player-period' ? timestamp(a).localeCompare(timestamp(b))
         : Number(a.confirmed) - Number(b.confirmed) || (a.confirmed
           ? timestamp(b).localeCompare(timestamp(a)) : timestamp(a).localeCompare(timestamp(b))))
       .map(training => ({
         title: 'Training',
-        statusLabel: training.confirmed ? 'Gespielt' : 'Offen',
+        matchStatus: training.confirmed ? 'played' : 'open',
         outcomes: getTrainingOutcomes(training, playerId),
-        pairing: training.participants.map(player => [player.name]),
+        pairing: training.participants.map(player => [player]),
+        searchedPlayerIds: new Set(core.trainingSearchNames(training, query).flat().map(player => player.id)),
         pairingSeparator: '·',
         boldSeparator: true,
         dateLabel: [trainingDateLabel.format(new Date(`${training.date}T00:00:00Z`)), training.time].filter(Boolean).join(', ')
@@ -448,26 +453,29 @@
   function getGroups() {
     const active = currentSeason();
     const availableSeasons = [...seasons()].sort((a, b) => Number(b.id === active?.id) - Number(a.id === active?.id));
-    if (searchesAchievements()) return { groups: [['players', 'Spieler', getAchievementLinks(active, availableSeasons)]] };
+    const selectedPlayerId = window.PadelLigaGetSelectedViewerId?.();
+    if (searchesAchievements()) return { selectedPlayerId, groups: [['players', 'Spieler', getAchievementLinks(active, availableSeasons)]] };
     const allowed = new Set(availableSeasons.flatMap(season =>
       (cache.matches.get(season.id)?.data?.participants || []).map(player => player.playerId)));
     const players = (window.PADEL_PLAYERS || []).filter(player => allowed.has(player.id) && player.firma !== 'Test');
     const byId = new Map(players.map(player => [player.id, player]));
-    const selectedPlayerId = window.PadelLigaGetSelectedViewerId?.();
-    const names = query.kind === 'text' ? core.resolveNames(players, query.query) : [];
+    const searchesNames = query.kind === 'text' || query.kind === 'player-period';
+    const names = searchesNames ? core.resolveNames(players, query.query) : [];
     const official = getMatches(availableSeasons);
     const matchTime = entry => entry.match.matchAt ? Date.parse(entry.match.matchAt) : Infinity;
-    const matches = official.filter(({ match }) => core.matchesQuery(match, query, names)).sort((a, b) => {
-      if (query.kind === 'date') return matchTime(a) - matchTime(b);
+    const matches = official.filter(({ match, season }) => core.matchesQuery(match, query, names, season)).sort((a, b) => {
+      if (query.kind === 'date' || query.kind === 'player-period') return matchTime(a) - matchTime(b);
       const bySeason = availableSeasons.indexOf(a.season) - availableSeasons.indexOf(b.season);
       if (bySeason) return bySeason;
       return (matchTime(a) === Infinity) - (matchTime(b) === Infinity) || matchTime(b) - matchTime(a);
     });
     const textMatches = value => query.kind === 'text' && core.normalize(value).includes(query.query);
-    const playerLinks = names.length === 1 ? names[0].map(player =>
+    const playerLinks = query.kind === 'text' && names.length === 1 ? names[0].map(player =>
       playerProfileLink(active, player.id, player.name, player.firma)) : [];
     return {
-      pair: filter === 'all' && names.length === 2 && names.every(group => group.length === 1)
+      selectedPlayerId,
+      searchedPlayerIds: new Set(names.flat().map(player => player.id)),
+      pair: query.kind === 'text' && filter === 'all' && names.length === 2 && names.every(group => group.length === 1)
         && names[0][0].id !== names[1][0].id ? { first: names[0][0], second: names[1][0] } : null,
       groups: [
         ['pages', 'Seiten', filter === 'all' ? pageLinks(active, players)
@@ -484,7 +492,7 @@
     };
   }
 
-  function renderGroup(key, title, items) {
+  function renderGroup(key, title, items, { selectedPlayerId, searchedPlayerIds } = {}) {
     if (!items.length) return;
     const heading = document.createElement('h3');
     heading.textContent = title;
@@ -499,18 +507,14 @@
       row.className = 'site-search-result';
       const label = document.createElement('strong');
       label.textContent = item.title;
+      if (key === 'players') highlightPlayerName(label, item.playerId, selectedPlayerId);
       if (key === 'matches' || key === 'trainings') {
         const topLine = document.createElement('div');
         topLine.className = 'site-search-match-heading';
         const identity = document.createElement('span');
         identity.className = 'site-search-match-identity';
+        if (item.matchStatus) identity.append(renderMatchStatus(item.matchStatus));
         identity.append(label);
-        if (item.statusLabel) {
-          const matchStatus = document.createElement('span');
-          matchStatus.className = 'site-search-match-status';
-          matchStatus.textContent = item.statusLabel;
-          identity.append(matchStatus);
-        }
         if (item.seasonLabel) {
           const season = document.createElement('span');
           season.className = 'site-search-match-season';
@@ -531,7 +535,7 @@
       if (item.pairing?.length || item.description) {
         const description = document.createElement('span');
         if (item.pairing) {
-          item.pairing.forEach((names, index) => {
+          item.pairing.forEach((players, index) => {
             if (index > 0) {
               const separator = document.createElement(item.boldSeparator ? 'strong' : 'span');
               separator.className = 'site-search-pairing-separator';
@@ -539,18 +543,19 @@
               separator.textContent = `${spacing}${item.pairingSeparator}${spacing}`;
               description.append(separator);
             }
-            names.forEach((name, nameIndex) => {
+            players.forEach((player, nameIndex) => {
               if (nameIndex > 0) {
                 const ampersand = document.createElement('span');
                 ampersand.className = 'site-search-team-separator';
                 ampersand.textContent = ' & ';
                 description.append(ampersand);
               }
-              description.append(name);
+              description.append(renderSearchPlayerName(player, selectedPlayerId, item.searchedPlayerIds ?? searchedPlayerIds));
             });
           });
         } else {
           description.textContent = item.description;
+          if (key === 'pages') highlightPlayerName(description, item.playerId, selectedPlayerId, searchedPlayerIds);
           if (item.descriptionCurrent) {
             const current = document.createElement('em');
             current.textContent = 'aktuell';
@@ -560,8 +565,8 @@
         if (key === 'matches' || key === 'trainings') {
           const details = document.createElement('div');
           details.className = 'site-search-match-details';
-          details.append(description);
           if (item.outcomes?.length) details.append(renderMatchOutcomes(item.outcomes, key === 'trainings'));
+          details.append(description);
           row.append(details);
         } else {
           row.append(description);
@@ -594,6 +599,32 @@
       more.setAttribute('aria-label', `Weitere ${title} laden (${items.length - limit} übrig)`);
       results.append(more);
     }
+  }
+
+  function highlightPlayerName(element, playerId, selectedPlayerId, searchedPlayerIds) {
+    if (!playerId) return;
+    if (playerId === selectedPlayerId) element.classList.add('site-search-player-selected');
+    else if (searchedPlayerIds?.has(playerId)) element.classList.add('site-search-player-searched');
+  }
+
+  function renderSearchPlayerName(player, selectedPlayerId, searchedPlayerIds) {
+    const name = document.createElement('span');
+    name.textContent = player.name;
+    highlightPlayerName(name, player.id, selectedPlayerId, searchedPlayerIds);
+    return name;
+  }
+
+  function renderMatchStatus(status) {
+    const played = status === 'played';
+    const icon = document.createElement('span');
+    icon.className = played ? 'site-search-match-status is-played' : 'site-search-match-status';
+    icon.title = played ? 'Gespielt' : 'Offen';
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', icon.title);
+    icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${played
+      ? '<path d="m5 12 4 4L19 6"/>'
+      : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}</svg>`;
+    return icon;
   }
 
   function renderMatchOutcomes(outcomes, training) {
@@ -691,7 +722,7 @@
     return { profile, other: pair.second, profiles, togetherMatches, comparePlayerIds, playersByName };
   }
 
-  function renderComparison(pair) {
+  function renderComparison(pair, selectedPlayerId, searchedPlayerIds) {
     const key = JSON.stringify([pair.first.id, pair.second.id]);
     let entry = cache.comparisons.get(key);
     if (!entry || Date.now() - entry.time >= maxAge) {
@@ -708,11 +739,15 @@
     const card = document.createElement('section');
     card.className = 'site-search-comparison player-profile-compare';
     const names = document.createElement('strong');
-    names.textContent = `${pair.first.name} und ${pair.second.name}`;
+    names.append(renderSearchPlayerName(pair.first, selectedPlayerId, searchedPlayerIds), ' und ',
+      renderSearchPlayerName(pair.second, selectedPlayerId, searchedPlayerIds));
     card.append(names);
     const content = document.createElement('div');
     if (entry.data) {
       content.innerHTML = renderPlayerProfileComparisonTables(entry.data);
+      const duelNames = content.querySelector('.player-profile-compare-names');
+      highlightPlayerName(duelNames.firstElementChild, pair.first.id, selectedPlayerId, searchedPlayerIds);
+      highlightPlayerName(duelNames.lastElementChild, pair.second.id, selectedPlayerId, searchedPlayerIds);
     } else {
       content.className = 'hint';
       content.setAttribute('role', 'status');
@@ -747,7 +782,7 @@
     const entries = kinds.flatMap(kind => (sharedSources[kind] || seasons()).map(source => cache[kind].get(source.id)));
     const loading = (kinds.includes('articles') && !articlesReady) || entries.some(entry => !entry || entry.loading);
     const failed = entries.some(entry => entry?.error);
-    const { pair, groups } = getGroups();
+    const { pair, groups, selectedPlayerId, searchedPlayerIds } = getGroups();
     const hasResults = Boolean(pair) || groups.some(([, , items]) => items.length);
     if (!loading && !failed && !hasResults) {
       status.textContent = 'Keine Treffer gefunden';
@@ -769,7 +804,8 @@
                 <li>Partien über ihre Nummer, z. B. „P12“ oder „F2“ fürs Final Four</li>
                 <li>Trainings mit dem Suchwort „Training“</li>
                 <li>Partien und Trainings nach Datum oder Monat, z. B. „21.11.2026“ oder „November 2026“</li>
-                <li>Partien und Trainings mit bestimmten Spielern über bis zu vier Namen, getrennt durch Leerzeichen</li>
+                <li>Partien und Trainings mit bis zu vier Spielern suchen, z. B. „Luca + Marco“</li>
+                <li>Spieler mit Zeitraum, z. B. „Luca Winter“, „Luca Mai 2026“ oder „Luca 2026“</li>
               </ul></dd>
             </div>
             <div>
@@ -800,9 +836,9 @@
       const entry = cache.matches.get(season.id);
       return entry?.data && !entry.loading && !entry.error;
     })) {
-      renderComparison(pair);
+      renderComparison(pair, selectedPlayerId, searchedPlayerIds);
     }
-    groups.forEach(group => renderGroup(...group));
+    groups.forEach(group => renderGroup(...group, { selectedPlayerId, searchedPlayerIds }));
     setOutputVisible(true);
     if (focusedUrl) [...results.querySelectorAll('a')].find(link => link.getAttribute('href') === focusedUrl)?.focus({ preventScroll: true });
   }
@@ -859,8 +895,8 @@
     const left = rect.left + rect.width / 2 - button.offsetWidth / 2;
     const top = rect.top + rect.height / 2 - button.offsetHeight / 2;
     dialog.style.setProperty('--search-anchor-top', `${Math.max(top, 8)}px`);
-    dialog.style.setProperty('--search-anchor-left', `${left}px`);
-    dialog.style.setProperty('--search-anchor-right', `${document.documentElement.clientWidth - left - button.offsetWidth}px`);
+    // Das Menü ist symmetrisch; der linke Abstand gilt deshalb auf beiden Seiten.
+    dialog.style.setProperty('--search-anchor-inline', `${Math.max(left, 8)}px`);
     dialog.dataset.anchored = '';
     return true;
   }
@@ -931,6 +967,12 @@
   }
 
   button.addEventListener('click', open);
+  // Mobil ist die Suche eine eigene Seite: Die Zurück-Geste schließt sie wieder.
+  if (window.PadelMobileDialogPages) {
+    window.PadelMobileDialogPages.register({ isOpen: () => dialog.open, close: () => dialog.close() });
+    new MutationObserver(() => window.PadelMobileDialogPages.sync())
+      .observe(dialog, { attributes: true, attributeFilter: ['open'] });
+  }
   dialog.querySelector('.site-search-close').addEventListener('click', closeSearch);
   stackedFilters.addEventListener?.('change', () => {
     if (dialog.open && filterTray.contains(document.activeElement)) filtersRevealed = true;
@@ -987,7 +1029,11 @@
         returnFocus = null;
         requestAnimationFrame(() => window.PadelLigaRevealSearchTarget?.());
       }
+      // Mobil ersetzt das Ziel den Zurück-Schritt der Suche; Zurück führt dann dorthin, wo die Suche geöffnet wurde.
+      const replacesSearchEntry = window.PadelMobileDialogPages?.release() && link.href !== location.href;
+      if (replacesSearchEntry) event.preventDefault();
       dialog.close();
+      if (replacesSearchEntry) location.replace(link.href);
       return;
     }
     if (event.target.closest('[data-search-open-players]')) {

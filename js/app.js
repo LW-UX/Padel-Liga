@@ -9779,7 +9779,9 @@ async function initApp() {
         ? new URL(window.location.href)
         : window.PadelSeasonRouting.getSectionUrl(selectedSeason.id, initialSection, { preserveSearch: true, preserveHash: true });
       window.PadelSeasonRouting.ensureDocumentBase(url);
-      window.history.replaceState({ leagueSection: initialSection }, '', url);
+      // Ein offener oder nach dem Neuladen wiederkehrender Konto-Eintrag behält seine Kennung.
+      const { accountPage, mobileDialogPage } = window.history.state || {};
+      window.history.replaceState({ ...(accountPage ? { accountPage, mobileDialogPage } : {}), leagueSection: initialSection }, '', url);
     }
   } catch (error) {
     document.querySelector('main').innerHTML = `<div class="hint">Die Saison-Daten konnten nicht geladen werden.</div>`;

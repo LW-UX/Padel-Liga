@@ -671,7 +671,15 @@
     const visible = heading => heading?.id && !heading.closest('[hidden]')
       && (!heading.closest('dialog')?.open || heading.getClientRects().length > 0);
     // Der erste Punkt einer Gruppe springt zu deren Seitenüberschrift, damit „Einstellungen“ beziehungsweise „Partienübersicht“ sichtbar bleibt.
-    const item = (heading, anchor = '') => `<button type="button" data-account-section="${escapeHtml(heading.id)}"${anchor ? ` data-account-anchor="${anchor}"` : ''}>${escapeHtml(heading.textContent.trim())}</button>`;
+    // Wie mobil an der Partienübersicht steht die Zahl offener Aufgaben hinter „Zu bestätigen“ und „Ergebnis eintragen“.
+    const counts = getResultTaskGroupCounts();
+    const item = (heading, anchor = '') => {
+      const label = heading.textContent.trim();
+      const count = counts[heading.closest('[data-result-task-group]')?.dataset.resultTaskGroup] || 0;
+      const badge = count ? `<span class="auth-task-badge account-section-count" aria-hidden="true">${count}</span>` : '';
+      const ariaLabel = count ? ` aria-label="${escapeHtml(`${label} · ${count} offen`)}"` : '';
+      return `<button type="button" data-account-section="${escapeHtml(heading.id)}"${anchor ? ` data-account-anchor="${anchor}"` : ''}${ariaLabel}><span>${escapeHtml(label)}</span>${badge}</button>`;
+    };
     const group = (title, headings, anchor) => `<h3>${escapeHtml(title)}</h3>${headings.map((heading, index) => item(heading, index ? '' : anchor)).join('')}`;
     const profile = document.getElementById('account-display-name');
     const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
@@ -811,16 +819,21 @@
     ];
   }
 
-  function getActionableResultTasks() {
+  // Offene Aufgaben je Partiegruppe: „Zu bestätigen“ und „Ergebnis eintragen“ samt fälliger Trainings.
+  function getResultTaskGroupCounts() {
+    if (!state.session?.user) return { review: 0, past: 0 };
     const groups = getPlayerResultTaskGroups(
       getVisibleResultTasks(),
       Date.now(),
       state.profile?.app_role === 'admin'
     );
-    return [
-      ...groups.find(group => group.key === 'review').tasks.filter(task => task.task_type === 'review'),
-      ...groups.find(group => group.key === 'past').tasks
-    ];
+    const trainings = state.trainingTasks.filter(isTrainingTaskVisible);
+    return {
+      review: groups.find(group => group.key === 'review').tasks.filter(task => task.task_type === 'review').length
+        + trainings.filter(task => !isScheduledTrainingTask(task) && !task.created_by_me).length,
+      past: groups.find(group => group.key === 'past').tasks.length
+        + trainings.filter(task => isScheduledTrainingDue(task)).length
+    };
   }
 
   function getAccountTaskPromptCandidates() {
@@ -1046,12 +1059,9 @@
 
     const isLoggedIn = Boolean(state.session?.user);
     const displayName = getProfileDisplayName();
-    const taskCount = isLoggedIn ? getActionableResultTasks().length
+    const groupCounts = getResultTaskGroupCounts();
+    const taskCount = isLoggedIn ? groupCounts.review + groupCounts.past
       + state.courtCancellationTasks.length
-      + state.trainingTasks.filter(task => isTrainingTaskVisible(task) && (
-        isScheduledTrainingDue(task)
-        || (!isScheduledTrainingTask(task) && !task.created_by_me)
-      )).length
       + Number(window.PadelLiveTicker?.pendingTaskCount || 0) : 0;
     const label = button.querySelector('.auth-button-label');
     const badge = button.querySelector('.auth-task-badge');
@@ -1067,6 +1077,7 @@
     button.setAttribute('aria-label', isLoggedIn ? `Konto von ${displayName} öffnen` : 'Einloggen');
     button.title = isLoggedIn ? displayName : '';
     renderMenuAccount(taskCount);
+    renderAccountSectionNav();
   }
 
   // Mobil ist das Konto Teil des Menüs: Name, Partienübersicht, E-Mails (Admins) und Einstellungen stehen dort als eigene Zeilen.

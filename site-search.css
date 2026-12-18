@@ -10,7 +10,8 @@
 
 .site-search-trigger svg,
 .site-search-input > svg,
-.site-search-close > svg {
+.site-search-close > svg,
+.site-search-match-status > svg {
   stroke: currentColor;
   fill: none;
   stroke-linecap: round;
@@ -251,6 +252,9 @@
 }
 
 .site-search-result {
+  --search-match-status-size: 18px;
+  --search-match-outcome-size: 20px;
+  --search-match-title-gap: 0.75rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -273,6 +277,7 @@
 
 .site-search-match-identity {
   min-width: 0;
+  column-gap: var(--search-match-title-gap);
   white-space: nowrap;
 }
 
@@ -281,7 +286,6 @@
 }
 
 .site-search-match-season,
-.site-search-match-status,
 .site-search-match-date,
 .site-search-team-separator,
 span.site-search-pairing-separator,
@@ -295,26 +299,72 @@ span.site-search-pairing-separator,
   text-overflow: ellipsis;
 }
 
+.site-search-match-status {
+  display: inline-flex;
+  flex: 0 0 var(--search-match-status-size);
+  align-self: center;
+  color: var(--muted);
+}
+
+.site-search-match-status.is-played {
+  color: var(--text);
+}
+
+.site-search-match-status > svg {
+  width: var(--search-match-status-size);
+  height: var(--search-match-status-size);
+}
+
 .site-search-match-details {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 8px;
+  align-items: flex-start;
+  column-gap: calc(var(--search-match-status-size) + var(--search-match-title-gap) - var(--search-match-outcome-size));
   font-size: var(--text-base);
+}
+
+.site-search-match-details > :last-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.site-search-result:has(.site-search-match-status) .site-search-match-details:not(:has(.site-search-match-outcomes)) {
+  padding-inline-start: calc(var(--search-match-status-size) + var(--search-match-title-gap));
 }
 
 .site-search-match-outcomes {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex: 0 0 auto;
+  max-inline-size: 40%;
+  margin-block-start: max(0px, calc((1lh - var(--search-match-outcome-size)) / 2));
+  overflow-x: auto;
 }
 
 .site-search-match-outcomes .form-chip {
-  width: 20px;
-  height: 20px;
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--search-match-outcome-size);
+  height: var(--search-match-outcome-size);
   margin-left: 0;
   font-size: var(--text-xs);
   cursor: inherit;
+}
+
+.site-search-match-outcomes .form-training + .form-training {
+  margin-inline-start: -6px;
+}
+
+.site-search-match-outcomes .form-training:hover {
+  z-index: 1;
+}
+
+.site-search-results .site-search-player-searched {
+  color: var(--player-3);
+  font-weight: normal;
+}
+
+.site-search-results .site-search-player-selected {
+  color: var(--player-17);
+  font-weight: normal;
 }
 
 .site-search-match-date {
@@ -329,7 +379,6 @@ span.site-search-pairing-separator,
 }
 
 .site-search-match-season,
-.site-search-match-status,
 .site-search-match-date,
 .site-search-result > span,
 .site-search-comparison > span {
@@ -407,7 +456,11 @@ span.site-search-pairing-separator,
   }
 
   /* Aus dem Menü geöffnet bleibt das Suchfeld exakt an seiner Stelle; der Rest der Seite blendet aus. */
+  /* Die Fläche folgt dem sichtbaren Bereich statt 100vw, damit rechts nichts über den Rand ragt. */
   #site-search-dialog[data-anchored] {
+    inset: 0;
+    width: auto;
+    max-width: 100%;
     background: var(--bg);
   }
 
@@ -417,13 +470,37 @@ span.site-search-pairing-separator,
   }
 
   #site-search-dialog[data-anchored] .site-search-card {
-    padding-block-start: var(--search-anchor-top);
-    padding-inline: var(--search-anchor-left) var(--search-anchor-right);
+    padding-block-start: 0;
+    padding-inline: var(--search-anchor-inline);
     overscroll-behavior: none;
   }
 
+  /* Lange Trefferzeilen dürfen die Spalten nicht verbreitern, sonst lässt sich die Fläche seitlich verschieben. */
+  #site-search-dialog[data-anchored] :is(.site-search-content, .site-search-output-content, .site-search-results, .site-search-result) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #site-search-dialog[data-anchored] .site-search-card {
+    overflow-x: hidden;
+  }
+
+  /* Suchzeile und Filter bleiben an ihrer Startposition stehen; die Treffer laufen deckend darunter durch. */
   #site-search-dialog[data-anchored] .site-search-field {
+    position: sticky;
+    z-index: 2;
+    top: 0;
     column-gap: 0;
+    margin-inline: calc(-1 * var(--search-anchor-inline));
+    padding: var(--search-anchor-top) var(--search-anchor-inline) 10px;
+    background: var(--bg);
+  }
+
+  #site-search-dialog[data-anchored] .site-search-output-content {
+    padding-block-start: 2px;
+  }
+
+  #site-search-dialog[data-anchored][data-transition] .site-search-field {
+    background: transparent;
   }
 
   #site-search-dialog[data-anchored] .site-search-input > svg {
@@ -460,7 +537,8 @@ span.site-search-pairing-separator,
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    #site-search-dialog[data-anchored] {
+    #site-search-dialog[data-anchored],
+    #site-search-dialog[data-anchored] .site-search-field {
       transition: background-color 280ms ease;
     }
 

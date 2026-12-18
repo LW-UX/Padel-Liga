@@ -176,7 +176,7 @@ test('games are player-scoped for players and unfiltered for admins', () => {
     /function getMatchAtTimestamp\(value, fallback = Number\.POSITIVE_INFINITY\) \{[\s\S]*?(?=\n  function getBerlinMatchAtParts)/
   )?.[0] || '';
   const groupingSource = tippspielSource.match(
-    /function getPlayerResultTaskGroups\(tasks = \[\], now = Date\.now\(\), includeAll = false\) \{[\s\S]*?(?=\n  function getActionableResultTasks)/
+    /function getPlayerResultTaskGroups\(tasks = \[\], now = Date\.now\(\), includeAll = false\) \{[\s\S]*?(?=\n  \/\/ Offene Aufgaben je Partiegruppe)/
   )?.[0] || '';
   const getGroups = vm.runInNewContext(`(() => { ${timestampSource}\n${groupingSource}\nreturn getPlayerResultTaskGroups; })()`);
   const now = new Date('2026-09-01T12:00:00').getTime();

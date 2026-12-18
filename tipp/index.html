@@ -34,11 +34,11 @@
     })();
   </script>
   <link rel="stylesheet" href="../achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="../style.css?v=2026-12-18-tableiste-webapp">
+  <link rel="stylesheet" href="../style.css?v=2026-12-18-menue-suche-sichtbar">
   <link rel="stylesheet" href="../tipp.css?v=2026-12-18-mobile-tabbar">
-  <link rel="stylesheet" href="../site-search.css?v=2026-12-18-info-menue-suche">
+  <link rel="stylesheet" href="../site-search.css?v=2026-12-18-search-pairing-layout">
   <link rel="stylesheet" href="../match-statistics.css?v=2026-12-17-form-width">
-  <link rel="stylesheet" href="../account.css?v=2026-12-18-haftende-koepfe">
+  <link rel="stylesheet" href="../account.css?v=2026-12-18-kontomenue-zaehler">
   <link rel="stylesheet" href="../court-availability.css?v=2026-12-18-backup">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="../js/web-analytics.js?v=2026-12-13-ohne-cloudflare"></script>
@@ -53,19 +53,19 @@
   <script defer src="../js/profile-image-editor.js?v=2026-11-03-player-images"></script>
   <script defer src="../js/global-actions.js?v=2026-12-18-menue-liste-unten"></script>
   <script defer src="../js/score-input.js?v=2026-09-22-unified-score-counters"></script>
-  <script defer src="../js/mobile-dialog-pages.js?v=2026-11-17-account-path"></script>
+  <script defer src="../js/mobile-dialog-pages.js?v=2026-12-18-zurueck-ins-menue"></script>
   <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="../js/court-availability.js?v=2026-12-18-backup-branch"></script>
-  <script defer src="../js/account.js?v=2026-12-18-info-menue-suche"></script>
+  <script defer src="../js/account.js?v=2026-12-18-kontomenue-zaehler"></script>
   <script defer src="../js/preview-window.js?v=2026-10-21-tip-window"></script>
   <script defer src="../js/swipe-gesture.js?v=2026-10-22-swipe-thresholds"></script>
   <script defer src="../js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
   <script defer src="../js/headline-split.js?v=2026-11-03-headline-split-2"></script>
   <script defer src="../js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="../js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
-  <script defer src="../js/site-search-core.js?v=2026-12-18-result-circles"></script>
+  <script defer src="../js/site-search-core.js?v=2026-12-18-multiple-player-names"></script>
   <script defer src="../js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
-  <script defer src="../js/site-search.js?v=2026-12-18-info-menue-suche"></script>
+  <script defer src="../js/site-search.js?v=2026-12-18-search-pairing-layout"></script>
   <script defer src="../js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="../js/match-court.js?v=2026-11-18-court-separator"></script>
   <script defer src="../js/tipp-page.js?v=2026-12-18-mobile-tabbar"></script>
@@ -113,11 +113,11 @@
   </div>
   <nav class="site-nav" aria-label="Tippspiel-Navigation">
     <a class="site-nav-start" href="index.html" data-section="tippstart"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" stroke="none" d="M12 5.2 6.5 10V19.5h4v-5h3v5h4V10Z"/><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 9.8V19.5h4v-5h3v5h4V9.8"/></svg><span class="site-nav-label">Start</span></a>
-    <a href="index.html?bereich=tippuebersicht" data-section="tippuebersicht"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" d="M9 8.5h6v11H9zM3.5 12.5H9v7H3.5zM15 14.5h5.5v5H15z"/></svg><span class="site-nav-label"><span class="site-nav-label-long">Tipprangliste</span><span class="site-nav-label-short">Rangliste</span></span></a>
+    <a href="index.html?bereich=tippuebersicht" data-section="tippuebersicht"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" d="M9.75 8.5h4.5v11h-4.5zM2.25 12.5h4.5v7h-4.5zM17.25 14.5h4.5v5h-4.5z"/></svg><span class="site-nav-label"><span class="site-nav-label-long">Tipprangliste</span><span class="site-nav-label-short">Rangliste</span></span></a>
     <a href="index.html?bereich=tipptabelle" data-section="tipptabelle"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect class="site-nav-icon-fill" x="3.5" y="3.5" width="17" height="17" rx="2"/><path class="site-nav-icon-cut" d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/></svg><span class="site-nav-label"><span class="site-nav-label-long">Tippübersicht</span><span class="site-nav-label-short">Übersicht</span></span></a>
     <a href="index.html?bereich=tippen" data-section="tippen"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path class="site-nav-icon-cut" d="m9 12 2 2 4-4"/></svg><span class="site-nav-label"><span class="site-nav-label-long">Tippabgabe</span><span class="site-nav-label-short">Tippen</span></span></a>
     <a href="index.html?bereich=tippinfos" data-section="tippinfos"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="site-nav-icon-fill" cx="12" cy="12" r="8.5"/><path class="site-nav-icon-cut" d="M12 11v5.5M12 7.8h.01"/></svg><span class="site-nav-label">Infos</span></a>
-    <a class="site-nav-menu" data-section="tippmenu" href="index.html?bereich=tippmenu"><svg class="site-nav-icon site-nav-icon--lines" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg><span class="site-nav-label">Menü</span><span class="site-nav-badge" data-menu-badge hidden></span></a>
+    <a class="site-nav-menu" data-section="tippmenu" href="index.html?bereich=tippmenu"><svg class="site-nav-icon site-nav-icon--lines" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 7h15" pathLength="1"/><path d="M4.5 12h15" pathLength="1"/><path d="M4.5 17h15" pathLength="1"/></svg><span class="site-nav-label">Menü</span><span class="site-nav-badge" data-menu-badge hidden></span></a>
     <button class="site-nav-more-toggle" type="button" aria-expanded="false" aria-controls="site-nav-more-menu" hidden>Mehr</button>
     <div class="picker-menu site-nav-more-menu" id="site-nav-more-menu" hidden>
       <div class="site-nav-more-pages" role="group" aria-label="Seiten"></div>
