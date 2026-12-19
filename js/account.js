@@ -2146,9 +2146,9 @@
     </div>`;
   }
 
-  function readTrainingScorePair(round, kind, setIndex) {
+  function readScorePair(root, kind, setIndex) {
     return [0, 1].map(teamIndex => {
-      const input = round.querySelector(`[data-score-kind="${kind}"][data-score-set="${setIndex}"][data-score-team="${teamIndex}"]`);
+      const input = root.querySelector(`[data-score-kind="${kind}"][data-score-set="${setIndex}"][data-score-team="${teamIndex}"]`);
       const raw = String(input?.value ?? '').trim();
       return raw === '' ? null : Number(raw);
     });
@@ -2162,10 +2162,10 @@
         pairing: round.querySelector('[name="pairing"]')?.value || 'ab_cd',
         resultFormat,
         sets: Array.from({ length: config.regularSetCount }, (_, setIndex) => ({
-          score: readTrainingScorePair(round, 'set', setIndex),
-          tiebreak: readTrainingScorePair(round, 'set-tiebreak', setIndex)
+          score: readScorePair(round, 'set', setIndex),
+          tiebreak: readScorePair(round, 'set-tiebreak', setIndex)
         })),
-        matchTiebreak: config.hasMatchTiebreak ? readTrainingScorePair(round, 'match-tiebreak', 0) : [null, null]
+        matchTiebreak: config.hasMatchTiebreak ? readScorePair(round, 'match-tiebreak', 0) : [null, null]
       };
     });
   }
@@ -3991,14 +3991,6 @@ Dein Hanako-Leben-Squad`;
     buttons.forEach(button => { button.disabled = false; });
   }
 
-  function readResultScorePair(form, kind, setIndex) {
-    return [0, 1].map(teamIndex => {
-      const input = form.querySelector(`[data-score-kind="${kind}"][data-score-set="${setIndex}"][data-score-team="${teamIndex}"]`);
-      const raw = String(input?.value ?? '').trim();
-      return raw === '' ? null : Number(raw);
-    });
-  }
-
   function isValidTiebreakScore(score, target) {
     return window.PadelScoreInput.isValidTiebreak(
       window.PadelScoreInput.parseScorePair(score[0], score[1]),
@@ -4019,7 +4011,7 @@ Dein Hanako-Leben-Squad`;
   function validateSetTiebreak(form, score, setIndex, setWinner, label) {
     const needsTiebreak = Math.max(...score) === 7 && Math.min(...score) === 6;
     if (!needsTiebreak) return null;
-    const tiebreak = readResultScorePair(form, 'set-tiebreak', setIndex);
+    const tiebreak = readScorePair(form, 'set-tiebreak', setIndex);
     if (tiebreak.some(value => value === null)) throw new Error(`${label}: Satz-Tiebreak fehlt.`);
     if (!isValidTiebreakScore(tiebreak, 7)) {
       throw new Error(`${label}: Der Satz-Tiebreak benötigt einen regelkonformen Endstand.`);
@@ -4036,7 +4028,7 @@ Dein Hanako-Leben-Squad`;
   function readResultScore(form) {
     const format = form.dataset?.resultFormat || 'best-of-three';
     const regularSetCount = format === 'single-set' ? 1 : 2;
-    const scores = Array.from({ length: regularSetCount }, (_, setIndex) => readResultScorePair(form, 'set', setIndex));
+    const scores = Array.from({ length: regularSetCount }, (_, setIndex) => readScorePair(form, 'set', setIndex));
     const setWinners = scores.map((score, setIndex) => validateResultSet(
       score,
       format === 'single-set' ? 'Der Satz' : `Satz ${setIndex + 1}`
@@ -4062,7 +4054,7 @@ Dein Hanako-Leben-Squad`;
       wins[winner - 1] += 1;
       return wins;
     }, [0, 0]);
-    const matchTiebreak = readResultScorePair(form, 'match-tiebreak', 0);
+    const matchTiebreak = readScorePair(form, 'match-tiebreak', 0);
     const decidingStarted = matchTiebreak.some(value => value !== null);
     if (firstTwoWins[0] === firstTwoWins[1] && !decidingStarted) {
       throw new Error('Bei 1:1 bitte auch den Match-Tiebreak eingeben.');
@@ -4088,7 +4080,7 @@ Dein Hanako-Leben-Squad`;
     if (!form) return;
     const format = form.dataset?.resultFormat || 'best-of-three';
     const regularSetCount = format === 'single-set' ? 1 : 2;
-    const regularScores = Array.from({ length: regularSetCount }, (_, setIndex) => readResultScorePair(form, 'set', setIndex));
+    const regularScores = Array.from({ length: regularSetCount }, (_, setIndex) => readScorePair(form, 'set', setIndex));
     regularScores.forEach((score, setIndex) => {
       const needsTiebreak = score.every(Number.isInteger) && Math.max(...score) === 7 && Math.min(...score) === 6;
       const tiebreak = form.querySelector(`[data-result-set-tiebreak="${setIndex}"]`);
@@ -4332,7 +4324,7 @@ Dein Hanako-Leben-Squad`;
 
   function getTrainingSetData(round, setIndex) {
     const label = `Satz ${setIndex + 1}`;
-    const score = readTrainingScorePair(round, 'set', setIndex);
+    const score = readScorePair(round, 'set', setIndex);
     const classification = window.PadelScoreInput.classifyRegularSet(score[0], score[1]);
     if (classification.state === 'invalid') {
       throw new Error(`${label}: Nur erreichbare Zwischenstände sowie 6:X, 7:5 oder 7:6 sind gültig.`);
@@ -4352,7 +4344,7 @@ Dein Hanako-Leben-Squad`;
       && Math.max(...score) === 7
       && Math.min(...score) === 6;
     if (needsTiebreak) {
-      tiebreak = readTrainingScorePair(round, 'set-tiebreak', setIndex);
+      tiebreak = readScorePair(round, 'set-tiebreak', setIndex);
       const tiebreakClassification = window.PadelScoreInput.classifyTiebreak(tiebreak[0], tiebreak[1], 7);
       if (tiebreakClassification.state !== 'complete') {
         throw new Error(`${label}: Der Satz-Tiebreak benötigt einen regelkonformen Endstand.`);
@@ -4398,7 +4390,7 @@ Dein Hanako-Leben-Squad`;
     if (config.hasMatchTiebreak) {
       const firstTwoComplete = sets.every(set => set.state === 'complete');
       const splitSets = firstTwoComplete && hasSplitFirstTwoSets(regularScores);
-      const score = readTrainingScorePair(round, 'match-tiebreak', 0);
+      const score = readScorePair(round, 'match-tiebreak', 0);
       const classification = window.PadelScoreInput.classifyTiebreak(score[0], score[1], 10);
       if (firstTwoComplete && !splitSets) {
         throw new Error('Beim Format „2 Sätze + Match-Tiebreak“ müssen die ersten beiden Sätze 1:1 enden.');
@@ -4443,11 +4435,17 @@ Dein Hanako-Leben-Squad`;
     }
   }
 
+  function updateScoreSummaryFor(input) {
+    const trainingRound = input.closest('[data-training-round]');
+    if (trainingRound) updateTrainingRoundSummary(trainingRound);
+    else updateResultSummary(input.closest('[data-result-submit]'));
+  }
+
   function updateTrainingRoundSummary(round) {
     if (!round) return;
     const format = round.querySelector('[name="resultFormat"]')?.value || 'one_set';
     const config = getTrainingFormatConfig(format);
-    const scores = Array.from({ length: config.regularSetCount }, (_, setIndex) => readTrainingScorePair(round, 'set', setIndex));
+    const scores = Array.from({ length: config.regularSetCount }, (_, setIndex) => readScorePair(round, 'set', setIndex));
     scores.forEach((score, setIndex) => {
       const needsTiebreak = score.every(Number.isInteger) && Math.max(...score) === 7 && Math.min(...score) === 6;
       const tiebreak = round.querySelector(`[data-result-set-tiebreak="${setIndex}"]`);
@@ -4989,17 +4987,6 @@ Dein Hanako-Leben-Squad`;
         }
         return;
       }
-      const resultEntryToggle = event.target.closest('[data-result-entry-toggle]');
-      if (resultEntryToggle) {
-        const card = resultEntryToggle.closest('.result-task-card');
-        const form = card?.querySelector('.result-entry-form:not(.is-counterproposal)');
-        if (form) {
-          form.hidden = !form.hidden;
-          resultEntryToggle.textContent = form.hidden ? 'Ergebnis eintragen' : 'Eingabe schließen';
-          if (!form.hidden) updateResultSummary(form);
-        }
-        return;
-      }
       const scheduleToggle = event.target.closest('[data-match-schedule-toggle]');
       if (scheduleToggle) {
         const card = scheduleToggle.closest('.result-task-card');
@@ -5055,9 +5042,7 @@ Dein Hanako-Leben-Squad`;
         input.value = value;
         if (step > 0) initializeResultScorePair(input);
         window.PadelScoreInput.setActivePair(input.closest('.score-counter-pair'));
-        const trainingRound = input.closest('[data-training-round]');
-        if (trainingRound) updateTrainingRoundSummary(trainingRound);
-        else updateResultSummary(input.closest('[data-result-submit]'));
+        updateScoreSummaryFor(input);
         return;
       }
       const trainingToggle = event.target.closest('[data-training-toggle]');
@@ -5203,9 +5188,7 @@ Dein Hanako-Leben-Squad`;
         event.target.value = window.PadelScoreInput.sanitizeScoreValue(event.target.value);
         initializeResultScorePair(event.target);
         window.PadelScoreInput.setActivePair(event.target.closest('.score-counter-pair'));
-        const trainingRound = event.target.closest('[data-training-round]');
-        if (trainingRound) updateTrainingRoundSummary(trainingRound);
-        else updateResultSummary(event.target.closest('[data-result-submit]'));
+        updateScoreSummaryFor(event.target);
       }
     });
     document.addEventListener('padel:player-images-changed', renderProfileImageSettings);
@@ -5260,9 +5243,7 @@ Dein Hanako-Leben-Squad`;
       const input = event.target.closest('[data-result-score]');
       if (input && input.value) {
         input.value = '';
-        const trainingRound = input.closest('[data-training-round]');
-        if (trainingRound) updateTrainingRoundSummary(trainingRound);
-        else updateResultSummary(input.closest('[data-result-submit]'));
+        updateScoreSummaryFor(input);
       }
     });
     document.addEventListener('focusin', event => {

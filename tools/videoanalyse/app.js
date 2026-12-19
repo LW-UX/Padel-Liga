@@ -1,8 +1,19 @@
 const $ = selector => document.querySelector(selector);
 const video = $('video'), statusText = $('#status'), file = $('#file'), net = $('#net');
-const {names,types} = analysisData;
+const {names,categories,category,serveLabels} = analysisData;
 let removed = [];
 let events = [], stopped = false, timeline = [];
+const aliases=names.map(name=>{
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.maxLength=24;
+  input.placeholder=name;
+  label.append(name,input);
+  $('#aliases').append(label);
+  return input;
+});
+function swaps() { return [$('#swapNear').checked,$('#swapFar').checked]; }
+function positionName(id) { return names[analysisData.referenceId(id,swaps())]; }
+function playerName(id) { return aliases[id].value.trim() || positionName(id); }
 const markers = names.map((name,id) => {
   const marker = document.createElement('button');
   marker.textContent = name;
@@ -42,8 +53,8 @@ function showPlayers() {
     marker.hidden = !visible[id];
     if (marker.hidden) return;
     const {frame,player,x,top} = visible[id];
-    marker.title = player.manual ? 'Korrektur hier zurücknehmen' : 'Zu „'+names[id^1]+'“ wechseln';
-    marker.textContent = names[id]+(player.manual ? ' ✓' : player.inherited ? ' ↪' : player.uncertain ? ' ?' : '');
+    marker.title = player.manual ? 'Korrektur hier zurücknehmen' : 'Zu „'+playerName(id^1)+'“ wechseln';
+    marker.textContent = playerName(id)+(player.manual ? ' ✓' : player.inherited ? ' ↪' : player.uncertain ? ' ?' : '');
     marker.onclick = () => {
       video.pause();
       video.currentTime = frame.time;
@@ -54,7 +65,20 @@ function showPlayers() {
       markers[player.id].focus({preventScroll:true});
     };
     marker.style.left = Math.max(10,Math.min(90,x/9.6))+'%';
-    marker.style.top = Math.max(10,player.top/height*100)+'%';
+    marker.style.top = Math.max(10,top/height*100)+'%';
+    marker.style.transform='';
+  });
+  const boxes=[];
+  markers.forEach(marker=>{
+    if (marker.hidden) return;
+    let box=marker.getBoundingClientRect();
+    let shift=0;
+    while (shift<layer.clientHeight && boxes.some(b=>box.left<b.right && box.right>b.left && box.top<b.bottom && box.bottom>b.top)) {
+      shift+=box.height+2;
+      marker.style.transform='translate(-50%,calc(-100% - '+shift+'px))';
+      box=marker.getBoundingClientRect();
+    }
+    boxes.push(box);
   });
 }
 video.onseeked = $('#showPlayers').onchange = showPlayers;
@@ -75,7 +99,7 @@ const hands = names.map(name=>{
   return input;
 });
 handRow.insertCell();
-const rows = [...types,'Gesamt'].map(type=>{
+const rows = [...categories,'Gesamt'].map(type=>{
   const row = $('tbody').insertRow();
   row.insertCell().textContent = type;
   return Array.from({length:5},()=>row.insertCell());
@@ -84,8 +108,8 @@ function totals() {
   const counts = rows.map(()=>Array(5).fill(0));
   for (const {id,type} of events) {
     for (const i of [id,4]) {
-      counts[types.indexOf(type)][i]++;
-      counts[types.length][i]++;
+      counts[categories.indexOf(category(type))][i]++;
+      counts[categories.length][i]++;
     }
   }
   rows.forEach((row,i)=>row.forEach((cell,j)=>cell.textContent=counts[i][j]));
@@ -94,10 +118,26 @@ function totals() {
   drawWaveform();
 }
 function render(edited) {
+  hands.forEach((input,i)=>{
+    head.cells[i+1].textContent=playerName(i);
+    input.setAttribute('aria-label','Linkshänder '+playerName(i));
+  });
   totals();
   const list = $('#list');
   list.replaceChildren();
   events.sort((a,b) => a.time-b.time);
+  // Show implicit attempts without editing or verifying the partner entry.
+  const serveOptions=new Map();
+  function updateAttempts() {
+    for (const option of serveOptions.values()) option.textContent='Aufschlag';
+    for (const group of videoStats.rallies(events)) {
+      if (!group.second) continue;
+      const first=serveOptions.get(group.faults[0]);
+      const second=serveOptions.get(group.hits[0]);
+      if (first && !group.faults[0].serveStatus) first.textContent='Aufschlag (1. Fehler)';
+      if (second && !group.hits[0].serveStatus) second.textContent='Aufschlag (2. Versuch)';
+    }
+  }
   let editedRow;
   for (const event of [...events].reverse()) {
     const row = document.createElement('div');
@@ -123,18 +163,39 @@ function render(edited) {
       render(event);
     };
     row.append(seek,retime);
-    for (const options of [names,types]) {
-      const field = document.createElement('select');
-      for (const label of options) field.add(new Option(label));
-      field.selectedIndex = options===names ? event.id : types.indexOf(event.type);
-      field.onchange = () => {
-        if (options===names) event.id = field.selectedIndex;
-        else event.type = field.value;
-        setVerified(true);
-        totals();
-      };
-      row.append(field);
-    }
+    const person=document.createElement('select');
+    person.setAttribute('aria-label','Spieler bei '+formatSeconds(event.time));
+    names.forEach((_,i)=>person.add(new Option(playerName(i))));
+    person.selectedIndex=event.id;
+    person.onchange=()=>{
+      event.id=person.selectedIndex;
+      setVerified(true);
+      updateAttempts();
+      totals();
+    };
+    const stroke=document.createElement('select');
+    stroke.setAttribute('aria-label','Schlag bei '+formatSeconds(event.time));
+    for (const type of categories) stroke.add(new Option(type,type));
+    const attempts=document.createElement('optgroup');
+    attempts.label='Aufschlagversuche';
+    for (const [value,label] of Object.entries(serveLabels)) attempts.append(new Option(label,value));
+    stroke.append(attempts);
+    const serveOption=stroke.options[0];
+    serveOptions.set(event,serveOption);
+    stroke.value=event.serveStatus || category(event.type);
+    stroke.onchange=()=>{
+      if (Object.hasOwn(serveLabels,stroke.value)) {
+        event.type='Aufschlag';
+        event.serveStatus=stroke.value;
+      } else {
+        event.type=stroke.value;
+        delete event.serveStatus;
+      }
+      setVerified(true);
+      updateAttempts();
+      totals();
+    };
+    row.append(person,stroke);
     const check = document.createElement('label');
     verified.type = 'checkbox';
     verified.checked = !!event.verified;
@@ -152,6 +213,8 @@ function render(edited) {
       if (event.prediction) removed.push(event.prediction);
       events.splice(events.indexOf(event),1);
       row.remove();
+      serveOptions.delete(event);
+      updateAttempts();
       totals();
       saveProject();
     };
@@ -159,6 +222,7 @@ function render(edited) {
     list.append(row);
     if (event===edited) editedRow=row;
   }
+  updateAttempts();
   list.scrollTop = editedRow ? editedRow.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop : 0;
 }
 for (const button of document.querySelectorAll('[data-step]')) {
@@ -175,14 +239,17 @@ $('#add').onclick = () => {
   saveProject();
 };
 $('#save').onclick = () => {
-  const lines = events.map(e => [e.time.toFixed(3).replace('.',','),names[e.id],e.type].join(';'));
+  const csv=analysisData.toCSV(events);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob(['\uFEFFSekunden;Position;Schlag\n'+lines.join('\n')],{type:'text/csv'}));
+  link.href = URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));
   link.download = 'padel-schlaege.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href),10000);
 };
-net.oninput = () => $('#line').style.top = net.value+'%';
+net.oninput = () => {
+  $('#line').style.top=net.value+'%';
+  $('#line').style.transform='rotate('+Math.atan(Number($('#tilt').value)/100)+'rad)';
+};
 file.onchange = () => {
   if (!file.files.length) return;
   $('#workspace').hidden = true;
@@ -218,17 +285,9 @@ $('#reference').onchange = async () => {
   if (!csv) return;
   const source = video.src;
   try {
-    const lines = (await csv.text()).trim().split(/\r?\n/);
+    const text=await csv.text();
     if (source !== video.src || $('#start').disabled) return;
-    if (lines.shift() !== 'Sekunden;Position;Schlag' || !lines.length) throw Error();
-    const imported = lines.map(line => {
-      const [stamp,position,type,...extra] = line.split(';');
-      const time = Number(stamp.replace(',','.'));
-      const id = names.indexOf(position);
-      if (!stamp.trim() || !Number.isFinite(time) || time<0 || time>video.duration+.001 ||
-          id<0 || !types.includes(type) || extra.length) throw Error();
-      return {time,id,type,source:'csv'};
-    });
+    const imported=analysisData.fromCSV(text,video.duration);
     if (events.length && !confirm('Schlagliste durch die CSV ersetzen?')) return;
     events = imported;
     removed = [];
@@ -274,7 +333,7 @@ async function analyze(onlyPlayers) {
   }
   const keep = onlyPlayers ? events : events.filter(e => until>0 && e.time<=until);
   if (keep.length<events.length && !confirm('Nur die ersten '+keep.length+' Einträge behalten und die übrigen ersetzen?')) return;
-  const controls = [file,net,$('#trackOnly'),$('#showPlayers'),$('#training'),$('#restore'),$('#backup'),...hands,...document.querySelectorAll('[data-step]'),$('#add'),$('#start'),$('#keep'),$('#reference'),$('#method'),$('#save')];
+  const controls = [file,net,$('#reportTab'),...document.querySelectorAll('#identity input,#transfer button,#transfer input'),$('#trackOnly'),$('#showPlayers'),$('#training'),$('#restore'),$('#backup'),...hands,...document.querySelectorAll('[data-step]'),$('#add'),$('#start'),$('#keep'),$('#reference'),$('#method'),$('#save')];
   $('#anchors').hidden = true;
   $('#list').inert = true;
   controls.forEach(c => c.disabled = true);
@@ -323,6 +382,7 @@ async function analyze(onlyPlayers) {
           model = await loadModel(true);
           newTimeline = await scanPlayers(model,[...keep,...found],handsAtStart,.5);
           if (!stopped) {
+            if (newTimeline.some(f=>f.players.length)) newTimeline=retainCorrections(timeline,newTimeline);
             found = playerTracking.assign(found,newTimeline,handsAtStart);
             const teams = new Set(newTimeline.flatMap(f=>f.players.map(p=>Math.floor(p.id/2))));
             trackingStatus = teams.size===2 ? 'Startpositionen bleiben je Team erhalten. ' :
@@ -335,7 +395,7 @@ async function analyze(onlyPlayers) {
         if (stopped) { statusText.textContent = 'Gestoppt. Bisherige Liste bleibt erhalten.'; return; }
       }
       if (newTimeline.some(f=>f.players.length)) {
-        timeline = retainCorrections(timeline,newTimeline);
+        timeline = newTimeline;
         $('#showPlayers').checked=true;
       }
       events = keep.concat(found.filter(e=>!until || e.time>until).map(e=>analysisData.predicted(e,$('#method').value)));
@@ -374,6 +434,7 @@ async function analyze(onlyPlayers) {
     statusText.textContent = onlyPlayers ? 'Spielererkennung fehlgeschlagen. Prüfe Internetverbindung und Videoformat. Die Schlagliste bleibt erhalten.' : useBall || model ? 'Analyse unterbrochen. Bitte Videoformat prüfen.' : 'KI konnte nicht starten. Prüfe Internet und WebGL. Manuelle Erfassung bleibt verfügbar.';
   } finally {
     controls.forEach(c => c.disabled = false);
+    updateClip();
     $('#stop').disabled = true;
     video.controls = true;
     $('#list').inert = false;

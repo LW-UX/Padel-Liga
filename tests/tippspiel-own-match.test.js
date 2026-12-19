@@ -25,7 +25,7 @@ function fn(name) {
 test('PadelTipp uses the authenticated profile player for blue names and own-match locking', () => {
   const state = { profile: { player_id: 'a' } };
   const context = vm.createContext({ state, escapeHtml: value => String(value) });
-  vm.runInContext([fn('isOwnMatch'), fn('renderTeam'), fn('getStatusChip')].join('\n'), context);
+  vm.runInContext([fn('isMatchOfPlayer'), fn('isOwnMatch'), fn('renderTeam'), fn('getStatusChip')].join('\n'), context);
 
   const ownMatch = {
     team1: { playerIds: ['a', 'b'] },

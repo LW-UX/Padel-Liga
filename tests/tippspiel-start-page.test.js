@@ -128,7 +128,6 @@ test('prediction rankings reuse company badges with short labels only', () => {
   assert.match(script, /class="firma-icon firma-\$\{escapeHtml\(company\)\} prediction-company-badge"/);
   assert.match(script, /return renderPredictionAccountTypeIcon\(entry\) \+ \(company \? renderPredictionCompanyBadge\(entry\) : ''\)/);
   assert.match(script, /\$\{renderPredictionAccountBadges\(entry\)\}<\/span><\/td>/);
-  assert.match(ligaScript, /function renderPredictionCompanyBadge\(entry\)/);
   assert.match(style, /\.prediction-rank-account \.prediction-company-badge \{[\s\S]*margin-left: 4px;/);
   assert.match(decisions, /Firmen-Icon/);
 });

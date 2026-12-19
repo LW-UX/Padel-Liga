@@ -11,7 +11,6 @@
         tiebreak: score[3] == null ? null : [+score[3], +score[4]], target: index === 2 ? 10 : null };
     });
   }
-  const totals = winners => winners.reduce((score, winner) => { score[winner - 1]++; return score; }, [0, 0]);
   const ended = (score, target) => target ? Math.max(...score) >= target && Math.abs(score[0] - score[1]) >= 2
     : (Math.max(...score) >= 6 && Math.abs(score[0] - score[1]) >= 2) || Math.max(...score) === 7;
   function validateSequence(winners, expected, target, complete = true) {
@@ -80,8 +79,8 @@
       if (set.target) return `<section class="widget match-statistics-section match-history-set match-history-set--match-tiebreak"><h3>${set.title}</h3>
         ${renderMatchTiebreak(set, part.winners || [])}
       </section>`;
-      return `<section class="widget match-statistics-section match-history-set${set.target ? ' match-history-set--match-tiebreak' : ''}"><h3>${set.title} · ${set.score.join(':')}</h3>
-        ${renderRows(part.winners, part.servers, data.players || [], Boolean(set.target))}
+      return `<section class="widget match-statistics-section match-history-set"><h3>${set.title} · ${set.score.join(':')}</h3>
+        ${renderRows(part.winners, part.servers, data.players || [])}
         ${set.tiebreak ? `<p class="hint match-history-tiebreak">Satz-Tiebreak · ${set.tiebreak.join(':')}</p>${part.points.length ? renderRows(part.points, [], [], true) : ''}` : ''}
       </section>`;
     }).join('');
@@ -146,7 +145,7 @@
       <div class="match-history-actions"><button type="button" class="primary-button" data-history-save${disabled}>${busy ? 'Wird gespeichert …' : 'Spielverlauf speichern'}</button><button type="button" class="secondary-button" data-history-cancel${disabled}>Abbrechen</button></div>
     </section>`;
   }
-  const api = { sections, totals, ended, validateSequence, validate, sequenceStatus, empty, render, editor };
+  const api = { sections, validateSequence, validate, sequenceStatus, empty, render, editor };
   if (typeof module !== 'undefined') module.exports = api;
   else window.PadelMatchHistory = api;
 })();

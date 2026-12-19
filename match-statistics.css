@@ -105,7 +105,6 @@
   max-width: calc(100% - 1rem);
   border: 0;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
-  color: var(--text);
   cursor: var(--cursor-pointer);
   font: inherit;
   font-size: var(--text-sm);

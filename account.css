@@ -1115,21 +1115,7 @@
       min-width: 0;
       color: var(--text);
     }
-    .training-picker-search-control::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      right: 0.85rem;
-      z-index: 2;
-      width: 6px;
-      height: 6px;
-      border-right: 1.5px solid currentColor;
-      border-bottom: 1.5px solid currentColor;
-      pointer-events: none;
-      transform: translateY(-65%) rotate(45deg);
-      transform-origin: center;
-      transition: transform 160ms ease;
-    }
+    .training-picker-search-control::after { z-index: 2; }
     .training-picker-search-control .training-picker-toggle::after { display: none; }
     .training-picker-toggle {
       display: flex;
@@ -1160,7 +1146,6 @@
     }
     .training-picker-search-input::-webkit-search-cancel-button { display: none; }
     .training-picker.open .training-picker-search-control { color: var(--accent); }
-    .training-picker.open .training-picker-search-control::after { transform: translateY(-35%) rotate(225deg); }
     .training-picker.open .training-picker-search-control .training-picker-toggle { visibility: hidden; }
     .training-picker.open .training-picker-search-input {
       display: block;
@@ -1295,16 +1280,6 @@
       cursor: var(--cursor-pointer);
       padding: 0;
       place-items: center;
-    }
-    .training-round-remove svg {
-      display: block;
-      width: 18px;
-      height: 18px;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-width: 3.2;
-      pointer-events: none;
     }
     .training-round-summary { min-height: 1rem; }
     .training-task-rounds { display: grid; gap: 14px; }

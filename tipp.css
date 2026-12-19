@@ -503,16 +503,6 @@
       vertical-align: -2px;
     }
     .prediction-table-racket:has(+ .prediction-table-points) { color: var(--text); }
-    .prediction-table-racket svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.7;
-    }
     table.rt.prediction-table tbody tr.authenticated-player-highlight > * {
       background-color: color-mix(in srgb, var(--accent2) 20%, var(--bg));
     }
@@ -663,7 +653,6 @@
       grid-column: 1;
       grid-row: 1;
       display: flex;
-      align-items: baseline;
       gap: 0.6rem;
       min-width: 0;
       align-items: center;

@@ -144,26 +144,199 @@ function returnShot(frames,time,flight,floor,leftHanded) {
   return {time,id,type,contactX:x};
 }
 
+// A possible far serve needs a sound, a low departure behind the net
+// and a diagonal flight into the receiving half before the first near hit.
+function incomingServe(frames,sounds,contact,floor) {
+  for (const sound of sounds) {
+    if (contact-sound.time<.75 || contact-sound.time>1.85) continue;
+    const window=frames.filter(f=>f.time>=sound.time-.12 && f.time<contact);
+    for (const frame of window) {
+      if (frame.time>sound.time+.1) break;
+      for (const b of frame.balls) {
+        if (b.score<125 || Math.abs(b.x-480)>120 || b.y<floor-85 || b.y>floor-30) continue;
+        const dir=Math.sign(480-b.x);
+        let last=b,count=1;
+        for (const next of window) {
+          if (next.time<=frame.time) continue;
+          const ball=next.balls.find(p=>p.score>125 && (p.x-last.x)*dir>3 &&
+            Math.abs(p.x-last.x)<85 && p.y>last.y-28 && p.y<last.y+70);
+          if (!ball) continue;
+          last=ball;
+          if (++count>=5 && last.y>floor+35 && (last.x-480)*dir>48)
+            return {time:frame.time,contactX:b.x,id:b.x<480 ? 2 : 3,type:'Aufschlag'};
+        }
+      }
+    }
+  }
+}
+
+// Look for a short rising or inward arc, including straight lobs and volleys
+// that do not travel far enough sideways for flights(). Predict the next
+// position instead of joining independent yellow patches across the court.
+function shortArcs(frames,floor) {
+  const arcs=[];
+  for(const frame of frames){
+    for(const a of frame.balls){
+      if(a.score<125 || a.y<floor-140)continue;
+      let best;
+      for(let j=frame.index+1;j<=frame.index+2 && frames[j];j++){
+        const start=frames[j], dt=start.time-frame.time;
+        if(dt<=0 || dt>.09)continue;
+        for(const b of start.balls){
+          let vx=(b.x-a.x)/dt,vy=(b.y-a.y)/dt;
+          if(b.score<110 || vy>350 || Math.hypot(vx,vy)>4500)continue;
+          if(vy> -160 && vx*Math.sign(480-a.x)<145)continue;
+          let last=start.time,end=b,count=2,total=a.score+b.score;
+          for(let k=j+1;k<frames.length;k++){
+            const f=frames[k],gap=f.time-last;
+            if(gap>.085 || f.time-frame.time>.29)break;
+            let next,limit=3.5+Math.hypot(vx,vy)*gap*.32;
+            for(const p of f.balls){
+              const error=Math.hypot(end.x+vx*gap-p.x,end.y+vy*gap-p.y);
+              if(p.score>94 && error<limit){limit=error;next=p;}
+            }
+            if(!next)continue;
+            vx=.3*vx+.7*(next.x-end.x)/gap;
+            vy=.3*vy+.7*(next.y-end.y)/gap;
+            last=f.time;
+            end=next;
+            count++;
+            total+=next.score;
+          }
+          const rise=a.y-end.y,inward=Math.abs(a.x-480)-Math.abs(end.x-480);
+          if(count<5 || total/count<135 || end.y>floor+12 || Math.abs(end.x-480)>(rise>150 ? 290 : 210))continue;
+          const central=Math.abs(a.x-480)<115 && Math.abs(end.x-480)<130;
+          if(!(rise>72 && inward> -75 || inward>52 && rise> -35 ||
+            central && count>=7 && (rise>40 || inward>=0 && Math.abs(end.x-a.x)>72 && rise> -55)))continue;
+          const strength=Math.hypot(rise,inward)*count;
+          if(!best || strength>best.strength){
+            best={index:frame.index,time:frame.time,...a,end,count,strength,shirts:frame.shirts};
+          }
+        }
+      }
+      if(best)arcs.push(best);
+    }
+  }
+  return arcs;
+}
+
+// A steep lob is still on its way when the first impact sound comes in.
+// Do not force a return at the first floor bounce of a serve.
+function replySound(sounds,flight,next,serve,floor) {
+  const high=flight.y-flight.end.y>130 && flight.end.y<floor-125;
+  const earliest=serve ? .92 : high ? 1.65 : .48;
+  const latest=high ? 3.45 : 2.15;
+  const target=serve ? 1.35 : high ? 2.8 : 1;
+  let best,score=-Infinity;
+  for(const sound of sounds){
+    const time=sound.time-.15,delay=time-flight.time;
+    if(delay<earliest || delay>latest || time>next-.42)continue;
+    const value=Math.log(Math.min(sound.power,6))-Math.abs(delay-target)*1.25;
+    if(value>score){best=sound;score=value;}
+  }
+  return best;
+}
+
+// Recover diagonal serves that are partly hidden at the far baseline.
+// A continuous moving track into the near court must precede the
+// receiver's shot. Backtrack towards the server rather than the receiver.
+function serveTrack(frames,contact,floor) {
+  for(const frame of frames){
+    if(contact-frame.time>1.55 || contact-frame.time<.68)continue;
+    for(const a of frame.balls){
+      if(a.score<105 || Math.abs(a.x-480)>63 || a.y<floor-85 || a.y>floor-38)continue;
+      for(const dir of [-1,1]){
+        let end=a,last=frame.time,count=1;
+        for(let j=frame.index+1;j<frames.length;j++){
+          const f=frames[j],dt=f.time-last;
+          if(dt>.115 || f.time>contact-.06)break;
+          const next=f.balls.find(p=>p.score>110 && (p.x-end.x)*dir>=1 &&
+            Math.abs(p.x-end.x)<dt*2050 && p.y>end.y-7 && p.y<end.y+dt*1300);
+          if(!next)continue;
+          end=next;
+          last=f.time;
+          count++;
+          if(count>=8 && end.y>floor+30 && (end.x-a.x)*dir>64){
+            const time=Math.max(0,frame.time-.1);
+            return {time,contactX:a.x-dir*15,id:a.x-dir*15<480 ? 2 : 3,type:'Aufschlag'};
+          }
+        }
+      }
+    }
+  }
+}
+
+// Incoming motion approaching the start of an arc can confirm a soft
+// volley even when the audio detector picked an unrelated louder impact.
+function approaching(frames,arc) {
+  let n=0;
+  for(let i=arc.index-1;i>=0;i--){
+    const f=frames[i],dt=arc.time-f.time;
+    if(dt>.23)break;
+    if(f.balls.some(b=>b.score>135 && Math.abs(b.x-arc.x)<28+dt*620 &&
+        b.y<arc.y+110 && b.y>arc.y-40-dt*870))n++;
+  }
+  return n>=3;
+}
+
 function ballEvents(frames,sounds,floor,leftHanded) {
   const events=[];
   const outgoing=flights(frames,floor);
+  for(const arc of shortArcs(frames,floor).sort((a,b)=>b.strength-a.strength)){
+    const near=outgoing.find(f=>Math.abs(f.time-arc.time)<1.02);
+    const sound=sounds.some(s=>Math.abs(s.time-.14-arc.time)<.18);
+    const strong=arc.y-arc.end.y>80 && arc.count>=6;
+    if(!near && (sound || (strong && approaching(frames,arc))))outgoing.push(arc);
+    else if(near && sound && arc.time>near.time+.2 && arc.time<near.time+.48 &&
+      arc.y-arc.end.y>100 && near.end.y>floor)Object.assign(near,arc);
+  }
+  outgoing.sort((a,b)=>a.time-b.time);
   for(const [i,flight] of outgoing.entries()){
     const id=flight.x<480 ? 0 : 1;
     const time=flight.time;
-    const near=sounds.find(s=>Math.abs(s.time-time-.1)<.27);
-    const contact=near ? Math.max(0,near.time-.14) : time;
-    const type=nearType(flight,floor,leftHanded[id]);
+    // Near the edge the contact can precede the first visible frame.
+    const edge=Math.abs(flight.x-480)>425 && flight.y<floor;
+    const near=sounds.filter(s=>Math.abs(s.time-time-.14)<.19)
+      .sort((a,b)=>Math.abs(a.time-time-.14)-Math.abs(b.time-time-.14))[0];
+    const earlier=edge && !near && sounds.find(s=>s.time-.14>time-.52 && s.time-.14<time-.19 && s.power>4);
+    const contact=near || earlier ? Math.max(0,(near || earlier).time-.14) : time;
+    const opening=!events.length || contact-events.at(-1).time>=4;
+    const serve=opening && (incomingServe(frames,sounds,contact,floor) || serveTrack(frames,contact,floor));
+    if(serve)events.push(serve);
+    const serving=opening && !serve && flight.y>floor && Math.abs(flight.x-480)>170;
+    if(opening && !serve && !serving && flight.y<floor && sounds.length && (!near || flight.strength))continue;
+    // A weak arc isolated from the preceding exchange can also be a
+    // player collecting a ball. Require an incoming track or a new serve.
+    if(flight.strength && events.length && contact-events.at(-1).time>2 &&
+      !serve && !serving && (!near || !approaching(frames,flight)))continue;
+    const type=serving ? 'Aufschlag' : nearType(flight,floor,leftHanded[id]);
     events.push({time:contact,id,type,contactX:flight.x});
     const next=outgoing[i+1]?.time ?? Infinity;
-    const sound=sounds.filter(s=>s.time>time+.65 && s.time<Math.min(time+1.98,next-.24))
-      .sort((a,b)=>b.power-a.power)[0];
+    const sound=replySound(sounds,flight,next,serving,floor);
     if(!sound)continue;
     const reply=returnShot(frames,sound.time-.15,flight,floor,leftHanded);
+    if(serving && (reply.contactX-480)*(flight.x-480)>0){
+      reply.contactX=480-Math.sign(flight.x-480)*60;
+      reply.id=flight.x>480 ? 2 : 3;
+      reply.type='Unklar';
+    }
+    // A lone sound after the end of play is not enough for a terminal
+    // reply. Look for moving ball samples on the far court around impact.
+    if(next-reply.time>3 && frames.at(-1).time>reply.time+.2 &&
+       !frames.some(f=>Math.abs(f.time-reply.time)<.2 && f.balls.some(b=>
+         Math.abs(b.x-reply.contactX)<90 && b.y<floor-20 && b.y>floor-180 && b.score>105)))continue;
     events.push(reply);
     const overhead=descendingLob(frames,sounds,reply.time,Math.min(next-.45,reply.time+2.3),floor);
-    if(overhead)events.push(overhead);
+    if(overhead){
+      events.push(overhead);
+      const follow=sounds.find(s=>s.time-.15>overhead.time+.45 && s.time-.15<Math.min(next-.45,overhead.time+1.3) && s.power>=4);
+      if(follow && frames.some(f=>Math.abs(f.time-follow.time+.15)<.13 &&
+        f.balls.some(b=>Math.abs(b.x-480)<145 && b.y<floor-30 && b.y>floor-140 && b.score>110))){
+        events.push(returnShot(frames,follow.time-.15,flight,floor,leftHanded));
+      }
+    }
   }
-  return events;
+  return events.sort((a,b)=>a.time-b.time);
 }
 
 function nearType(flight,floor,left) {
@@ -198,7 +371,7 @@ function descendingLob(frames,sounds,start,end,floor){
   }
 }
 
-if(typeof module!=='undefined')module.exports={ballEvents,peaks,flights};
+if(typeof module!=='undefined')module.exports={ballEvents,peaks,flights,scanFrame};
 
 async function capture(video,net,stop,progress){
   const canvas=document.createElement('canvas');

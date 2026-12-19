@@ -173,6 +173,7 @@ test('a closed season keeps historical matches visible without reopening submiss
     fn(tipping, 'getPredictionLocalMatches', '  '),
     fn(tipping, 'getActualSets', '  '),
     fn(tipping, 'isCancelledMatch', '  '),
+    fn(tipping, 'isMatchOfPlayer', '  '),
     fn(tipping, 'isOwnMatch', '  '),
     fn(tipping, 'getPreviewWindowMatch', '  '),
     fn(tipping, 'isOutsidePreviewWindow', '  '),

@@ -116,7 +116,7 @@ test('profile Elo tooltips stay inside narrow panels at every chart edge', () =>
   const source = appSource.match(/function positionPlayerProfileEloTooltip\([\s\S]*?\n\}/)[0];
   for (const mobile of [false, true]) {
     const position = vm.runInNewContext(`(() => { ${source}; return positionPlayerProfileEloTooltip; })()`, {
-      window: { matchMedia: () => ({ matches: mobile }) }
+      isMobileViewport: () => mobile
     });
     for (const width of [240, 320, 460, 1100]) {
       const svg = { parentNode: { clientWidth: width, clientHeight: 210 } };

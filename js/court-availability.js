@@ -3,8 +3,10 @@
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
   const format = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
   const today = () => format.format(new Date());
-  const clock = value => new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
-  const dateLabel = value => new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeZone: 'Europe/Berlin' }).format(new Date(`${value}T12:00:00Z`));
+  const clockFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const dateLabelFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeZone: 'Europe/Berlin' });
+  const clock = value => clockFormat.format(new Date(value));
+  const dateLabel = value => dateLabelFormat.format(new Date(`${value}T12:00:00Z`));
   const defaultFilter = seasonId => /winter/i.test(String(seasonId || '')) ? 'indoor' : 'outdoor';
   const minute = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
   const timeLabel = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;

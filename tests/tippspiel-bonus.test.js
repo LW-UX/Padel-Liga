@@ -158,7 +158,7 @@ test('bonus cards share the regular tipping lists and preserve the requested ord
   assert.match(style, /\.prediction-bonus-picker,[\s\S]*\.prediction-bonus-picker \.viewer-combobox \{ width: 100%; \}/);
   assert.match(style, /\.viewer-picker\.open\.prediction-bonus-picker--no-search \.viewer-combobox \.secondary-button/);
   assert.doesNotMatch(style, /\.prediction-bonus-picker \.viewer-search-input \{/);
-  assert.match(style, /\.prediction-bonus-copy \{[\s\S]*display: flex;[\s\S]*align-items: baseline;/);
+  assert.match(style, /\.prediction-bonus-copy \{[\s\S]*display: flex;[\s\S]*align-items: center;/);
   assert.match(style, /\.prediction-bonus-copy span \{[\s\S]*text-wrap: balance;/);
   assert.match(style, /\.prediction-bonus-answer,[\s\S]*\.prediction-bonus-result \{/);
   assert.match(style, /\.prediction-bonus-options \{[\s\S]*grid-column: 1 \/ -1;[\s\S]*grid-row: 2;/);

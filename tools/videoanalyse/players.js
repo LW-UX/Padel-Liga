@@ -24,6 +24,35 @@ const playerTracking = (() => {
     return [...mean, Math.sqrt(Math.max(0,square/count-mean[1]**2))];
   }
 
+  // On a blue court, locate the transition from shoe to floor below the
+  // detected ankle. Require several shoe rows and clear court immediately
+  // underneath, so an isolated net thread or a painted line is insufficient.
+  function soleY(image,ankle,size) {
+    const {width,height,data}=image;
+    const cx=Math.round(ankle.x),radius=Math.max(4,Math.round(size*.36));
+    const start=Math.round(ankle.y),end=Math.ceil(ankle.y+size*.5);
+    if (cx-radius<0 || cx+radius>=width || start<0 || end+2>=height) return null;
+    let rows=0,last=null;
+    for (let y=start;y<=end+2;y++) {
+      let shoe=0,blue=0;
+      for (let x=cx-radius;x<=cx+radius;x++) {
+        const i=(y*width+x)*4;
+        const b=data[i+2],contrast=b-data[i];
+        if (b<145 || contrast<100) shoe++;
+        if (b>165 && contrast>110) blue++;
+      }
+      if (shoe>=2 && shoe<=radius*1.6) {
+        last=y;
+        rows++;
+      } else if (last!==null && y-last===2) {
+        if (rows>=2 && blue>=radius*1.6 && last<=end) return last+1;
+        rows=0;
+        last=null;
+      }
+    }
+    return null;
+  }
+
   function describe(p,image,floor) {
     if (![11,12,23,24].every(i=>visible(p[i]))) return null;
     const shoulder=mid(p[11],p[12]), hip=mid(p[23],p[24]);
@@ -56,6 +85,9 @@ const playerTracking = (() => {
         [15,'leftWrist'],[16,'rightWrist'],[23,'leftHip'],[24,'rightHip'],[25,'leftKnee'],
         [26,'rightKnee'],[27,'leftAnkle'],[28,'rightAnkle']]) {
       joints[name]=visible(p[i]) ? {x:p[i].x,y:p[i].y} : null;
+    }
+    if (!near) for (const ankle of [joints.leftAnkle,joints.rightAnkle]) {
+      if (ankle) ankle.soleY=soleY(image,ankle,size);
     }
     return {joints,near,x:hip.x,y:hip.y,top:shoulder.y-size*.64,size,shirt,shorts,shoes,build,wrists,
       quality:p[23].visibility+p[24].visibility+feet.length*.4};
@@ -132,14 +164,18 @@ const playerTracking = (() => {
     const extrapolate=prior>0 && prior<.55 ? Math.min(1,dt/prior) : 0;
     const predicted=extrapolate ? mid(previous,last,1+extrapolate) : last;
     const travel=dist(p,predicted)/Math.max(p.size,last.size);
-    const motion=Math.min(.48,.16*travel)*Math.max(0,1-dt/1.35);
+    // Distant silhouettes have few pixels. Don't let a single missed
+    // teammate or an outlier in a wrist/ankle detection reverse their IDs.
+    const motion=Math.min(.32,.11*travel)*Math.max(0,1-dt/1.35);
+    const priorSide=!p.near && (p.x-480)*(anchor.x-480)<0
+      ? .17*Math.min(1,Math.abs(p.x-480)/40) : 0;
     // Only use wrist motion close to a candidate contact, with both hands visible.
     let hand=0;
     if (contact && dt>0 && dt<=.35 && p.wrists.every(Boolean) && last.wrists.every(Boolean)) {
       const [l,r]=p.wrists.map((w,i)=>dist(w,last.wrists[i])/dt);
       if (Math.max(l,r)>3 && Math.abs(l-r)>2) hand=(left ? l<r : r<l) ? .075 : 0;
     }
-    return .75*appearance(anchor,p)+.25*appearance(last,p)+motion+hand;
+    return .7*appearance(anchor,p)+.3*appearance(last,p)+motion+hand+priorSide;
   }
 
   // Seed the two identities on each half from a common frame. Compare both
@@ -152,11 +188,11 @@ const playerTracking = (() => {
       if (seed<0) continue;
       // Favour unobstructed examples from the opening few frames.
       let anchors=team[seed], best=-Infinity;
-      for(let j=seed;j<frames.length && frames[j].time-frames[seed].time<1.5;j++){
+      for(let j=seed;j<frames.length && frames[j].time-frames[seed].time<(first===2 ? 8 : 1.5);j++){
         const pair=team[j];
         if(pair.length!==2 || pair[0].x>=480 || pair[1].x<=480) continue;
         const quality=pair.reduce((sum,p)=>sum+p.quality+p.shorts.filter(Boolean).length*.2
-          +p.shoes.filter(Boolean).length*.15,0)+appearance(...pair);
+          +p.shoes.filter(Boolean).length*.15,0)+2*appearance(...pair);
         if(quality>best){best=quality;anchors=pair;}
       }
       for (const step of [1,-1]) {
@@ -324,6 +360,37 @@ const playerTracking = (() => {
     }
   }
 
+  // Look at the preparation and contact, not just the follow-through.
+  // An extended hitting arm is more informative than a shirt centre.
+  function strokeSide(event,id,left,timeline) {
+    if(event.type==='Aufschlag')return;
+    const sign=(id<2 ? 1 : -1)*(left ? -1 : 1);
+    let sum=0,weight=0,body;
+    for(const frame of timeline){
+      const dt=frame.time-event.time;
+      if(dt<-.32 || dt>.24)continue;
+      const p=frame.players.find(p=>p.id===id);
+      if(!p || p.uncertain || !p.size)continue;
+      const joints=p.observation?.joints;
+      const shoulder=joints?.[left?'leftShoulder':'rightShoulder'];
+      const wrist=joints?.[left?'leftWrist':'rightWrist'];
+      if(!body || Math.abs(dt)<body.dt)body={dt:Math.abs(dt),p};
+      if(!wrist || !shoulder)continue;
+      const reach=(wrist.x-p.x)/p.size;
+      if(Math.abs(reach)>2 || Math.abs(reach)<.25 || wrist.y<shoulder.y-p.size)continue;
+      const w=(1-Math.abs(dt)/.4)*(dt>.08 ? .35 : 1);
+      sum+=w*reach;
+      weight+=w;
+    }
+    let side;
+    if(weight && Math.abs(sum/weight)>.55)side=sign*sum;
+    else if(body && ['Unklar','Überkopf'].includes(event.type) && body.dt<.24){
+      const dx=(event.contactX-body.p.x)/body.p.size;
+      if(Math.abs(dx)>.55 && Math.abs(dx)<2.8)side=sign*dx;
+    }
+    if(side)return side>0 ? 'Vorhand' : 'Rückhand';
+  }
+
   function assign(events,timeline,hands) {
     return events.map(event=>{
       const first=event.id<2 ? 0 : 2;
@@ -345,14 +412,28 @@ const playerTracking = (() => {
         } else direct++;
         votes[id-first]+=weight;
       }
-      const id=Math.abs(votes[0]-votes[1])<.35 ? event.id : first+Number(votes[1]>votes[0]);
+      let id=Math.abs(votes[0]-votes[1])<.35 ? event.id : first+Number(votes[1]>votes[0]);
+      // Both receivers may be outside the frame. Use a short consensus of
+      // complete pairs on re-entry, retaining the review flag for this guess.
+      if (first===0 && votes[0]+votes[1]===0 && Math.abs(event.contactX-480)>160) {
+        const support=[];
+        for (const frame of timeline) {
+          if (Math.abs(frame.time-event.time)>2) continue;
+          const pair=frame.players.filter(p=>p.id<2 && !p.uncertain);
+          if (pair.length!==2 || Math.abs(pair[0].x-pair[1].x)<280) continue;
+          const side=pair.filter(p=>(p.x-480)*(event.contactX-480)>0);
+          if (side.length===1) support.push(side[0].id);
+        }
+        if (support.length>=2 && support.every(v=>v===support[0])) id=support[0];
+      }
       let type=event.type;
       if (hands[id]!==hands[event.id] && ['Vorhand','Rückhand'].includes(type)) {
         type=type==='Vorhand' ? 'Rückhand' : 'Vorhand';
       }
+      type=strokeSide(event,id,hands[id],timeline) || type;
       return {...event,id,type,review:!direct || Math.abs(votes[0]-votes[1])<.55};
     });
   }
-  return {detect,describe,identify,assign,correct,applyCorrections,visibleAt};
+  return {detect,describe,identify,assign,correct,applyCorrections,visibleAt,soleY};
 })();
 if (typeof module!=='undefined') module.exports=playerTracking;

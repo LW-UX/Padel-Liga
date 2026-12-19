@@ -4,6 +4,12 @@ for (const control of projectControls) control.addEventListener('change',()=>sav
 
 function resetProject() {
   projectKey=null;
+  setOptions({});
+  showReport(false);
+  clip=null;
+  $('#clipFile').value='';
+  $('#clipStart').value=0;
+  updateClip();
   removed=[];
   net.value=64;
   net.oninput();
@@ -14,6 +20,7 @@ function resetProject() {
 
 function snapshot() {
   return {version:analysisData.version,key:projectKey,duration:video.duration,
+    aliases:aliases.map(a=>a.value.trim()),swaps:swaps(),options:reportOptions(),
     video:file.files[0].name,position:video.currentTime,net:Number(net.value),
     hands:hands.map(h=>h.checked),method:$('#method').value,
     keep:Math.max(0,Number($('#keep').value)||0),forward:$('#forwardCorrection').checked,
@@ -22,6 +29,7 @@ function snapshot() {
 
 function restoreProject(doc) {
   analysisData.validate(doc,projectKey,video.duration);
+  setOptions(doc);
   events=doc.events;
   timeline=doc.timeline;
   removed=doc.removed;
@@ -38,6 +46,7 @@ function restoreProject(doc) {
   render();
   updateAnchors();
   showPlayers();
+  updateClip();
 }
 
 async function openProject() {
@@ -115,3 +124,88 @@ function retainCorrections(old,latest) {
   }
   return result;
 }
+
+const settings={gap:5,back:56.5,service:95.5,width:46,tilt:0};
+function reportOptions() {
+  const values={};
+  for (const key of Object.keys(settings)) {
+    const input=$('#'+key);
+    values[key]=input.checkValidity() && input.value ? input.valueAsNumber : settings[key];
+  }
+  return values;
+}
+function setOptions(doc) {
+  aliases.forEach((input,i)=>input.value=doc.aliases?.[i] || '');
+  $('#swapNear').checked=!!doc.swaps?.[0];
+  $('#swapFar').checked=!!doc.swaps?.[1];
+  $('#verifiedOnly').checked=false;
+  for (const key of Object.keys(settings)) {
+    const input=$('#'+key);
+    input.value=Number.isFinite(doc.options?.[key]) ? doc.options[key] : settings[key];
+    if (!input.checkValidity()) input.value=settings[key];
+  }
+}
+$('#identity').onchange=()=>{
+  render();
+  showPlayers();
+  updateClip();
+  saveProject();
+};
+
+let clip;
+function updateClip() {
+  const start=$('#clipStart').valueAsNumber;
+  const valid=Number.isFinite(start) && start>=0 && start<video.duration;
+  $('#previewStart').disabled=!valid;
+  $('#previewHit').disabled=$('#insertClip').disabled=true;
+  const info=$('#clipInfo');
+  info.textContent='';
+  if (!clip) return;
+  if (!valid || start+clip.duration>video.duration+.001) {
+    info.textContent='Der Ausschnitt liegt außerhalb des Videos.';
+    return;
+  }
+  const plan=analysisData.transfer(snapshot(),clip,start);
+  $('#previewHit').disabled=$('#insertClip').disabled=false;
+  info.textContent=plan.ids.map((id,i)=>(clip.aliases?.[i] || names[i])+' → '+playerName(id)).join(' · ')+
+    '. '+clip.events.length+' Schläge aus dem Clip ersetzen '+plan.replaced+' Einträge. Prüfe Start und ersten Schlag vor der Übernahme.';
+  return plan;
+}
+$('#clipFile').onchange=async()=>{
+  const selected=$('#clipFile').files[0],source=video.src;
+  if (!selected) return;
+  clip=null;
+  updateClip();
+  try {
+    const doc=JSON.parse(await selected.text());
+    if (source!==video.src || selected!==$('#clipFile').files[0]) return;
+    analysisData.validate(doc,doc.key,doc.duration);
+    if (!doc.events.length || doc.key===projectKey || doc.duration>=video.duration) throw Error();
+    clip=doc;
+    updateClip();
+  } catch {
+    $('#clipInfo').textContent='Bitte ein kürzeres Projekt mit Schlägen auswählen.';
+  }
+};
+$('#clipStart').oninput=updateClip;
+function previewClip(delta) {
+  video.pause();
+  video.currentTime=$('#clipStart').valueAsNumber+delta;
+  $('#screen').scrollIntoView({block:'center'});
+}
+$('#previewStart').onclick=()=>previewClip(0);
+$('#previewHit').onclick=()=>previewClip(Math.min(...clip.events.map(e=>e.time)));
+$('#insertClip').onclick=()=>{
+  const plan=updateClip();
+  if (!plan || !confirm($('#clipInfo').textContent+' Jetzt übernehmen?')) return;
+  events=plan.events;
+  removed=plan.removed;
+  plan.ids.forEach((id,i)=>{if (!aliases[id].value) aliases[id].value=clip.aliases?.[i] || '';});
+  $('#keep').value=Math.max(Number($('#keep').value),$('#clipStart').valueAsNumber+clip.duration);
+  render();
+  saveProject();
+  updateClip();
+  statusText.textContent=clip.events.length+' Schläge übernommen · '+events.length+' insgesamt';
+  previewClip(0);
+};
+video.addEventListener('loadedmetadata',updateClip);

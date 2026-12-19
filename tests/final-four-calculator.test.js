@@ -12,7 +12,7 @@ const functions = [
   'validateMatchTiebreak', 'formatCalculatorScore', 'parseCalculatorResult',
   'getFinalFourCalculatorMatches', 'getFinalFourCalculatorOutcomes', 'getOpenMatches',
   'getFinalFourEliminatedPlayerNames', 'getCalculatorSimulatedMatches', 'resetCalculator',
-  'deactivateCalculatorAutoTip'
+  'deactivateCalculatorAutoTip', 'getMatchById'
 ];
 function setup() {
   const context = vm.createContext({ window: {} });

@@ -565,10 +565,9 @@
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-17-round-racket')
+        loadScript('../js/tippspiel.js?v=2026-12-18-aufraeumen')
       ]);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
-      document.querySelectorAll('[data-season-label]').forEach(node => { node.textContent = season.label; });
       renderBonusSeasonInfo(season);
       if (!window.PadelTippspiel?.init) throw new Error('Das Tippspiel-Modul ist nicht verfügbar.');
       document.querySelector('main').setAttribute('aria-busy', 'false');

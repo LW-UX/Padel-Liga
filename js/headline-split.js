@@ -59,5 +59,6 @@
 
   scan(document);
   document.fonts?.ready.then(() => document.querySelectorAll(SELECTOR).forEach(update));
-  window.addEventListener('resize', () => document.querySelectorAll(SELECTOR).forEach(update));
+  // Mit ResizeObserver meldet jede Überschrift ihre Größenänderung selbst.
+  if (!resizeObserver) window.addEventListener('resize', () => document.querySelectorAll(SELECTOR).forEach(update));
 })();

@@ -232,11 +232,7 @@
   }
 
   function isOwnMatch(match) {
-    const authenticatedPlayerId = state.profile?.player_id;
-    return Boolean(authenticatedPlayerId && [
-      ...(match?.team1?.playerIds || []),
-      ...(match?.team2?.playerIds || [])
-    ].includes(authenticatedPlayerId));
+    return isMatchOfPlayer(match, state.profile?.player_id);
   }
 
   // Passiv-Tipp aus dem durchschnittlich getippten Ergebnis der Fremdtipps für das eigene Team.
@@ -301,7 +297,7 @@
     return `<h3><span>${escapeHtml(label)} (${count})</span>${range ? `<span>${escapeHtml(range)}</span>` : ''}</h3>`;
   }
 
-  function renderMatchGroup(labelHtml, matches, renderMatch) {
+  function renderMatchGroup(labelHtml, matches, renderMatch = item => item) {
     if (!matches.length) return '';
     return `<section class="match-group">${labelHtml}<div class="match-list">${matches.map(renderMatch).join('')}</div></section>`;
   }
@@ -587,11 +583,6 @@
         <span class="prediction-status ${status.classes}">${escapeHtml(status.label)}</span>
       </article>
     `;
-  }
-
-  function renderPredictionHtmlGroup(label, cards) {
-    if (!cards.length) return '';
-    return `<section class="match-group">${label}<div class="match-list">${cards.join('')}</div></section>`;
   }
 
   function renderSortToggle(toggle, mode, descending) {
@@ -1136,7 +1127,7 @@
       const matchGroups = state.sortMode === 'date'
         ? renderMatchesByDate(matches, renderMatch)
         : renderMatchesByMatchday(matches, renderMatch);
-      const bonusGroup = renderPredictionHtmlGroup(
+      const bonusGroup = renderMatchGroup(
         `<h3><span>Bonustipps (${bonusQuestions.length})</span></h3>`,
         bonusQuestions.map(renderBonusQuestion)
       );
@@ -1159,10 +1150,10 @@
       ...completedBonusQuestions.map(renderBonusQuestion)
     ];
     target.innerHTML = applyPredictionSortDirection([
-      renderPredictionHtmlGroup(`<h3><span>Offene Tipps (${openCards.length})</span></h3>`, openCards),
-      renderPredictionHtmlGroup(`<h3><span>Gewertete Tipps (${completedCards.length})</span></h3>`, completedCards),
-      renderPredictionHtmlGroup(`<h3><span>Demnächst tippbar (${upcomingCards.length})</span></h3>`, upcomingCards),
-      renderPredictionHtmlGroup(`<h3><span>Gesperrte Tipps (${lockedCards.length})</span></h3>`, lockedCards)
+      renderMatchGroup(`<h3><span>Offene Tipps (${openCards.length})</span></h3>`, openCards),
+      renderMatchGroup(`<h3><span>Gewertete Tipps (${completedCards.length})</span></h3>`, completedCards),
+      renderMatchGroup(`<h3><span>Demnächst tippbar (${upcomingCards.length})</span></h3>`, upcomingCards),
+      renderMatchGroup(`<h3><span>Gesperrte Tipps (${lockedCards.length})</span></h3>`, lockedCards)
     ]).join('');
   }
 
@@ -1767,12 +1758,14 @@
     loadPredictionTable().then(renderPredictionTable);
   }
 
+  async function syncAccount(accountReady) {
+    await accountReady;
+    state.session = window.PadelKonto?.getSession?.() || null;
+    state.profile = window.PadelKonto?.getProfile?.() || null;
+  }
+
   async function loadPredictions({ accountReady } = {}) {
-    if (accountReady) {
-      await accountReady;
-      state.session = window.PadelKonto?.getSession?.() || null;
-      state.profile = window.PadelKonto?.getProfile?.() || null;
-    }
+    if (accountReady) await syncAccount(accountReady);
     state.predictions.clear();
     if (!state.session?.user) return;
     const userId = state.session.user.id;
@@ -1785,11 +1778,7 @@
   }
 
   async function loadBonusPredictions({ accountReady } = {}) {
-    if (accountReady) {
-      await accountReady;
-      state.session = window.PadelKonto?.getSession?.() || null;
-      state.profile = window.PadelKonto?.getProfile?.() || null;
-    }
+    if (accountReady) await syncAccount(accountReady);
     const requestedUserId = state.session?.user?.id || null;
     const seasonId = state.season?.databaseId || state.season?.id;
     const legacySeasonId = LEGACY_DATABASE_SEASON_IDS[seasonId];
@@ -2230,16 +2219,7 @@
     await initialRefresh;
   }
 
-  function setSeasonData(season) {
-    state.season = season;
-    renderPredictionRankingProgress(season?.matches);
-    state.leaderboardSortMode = 'points';
-    state.seasonParticipants = Array.isArray(season?.participants) ? season.participants : [];
-    applyPlayerElos(season?.participants || []);
-    render();
-  }
-
   window.addEventListener('resize', updateEmptySeasonHeights);
   window.matchMedia('(max-width: 768px)').addEventListener?.('change', renderLeaderboard);
-  window.PadelTippspiel = { init, refresh, render, setSeasonData, onSectionShown };
+  window.PadelTippspiel = { init, refresh, render, onSectionShown };
 })();

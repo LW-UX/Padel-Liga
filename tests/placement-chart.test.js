@@ -89,7 +89,7 @@ test('chart datasets separate display values from real ranks and tied-player met
 test('crowded end labels draw connectors and use their displaced positions for hover',()=>{
  const hovered=[];const texts=[];let strokes=0;
  const context=contextFor([]);
- Object.assign(context,{getThemeValue:()=> '#777',getPlacementLabelWeight:()=>400,getPlacementLabelColor:()=> '#aaa',setHoveredPlacementChartPlayer:name=>hovered.push(name)});
+ Object.assign(context,{getThemeValue:()=> '#777',getPlacementLabelWeight:()=>400,getPlacementChartColor:()=> '#aaa',setHoveredPlacementChartPlayer:name=>hovered.push(name)});
  vm.runInContext(source.slice(source.indexOf('const placementLabelPlugin ='),source.indexOf('\nconst eloFinalStraightSegmentPlugin'))+'\nthis.plugin=placementLabelPlugin;',context);
  const chart={
   chartArea:{top:0,bottom:500,right:400},

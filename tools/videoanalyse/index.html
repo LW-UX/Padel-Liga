@@ -48,14 +48,46 @@ th:first-child,td:first-child{text-align:left}
 }
 progress{width:100%;accent-color:#dcfc70}
 @media(max-width:1030px){.grid{display:block}section{padding:12px}table{font-size:14px}}
+summary{cursor:pointer;color:#dcfc70}
+details{margin:12px 0}
+details input:not([type=checkbox]),#settings input[type=number]{background:#10181f;color:white;border:1px solid #53697a;border-radius:6px;padding:6px}
+input[type=number]{width:6em}
+#aliases label{display:flex;justify-content:space-between;align-items:center;margin:.4em 0;gap:6px}
+#aliases input{width:53%}
+nav button[aria-pressed=true]{color:#10181f;background:#dcfc70}
+#settings label{display:inline-block;margin:4px 12px 4px 0}
+.cards,.duo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.duo{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{background:#101b24;padding:14px;border-radius:12px;overflow-wrap:anywhere}
+.tile h3{margin:0 0 6px;font-size:17px}
+.tile b{display:block;font-size:clamp(22px,3vw,34px);line-height:1.2;font-variant-numeric:tabular-nums}
+#report small,.tile p{color:#b7c6d1;font-size:14px}
+#report h2{margin-top:24px}
+#report h2:first-child{margin-top:0}
+#report .far h3{color:#88e3ff}
+#report .near h3{color:#dcfc70}
+.pair{display:flex;align-items:baseline;gap:8px;justify-content:space-between;margin:5px 0;font-variant-numeric:tabular-nums}
+.pair span:last-child{text-align:right}
+.share{height:9px;border-radius:5px;overflow:hidden;background:#405465}
+.share div{height:100%;background:#dcfc70}
+.far .share div{background:#88e3ff}
+.court{display:block;width:100%;max-width:245px;margin:6px auto 10px}
+#report .notice{border-left:3px solid #dcfc70;padding-left:13px}
+#report td{white-space:nowrap}
+#report a{color:#dcfc70}
+@media(max-width:850px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.duo{grid-template-columns:1fr}}
+@media(max-width:550px){.tile{padding:10px;font-size:14px}.cards{gap:7px}.maps{grid-template-columns:1fr}}
 </style>
 <main>
 <small>PADEL &nbsp; / &nbsp; EXPERIMENT</small>
 <h1>Videoanalyse</h1>
+<a href="benchmark.html" target="_blank" rel="noopener" style="color:inherit">Automatikläufe mit geprüften Schlägen vergleichen ↗</a>
 <p>Wähle einen kurzen Clip mit fester Kamera hinter der Scheibe. Das Video bleibt auf deinem Gerät. Ball und Ton werden lokal ausgewertet. Die Spieler- und Körpererkennung laden MediaPipe von jsDelivr und Google.</p>
 <input id="file" type="file" accept="video/*,.mov">
 <p id="status" role="status">Am besten funktionieren ein gelber Ball, freier Blick aufs Netz und hörbare Schläge.</p>
 <div id="workspace" hidden>
+<nav><button id="editorTab" aria-pressed="true">Video &amp; Schläge</button><button id="reportTab" aria-pressed="false">Auswertung</button></nav>
+<div id="editor">
 <div class="grid">
 <section>
 <div id="screen"><video controls playsinline></video><div id="line"></div><div id="markers" hidden></div></div>
@@ -70,16 +102,24 @@ progress{width:100%;accent-color:#dcfc70}
 <button data-step="0.1">+0,1 s</button>
 <button data-step="0.5">+0,5 s</button>
 </div>
-<label>Linie auf den Fuß des Netzes legen <input type="range" min="10" max="90" value="64" id="net"></label>
+<label>Linie auf den Fuß des Netzes legen <input type="range" min="10" max="90" step="0.1" value="64" id="net"></label>
 <div><button id="add">+ Schlag ergänzen</button> <small>Neueste zuerst</small></div>
 <div id="list"></div>
 </section>
 <section>
-<h2>Geschätzte Schläge</h2>
+<h2>Schläge je Spieler</h2>
+<details id="identity"><summary>Spieler benennen &amp; Startplätze zuordnen</summary>
+<p>Links stehen die Plätze zu Beginn dieses Clips. Gib pro Person einen Namen ein. Die CSV behält die Positionen dieses Clips.</p>
+<div id="aliases"></div>
+<p>Wenn der Ausschnitt anders beginnt als die Gesamtaufnahme, tausche die Startplätze für die Auswertung.</p>
+<label><input type="checkbox" id="swapNear"> Nah links ↔ rechts</label>
+<label><input type="checkbox" id="swapFar"> Fern links ↔ rechts</label>
+</details>
 <button id="trackOnly">Nur Spieler erkennen</button>
 <label id="showControl" hidden><input id="showPlayers" type="checkbox" checked> Namen anzeigen</label>
 <p id="trackNote">Erstellt Markierungen im Video und lässt die Schlagliste unverändert.</p>
 <div class="stats"><table><thead></thead><tbody></tbody></table></div>
+<p>Nach „1. Aufschlagfehler“ zählt der direkt folgende Aufschlag desselben Spielers als zweiter Versuch. Du kannst „2. Aufschlag“ auch direkt wählen. Geht er daneben, wähle „Doppelfehler“.</p>
 <p>LH steht für Linkshänder. Manuell ergänzte oder korrigierte Schläge gelten automatisch als geprüft. Unveränderte Vorschläge bestätigst du mit „Geprüft“.</p>
 <div id="anchors" hidden>
 <label><input id="forwardCorrection" type="checkbox" checked> Korrektur für folgende Bilder übernehmen</label>
@@ -99,7 +139,7 @@ progress{width:100%;accent-color:#dcfc70}
 <p>Die Startpositionen gelten aus Kamerasicht. Markiere Linkshänder vor der Analyse.</p>
 <label>Methode <select id="method"><option value="players">Ball, Ton und Spieler</option><option value="ball">Ball und Ton</option><option value="pose">Körperbewegung</option></select></label>
 <p id="playerHelp">Die Spielererkennung vergleicht Shirt, Hose, Schuhe, Körperproportionen, Schlaghand und Bewegung. Links und rechts bezeichnen danach die Startposition im Team. Ein Wechsel der ganzen Teams über das Netz wird nicht erkannt.</p>
-<p>Für die Ballanalyse den Tab während der Wiedergabe sichtbar lassen. Vorschläge für die hintere Seite benötigen Ton. Aufschläge von hinten und gerade Ballflüge können fehlen.</p>
+<p>Für die Ballanalyse den Tab während der Wiedergabe sichtbar lassen. Gerade Ballflüge und Aufschläge von hinten können auch ohne eindeutiges Geräusch erkannt werden. Die Tonspur hilft besonders bei den Gegenschlägen.</p>
 <button id="start">Clip analysieren</button><button id="stop" disabled>Stoppen</button>
 <progress value="0" max="1"></progress>
 
@@ -110,15 +150,40 @@ progress{width:100%;accent-color:#dcfc70}
 <p>Klicke auf eine Zeit, um zum Schlag zu springen. Mit den Tasten unter dem Video kannst du den Zeitpunkt anpassen und dann „Bildzeit übernehmen“ wählen. Korrigiere Position und Schlagart oder ergänze einen Schlag am aktuellen Videobild. Importiere vorhandene Korrekturen und stelle ein, bis wohin sie erhalten bleiben sollen.</p>
 <p><label>Schlagliste laden <input type="file" id="reference" accept=".csv,text/csv"></label></p>
 <p><label>Einträge behalten bis einschließlich Sekunde <input type="number" id="keep" min="0" step="any" value="0" style="width:6em"></label></p>
+<details id="transfer"><summary>Schläge aus einem kürzeren Projekt übernehmen</summary>
+<p>Öffne zuerst die Gesamtaufnahme. Wähle hier das gesicherte JSON-Projekt des vollständig erfassten Ausschnitts. Die Zuordnung folgt den eingestellten Startplätzen beider Projekte.</p>
+<input id="clipFile" type="file" accept=".json,application/json">
+<p><label>Start im langen Video in Sekunden <input id="clipStart" type="number" step="any" min="0" value="0"></label>
+<button id="previewStart">Start zeigen</button><button id="previewHit">Ersten Schlag zeigen</button></p>
+<p id="clipInfo"></p><button id="insertClip" disabled>Schläge im Abschnitt ersetzen</button>
+</details>
 </section>
+</div>
+<div id="results" hidden>
+<section id="settings">
+<label><input id="verifiedOnly" type="checkbox"> Nur geprüfte Schläge</label>
+<label>Neuer Ballwechsel ab <input type="number" id="gap" value="5" min="1" max="60" step="0.5"> s Pause</label>
+<button id="exportStats">Statistik speichern</button>
+<details><summary>Platz für die Heatmaps kalibrieren</summary>
+<p>Für mittig gefilmte Videos. Höhe jeweils von oben in Prozent des Bildes, Breite in Prozent der Bildbreite. Lege zuerst die Netzlinie im Video auf den Boden.</p>
+<label>Boden an der fernen Rückwand <input id="back" type="number" min="1" max="89" step="0.1" value="56.5"> %</label>
+<label>Nahe Aufschlaglinie <input id="service" type="number" min="11" max="200" step="0.1" value="95.5"> %</label>
+<label>Breite am Netz <input id="width" type="number" min="5" max="200" step="0.1" value="46"> %</label>
+<label>Neigung der Netzlinie <input id="tilt" type="number" min="-20" max="20" step="0.1" value="0"> % (negativ, wenn rechts höher)</label>
+</details>
+</section>
+<section id="report"></section>
+</div>
 </div>
 </main>
 <script src="data.js"></script>
 <script src="strokes.js"></script>
 <script src="ball.js"></script>
 <script src="players.js"></script>
+<script src="statistics.js"></script>
 <script src="app.js"></script>
 <script src="waveform.js"></script>
 <script src="project.js"></script>
 <script src="training.js"></script>
+<script src="report.js"></script>
 </html>

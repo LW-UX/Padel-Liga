@@ -45,6 +45,7 @@ function evaluateAllTimeLeagueRanking(player, matches) {
     app.match(/function countsForRanking\(match\) \{[\s\S]*?(?=\nfunction isCancelledMatch)/)?.[0],
     app.match(/function getMatchStage\(match\) \{[\s\S]*?(?=\nfunction isCupSeason)/)?.[0],
     app.match(/function getPlayerStats\(player, matches = PADEL_DATA\.matches\) \{[\s\S]*?(?=\nfunction getLatestPlayerElo)/)?.[0],
+    app.match(/function getRegularGameTotals\(result\) \{[\s\S]*?\n\}/)?.[0],
     app.match(/function getAllTimeLeagueMatches\(\) \{[\s\S]*?(?=\nfunction getAllTimeRankingPlayers)/)?.[0]
   ];
   helperSources.forEach(source => assert.ok(source, 'all-time league ranking helper should be present'));
@@ -193,7 +194,7 @@ test('all-time ranking scopes weight Final Four and training sets as half matche
 test('all-time average-points sort ranks by unrounded points per match and puts players without matches last', () => {
   const source = app.match(
     /function getAllTimeAveragePoints\(stats\) \{[\s\S]*?(?=\nfunction renderAllTimePointsRankReference)/
-  )?.[0];
+  )?.[0] + app.match(/function compareDescendingNullable\([\s\S]*?(?=\n\/\/ Gleiche sportliche Werte)/)?.[0];
   assert.ok(source, 'average-points helpers should be present');
   const context = {
     players: [
@@ -207,8 +208,8 @@ test('all-time average-points sort ranks by unrounded points per match and puts 
   vm.createContext(context);
   vm.runInContext(`${source}
     result = {
-      average: [...players].sort(compareAllTimeRankingByAveragePoints).map(player => player.id),
-      points: [...players].sort(compareAllTimeRankingByPoints).map(player => player.id),
+      average: [...players].sort((left, right) => compareAllTimeRanking(left, right, 'average')).map(player => player.id),
+      points: [...players].sort(compareRankingByPoints).map(player => player.id),
       labels: players.map(player => formatAllTimeAveragePoints(player.stats))
     };`, context);
   const result = JSON.parse(JSON.stringify(context.result));
@@ -308,7 +309,7 @@ test('all-time Elo chart stays continuous and identifies each competition', () =
     statisticsMode: 'all-time',
     isAllTimeStatistics() { return context.statisticsMode === 'all-time'; },
     getAllSeasonOptions() { return context.window.PADEL_SEASONS; },
-    formatMatchNumberLabel: () => 'Partie 1'
+    getMatchDisplayLabel: () => 'Partie 1'
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'data', 'seasons.js'), 'utf8'), context);
   const seasonIds = app.match(/^const LEGACY_SEASON_IDS = Object\.freeze\(\{[^]*?^\}\);/m)[0];
@@ -327,7 +328,7 @@ test('draw factor ranks season players by smoothed all-time average points', () 
     app.match(/function countsForRanking\(match\) \{[\s\S]*?(?=\nfunction isCancelledMatch)/)?.[0],
     app.match(/function getMatchStage\(match\) \{[\s\S]*?(?=\nfunction isCupSeason)/)?.[0],
     app.match(/const ALL_TIME_RANKING_SCOPES = [\s\S]*?(?=\nfunction formatAllTimeRankingValue)/)?.[0],
-    app.match(/function compareAllTimeRankingByPoints\(left, right\) \{[\s\S]*?(?=\nfunction compareAllTimeRankingByAveragePoints)/)?.[0],
+    app.match(/function compareRankingByPoints\(left, right\) \{[\s\S]*?(?=\n\/\/ Gleiche sportliche Werte)/)?.[0],
     app.match(/const DRAW_FACTOR_PRIOR_MATCHES = [\s\S]*?(?=\nfunction getPlayerDrawFactor)/)?.[0]
   ];
   sources.forEach(source => assert.ok(source, 'draw-factor reference helpers should be present'));

@@ -37,9 +37,8 @@ test('recent form prefers more wins and then the newest result', () => {
 test('all-time columns use fixed descending values and the points order for ties', () => {
   const context = vm.createContext({});
   vm.runInContext([
-    appFunction('compareDescendingNullable', 'compareRankingByPoints'),
+    appFunction('compareDescendingNullable', 'assignRankingPlaces'),
     appFunction('getAllTimeAveragePoints', 'formatAllTimeAveragePoints'),
-    appFunction('compareAllTimeRankingByPoints', 'compareAllTimeRankingByAveragePoints'),
     appFunction('compareAllTimeRanking', 'renderAllTimePointsRankReference')
   ].join('\n'), context);
 

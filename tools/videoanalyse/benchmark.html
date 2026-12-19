@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Padel · Automatikvergleich</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:clamp(12px,3vw,34px);max-width:1260px;background:#10181f;color:#f6fafb;font:16px/1.45 system-ui;font-variant-numeric:tabular-nums}
+h1,h2{letter-spacing:-.04em;margin:.2em 0}h2{font-size:21px}
+small,strong{color:#dcfc70}p{color:#b7c6d1;margin:.6em 0}
+section,details{padding:16px 20px;background:#1a2732;border-radius:16px;margin:14px 0}
+button,input,select{font:inherit;max-width:100%;accent-color:#dcfc70}
+button,select,input::file-selector-button{background:#324756;color:white;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;margin:3px}
+summary{cursor:pointer}button:hover,select:hover{background:#416078}
+label{display:block;margin:6px 0}label input{display:block}
+.flex{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+#charts article{border-left:3px solid #456274;padding-left:14px}
+meter{width:100%;height:18px}meter::-webkit-meter-optimum-value{background:#dcfc70}meter:first-of-type::-webkit-meter-optimum-value{background:#7fa8c3}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;border-bottom:1px solid #354652;padding:5px 8px}th:first-child,td:first-child{text-align:left}
+th{color:#b7c6d1}td:last-child{font-weight:bold}.up{color:#dcfc70}.down{color:#ffb893}
+#rows{max-height:49vh;overflow-y:auto}#rows button{width:100%;margin:0 0 3px;text-align:left;background:#213242;font-size:14px}
+#rows button[aria-current=true]{background:#dcfc70;color:#17220c}
+#rows button:hover{box-shadow:inset 0 0 0 2px #dcfc70}
+video{width:100%;max-height:39vh;background:black}#marks button{font-size:14px;flex:1}
+#marks button:disabled{opacity:.6;cursor:default}
+.inspector{display:grid;grid-template-columns:minmax(265px,1fr) minmax(0,2fr);gap:16px}
+@media(max-width:740px){.inspector{display:flex;flex-direction:column-reverse}section,details{padding:12px}#rows{max-height:32vh}td,th{padding:4px}body{font-size:15px}}
+</style>
+<main>
+<small>PADEL · VIDEOANALYSE</small>
+<h1>Wie gut erkennt die Automatik deine Schläge?</h1>
+<details id="files" open><summary>Projektdateien für den Vergleich</summary>
+<p>Wähle die geprüfte Fassung und zwei unveränderte Automatikläufe desselben Videos. Die Dateien werden nur lokal gelesen. Dein Bearbeitungsstand bleibt erhalten.</p>
+<div class="grid">
+<label>Deine Prüfung<input type="file" id="truth" accept=".json"></label>
+<label>Bisherige Automatik<input type="file" id="old" accept=".json"></label>
+<label>Neue Automatik<input type="file" id="current" accept=".json"></label>
+</div><button id="compare">Vergleichen</button>
+</details>
+<p id="error" role="alert"></p>
+<div id="result" hidden>
+<section>
+<div class="flex"><h2 id="heading"></h2><select id="part" aria-label="Abschnitt"></select>
+<select id="limit" aria-label="Zeittoleranz"><option value=".1">±100 ms</option><option value=".2" selected>±200 ms</option><option value=".4">±400 ms</option></select></div>
+<p id="lead"></p>
+<div id="charts" class="grid"></div>
+</section>
+<div class="grid">
+<section><h2>Treffer und Fehler</h2><table><thead><tr><th>Kontakte</th><th>Bisher</th><th>Neu</th><th>Änderung</th></tr></thead><tbody id="metrics"></tbody></table></section>
+<section><h2>Spieler und Schlagarten</h2><table><thead><tr><th>Richtig erkannt</th><th>Bisher</th><th>Neu</th><th>Änderung</th></tr></thead><tbody id="labels"></tbody></table>
+<p id="context"></p></section>
+</div>
+<section>
+<div class="flex"><h2>Szenen prüfen</h2><select id="filter" aria-label="Szenen"></select></div>
+<div class="inspector">
+<div id="rows"></div>
+<div>
+<video controls playsinline preload="metadata"></video>
+<div id="marks" class="flex"></div>
+<p id="caption"></p>
+<label id="pickVideo">Passendes Video auswählen<input type="file" id="movie" accept="video/*"></label>
+</div>
+</div>
+</section>
+<details><summary>Was genau wird gemessen?</summary>
+<p>Jeweils aufeinanderfolgende geprüfte Einträge bilden einen Abschnitt. Er reicht 0,6 Sekunden vor den ersten und nach den letzten Kontakt, höchstens bis zur Mitte zum benachbarten ungeprüften Eintrag. Innerhalb dieser Abschnitte wird eine vollständige Prüfung angenommen. Ungeprüfte Bereiche bleiben außen vor.</p>
+<p>Jede Zeitmarke darf nur einmal zählen. Zuerst wird die maximale Zahl passender Zeiten bestimmt, bei Gleichstand der kleinste Gesamtzeitfehler. Spieler und Schlagart beeinflussen die Zuordnung nicht. Ein Zeitfehler außerhalb der Toleranz kann einen fehlenden und einen zusätzlichen Kontakt ergeben.</p>
+<p>Die Trefferquote beschreibt den Anteil gefundener geprüfter Schläge. Präzision ist der Anteil der Vorschläge, die zu einer geprüften Marke passen. Der F1-Wert ist das harmonische Mittel beider Quoten. Der Zeitfehler ist der Median der absoluten Abweichungen aller zugeordneten Paare.</p>
+<p>Spieler zählen über alle geprüften Schläge. Für die Schlagart zählen nur Referenzen mit Aufschlag, Vorhand oder Rückhand. „Vollständig“ erfordert Zeit, Spieler und Schlagart. Aufschlagversuche werden als Aufschläge gezählt. Ob ein Versuch ein Fehler war, wird hier nicht bewertet.</p>
+<p id="method"></p>
+</details>
+</div></main>
+<script src="data.js"></script>
+<script src="benchmark.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const video=document.querySelector('video');
+const fmt=t=>new Date(Math.round(t*1000)).toISOString().slice(14,23).replace('.',',');
+const pct=x=>(100*x).toFixed(1).replace('.',',')+' %';
+const opt=(label,value)=>new Option(label,value);
+let reference,runs,variants,sections,view=[],active,localURL;
+function install([truth,old,current],sample=false){
+  for(const doc of [truth,old,current])analysisData.validate(doc,truth.key,truth.duration);
+  const blocks=reviewedRuns(truth.events,truth.duration);
+  if(!blocks.length)throw Error('Keine geprüften Schläge vorhanden.');
+  for(const doc of [old,current]){
+    if(doc.removed.length || doc.events.some(e=>e.source!=='automatic'||e.verified||
+      !e.prediction||['time','type','id'].some(k=>e[k]!==e.prediction[k])))
+      throw Error('Verwende für beide Läufe die unbearbeiteten Automatikvorschläge.');
+  }
+  reference=truth;
+  runs=blocks;
+  variants=[old,current].map(doc=>doc.events.map(e=>({...e,id:analysisData.referenceId(analysisData.referenceId(e.id,doc.swaps),truth.swaps)})));
+  sections=[runs];
+  el('part').replaceChildren(opt('Alle geprüften Abschnitte',0));
+  if(sample){
+    sections.push(runs.slice(0,2),runs.slice(2));
+    el('part').add(opt('Entwicklung · 68 Schläge',1));
+    el('part').add(opt('Zurückgehaltener Test · 42 Schläge',2));
+  }
+  runs.forEach((r,i)=>{
+    if(sample && i===2)return;
+    el('part').add(opt(fmt(r.events[0].time)+' – '+fmt(r.events.at(-1).time),sections.length));
+    sections.push([r]);
+  });
+  el('method').textContent=sample?'Dieser Vergleich nutzt dieselben auf 960 Pixel Breite skalierten Bilder mit rund 30 Bildern pro Sekunde, den gleichen Ton und dieselben bereits automatisch erfassten Körperpositionen. Die Spielerzuordnung wurde neu berechnet. Die ersten beiden Abschnitte dienten der Entwicklung. Der letzte Abschnitt wurde erst danach ausgewertet. Alle stammen aus demselben Video.':'';
+  el('error').textContent='';
+  el('files').open=false;
+  el('result').hidden=false;
+  update();
+}
+function update(){
+  const selected=sections[Number(el('part').value)];
+  const [a,b]=variants.map(events=>evaluateContacts(selected,events,Number(el('limit').value)));
+  const known=selected.flatMap(s=>s.events).filter(e=>analysisData.category(e.type)!=='Unklar').length;
+  el('heading').textContent=a.count+' geprüfte Schläge';
+  const map=result=>new Map(result.matches.filter(m=>m.expected).map(m=>[m.expected,m.found]));
+  const before=map(a),after=map(b);
+  view=[...before].map(([ref,old])=>{
+    const now=after.get(ref);
+    return {ref,old,now,status:now ? (old?'Beide erkannt':'Neu erkannt') : (old?'Jetzt verfehlt':'Beide verfehlt')};
+  });
+  const count=label=>view.filter(r=>r.status===label).length;
+  el('lead').textContent=count('Neu erkannt')+' neu gefunden · '+count('Jetzt verfehlt')+' jetzt verfehlt · '+count('Beide verfehlt')+' in beiden Versionen verfehlt';
+  el('charts').replaceChildren();
+  for(const [key,title] of [['recall','Trefferquote'],['precision','Präzision'],['f1','F1-Wert']]){
+    const block=document.createElement('article');
+    block.innerHTML='<b>'+title+'</b><br>Bisher '+pct(a[key])+'<meter max="1" value="'+a[key]+'"></meter><strong>Neu '+pct(b[key])+'</strong><meter max="1" value="'+b[key]+'"></meter>';
+    el('charts').append(block);
+  }
+  for(const name of ['metrics','labels'])el(name).replaceChildren();
+  function metric(name,key,denominator,reverse=false){
+    const tr=el(denominator===undefined?'metrics':'labels').insertRow();
+    tr.insertCell().textContent=name;
+    const value=r=>key==='median' ? (r.median===null ? null : Math.round(1000*r.median)) : r[key];
+    const x=value(a),y=value(b),unit=key==='median'?' ms':'';
+    for(const n of [x,y])tr.insertCell().textContent=n===null?'–':n+unit+(denominator===undefined?'':' / '+denominator);
+    const diff=tr.insertCell();
+    if(x===null||y===null){diff.textContent='–';return;}
+    diff.textContent=(y>x?'+':'')+(y-x)+unit;
+    if(x!==y)diff.className=(y>x)!==reverse?'up':'down';
+  }
+  metric('Erkannt','matched');metric('Übersehen','missed',undefined,true);
+  metric('Zusätzlich','extra',undefined,true);metric('Zeitfehler','median',undefined,true);
+  metric('Spieler','correctPlayer',a.count);metric('Schlagart','correctType',known);
+  metric('Vollständig','complete',known);metric('Aufschlag','serveHits',a.serves);
+  el('context').textContent=(a.count-known)+' unklare Schlagarten bleiben beim Vergleich der Schlagart außen vor.';
+  for(const [source,key,status] of [[a,'old','Zusätzlich bisher'],[b,'now','Zusätzlich neu']]){
+    for(const m of source.matches)if(!m.expected)view.push({[key]:m.found,status});
+  }
+  const filters=['Neu erkannt','Jetzt verfehlt','Beide verfehlt','Beide erkannt','Zusätzlich neu','Zusätzlich bisher','Alle geprüften Schläge'];
+  el('filter').replaceChildren(...filters.map(f=>opt(f+' ('+(f.startsWith('Alle')?a.count:count(f))+')',f)));
+  if(!count(filters[0]))el('filter').value=filters.at(-1);
+  showRows();
+}
+function seek(t){
+  active=t;
+  if(video.readyState){video.pause();video.currentTime=t;}
+}
+function showRows(){
+  const root=el('rows');
+  root.replaceChildren();
+  el('marks').replaceChildren();
+  el('caption').textContent='Keine Szenen in dieser Auswahl.';
+  const label=el('filter').value;
+  for(const r of view.filter(r=>label.startsWith('Alle')?r.ref:r.status===label)){
+    const e=r.ref||r.now||r.old;
+    const button=document.createElement('button');
+    const who=x=>reference.aliases?.[x.id]||analysisData.names[x.id];
+    button.textContent=fmt(e.time)+' · '+who(e)+' · '+analysisData.category(e.type);
+    button.onclick=()=>{
+      root.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      button.setAttribute('aria-current','true');
+      el('marks').replaceChildren();
+      for(const [name,x] of [['Geprüft',r.ref],['Bisher',r.old],['Neu',r.now]]){
+        const mark=document.createElement('button');
+        mark.textContent=name+(x?' · '+fmt(x.time)+' · '+who(x)+' · '+analysisData.category(x.type):' · —');
+        mark.disabled=!x;
+        mark.onclick=()=>seek(x.time);
+        el('marks').append(mark);
+      }
+      el('caption').textContent=r.status+' · Zeitmarke anklicken, um zum Bild zu springen.';
+      seek(e.time);
+    };
+    root.append(button);
+  }
+  root.firstChild?.click();
+  root.scrollTop=0;
+}
+el('filter').onchange=showRows;
+el('part').onchange=el('limit').onchange=update;
+el('compare').onclick=async()=>{
+  try{
+    const docs=await Promise.all(['truth','old','current'].map(async id=>{
+      const file=el(id).files[0];
+      if(!file)throw Error('Bitte alle drei Projektdateien wählen.');
+      return JSON.parse(await file.text());
+    }));
+    install(docs);
+    video.removeAttribute('src');video.load();
+    el('pickVideo').hidden=false;
+  }catch(error){el('error').textContent=error.message;}
+};
+el('movie').onchange=async()=>{
+  const selected=el('movie').files[0];
+  if(!selected)return;
+  if(await analysisData.fingerprint(selected)!==reference.key){
+    el('error').textContent='Das Video passt nicht zu diesen Projekten.';return;
+  }
+  el('error').textContent='';
+  if(localURL)URL.revokeObjectURL(localURL);
+  video.src=localURL=URL.createObjectURL(selected);
+};
+video.onloadedmetadata=()=>{el('pickVideo').hidden=true;if(active!==undefined)seek(active);};
+video.onerror=()=>el('pickVideo').hidden=false;
+</script>
+</html>

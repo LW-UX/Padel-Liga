@@ -10,10 +10,10 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const number = value => value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('de-DE', { maximumFractionDigits: 1 });
   const signed = value => value == null ? '—' : `${value > 0 ? '+' : ''}${number(value)}`;
-  const date = value => value ? new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : 'Noch nicht terminiert';
-  const headerDate = value => value ? new Intl.DateTimeFormat('de-DE', {
-    timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric'
-  }).format(new Date(value)) : '';
+  const dateFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' });
+  const headerDateFormat = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const date = value => value ? dateFormat.format(new Date(value)) : 'Noch nicht terminiert';
+  const headerDate = value => value ? headerDateFormat.format(new Date(value)) : '';
   const matchCourt = typeof module !== 'undefined' ? require('./match-court.js') : window.PadelMatchCourt;
   const headerMeta = data => [data?.seasonLabel, headerDate(data?.matchAt), matchCourt.fullLabel(data)].filter(Boolean).join(matchCourt.separator);
   const playedOrderLabel = data => Number.isInteger(Number(data?.leaguePlayedOrdinal)) && Number(data.leaguePlayedOrdinal) > 0
@@ -192,7 +192,7 @@
       : latest.outcome === (data.winner === 1 ? 'win' : 'loss') ? 'Erneuter Sieg' : latest.outcome === 'draw' ? 'Rematch' : 'Revanche';
     const rematches = data.rematches || [];
     const rematchLines = rematches.map((r, index) => {
-      const result = r.team === 2 ? String(r.result).replace(/(\d+)\s*:\s*(\d+)/g, '$2:$1') : r.result;
+      const result = resultForTeam(r.result, r.team);
       const label = index === 0 ? `${rematchLabel} #${rematches.length}` : 'Früheres Duell';
       return `<span><strong>${esc(label)}</strong> · ${esc(date(r.date))} · ${esc(r.season)} · ${esc(result)}</span>`;
     });

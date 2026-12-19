@@ -1,7 +1,8 @@
 /* Shared preview window: full previews and new tips follow the same rule. */
 (function () {
   'use strict';
-  const day = now => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(now);
+  const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' });
+  const day = now => dayFormat.format(now);
   function availability(match, season, now = new Date()) {
     if (!match || match.type === 'training' || match.cancelledAt || match.isCancelled || match.stage === 'final-four' || match.stage === 'final_four') return null;
     if (match.team1?.playerIds?.length !== 2 || match.team2?.playerIds?.length !== 2) return null;

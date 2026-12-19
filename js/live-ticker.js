@@ -1261,7 +1261,8 @@
       return null;
     }
     state.accountMessage = successMessage;
-    await Promise.all([refreshAccount(), refreshStatus()]);
+    // refreshCurrent lädt den Status nach der Partie selbst neu.
+    await Promise.all([refreshAccount(), state.matchId ? null : refreshStatus()]);
     if (state.matchId) await refreshCurrent();
     return data ?? true;
   }

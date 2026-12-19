@@ -313,7 +313,7 @@
       padding: var(--widget-padding);
     }
     @media (max-width: 768px) {
-      .widget, .article-card {padding: calc(var(--widget-padding) * 0.7);}
+      .widget {padding: calc(var(--widget-padding) * 0.7);}
     }
     /* Hält eine Überschrift und ihr Widget als einen Bereich zusammen. */
     .widget-group { min-width: 0; }
@@ -706,20 +706,6 @@
       border-color: var(--accent);
       color: var(--accent);
     }
-    .viewer-combobox::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      right: 0.85rem;
-      width: 6px;
-      height: 6px;
-      border-right: 1.5px solid currentColor;
-      border-bottom: 1.5px solid currentColor;
-      pointer-events: none;
-      transform: translateY(-65%) rotate(45deg);
-      transform-origin: center;
-      transition: transform 160ms ease;
-    }
     .viewer-combobox .secondary-button--dropdown::after { display: none; }
     .viewer-search-input {
       appearance: none;
@@ -998,7 +984,8 @@
       padding: 0;
       box-shadow: 0 0 32px 16px var(--shadow-color);
     }
-    .modal-close-button svg {
+    .modal-close-button svg,
+    .training-round-remove svg {
       display: block;
       width: 18px;
       height: 18px;
@@ -1899,7 +1886,10 @@
       position: relative;
       padding-right: 1.8rem;
     }
-    .secondary-button--dropdown::after {
+    /* Auswahlpfeil aller Auswahlfelder. */
+    .secondary-button--dropdown::after,
+    .viewer-combobox::after,
+    .training-picker-search-control::after {
       content: '';
       position: absolute;
       top: 50%;
@@ -1908,6 +1898,7 @@
       height: 6px;
       border-right: 1.5px solid currentColor;
       border-bottom: 1.5px solid currentColor;
+      pointer-events: none;
       transform: translateY(-65%) rotate(45deg);
       transform-origin: center;
       transition: transform 160ms ease;
@@ -1919,7 +1910,8 @@
     }
     .viewer-picker.open .secondary-button--dropdown { color: var(--accent); }
     .viewer-picker.open .viewer-combobox { border-color: var(--accent); color: var(--accent); }
-    .viewer-picker.open .viewer-combobox::after { transform: translateY(-35%) rotate(225deg); }
+    .viewer-picker.open .viewer-combobox::after,
+    .training-picker.open .training-picker-search-control::after,
     .season-picker.open .secondary-button--dropdown::after,
     .viewer-picker.open .secondary-button--dropdown::after,
     .training-picker.open .secondary-button--dropdown::after {
@@ -2454,13 +2446,6 @@
       margin: 0 auto 0.3rem;
       color: var(--accent);
       filter: none;
-    }
-    .wanderpokal-outline {
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 3;
     }
     .home-season-podium-player {
       overflow: hidden;
@@ -3000,7 +2985,10 @@
     .prediction-account-type-icon.r1 { color: var(--gold); }
     .prediction-account-type-icon.r2 { color: var(--silver); }
     .prediction-account-type-icon.r3 { color: var(--bronze); }
-    .prediction-account-type-icon svg {
+    .prediction-account-type-icon svg,
+    .prediction-achievement-icon svg,
+    .prediction-table-racket svg,
+    .mc-score-details-icon svg {
       display: block;
       width: 100%;
       height: 100%;
@@ -3020,17 +3008,7 @@
     }
     .prediction-achievement-icon--winner { color: var(--achievement-gold); }
     .prediction-achievement-icon--final-four { color: var(--achievement-silver); }
-    .prediction-achievement-icon svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-      overflow: visible;
-      fill: none;
-      stroke: currentColor;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.7;
-    }
+    .prediction-achievement-icon svg { overflow: visible; }
     .prediction-achievement-icon .ranking-player-achievement-laurel-stems {
       fill: none;
       stroke: currentColor;
@@ -3725,7 +3703,6 @@
     .form-recency-1 { opacity: 0.8; }
     .form-recency-2 { opacity: 0.6; }
 
-    .rn { font-family: var(--font-mono); font-size: var(--text-base); color: var(--text); width: 36px; text-align: left !important; }
     .rank-score {
       color: var(--accent2);
       font-family: var(--font-mono);
@@ -4079,16 +4056,6 @@
       margin-left: 5px;
       color: var(--dim);
       transform: none;
-    }
-    .mc-score-details-icon svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 1.7;
-      stroke-linecap: round;
-      stroke-linejoin: round;
     }
     .mc-score > .match-prob { margin-bottom: 4px; }
     .mc-forecast-line {
@@ -4545,7 +4512,9 @@
     .live-overview-prematch-relationships .player-profile-link:focus-visible { color: var(--accent); }
     .live-overview-prematch-relationships small,
     .live-overview-prematch-empty { color: var(--dim); }
-    .live-overview-prematch-status {
+    .live-overview-prematch-status,
+    .live-overview-poll-status,
+    .live-overview-poll-message {
       padding: 1rem 1.1rem;
       border: 1px solid var(--border);
       border-radius: var(--container-radius-sm);
@@ -4661,14 +4630,7 @@
       transform: translateX(-50%);
     }
     .live-overview-poll-status,
-    .live-overview-poll-message {
-      padding: 1rem 1.1rem;
-      border: 1px solid var(--border);
-      border-radius: var(--container-radius-sm);
-      background: var(--surface);
-      color: var(--dim);
-      text-align: center;
-    }
+    .live-overview-poll-message { text-align: center; }
     .live-overview-poll-message { margin-top: 0.8rem; }
     .match-detail-meta {
       display: flex;
@@ -4699,7 +4661,6 @@
       justify-items: center;
       gap: 0.45rem;
       padding: 0.9rem 0.5rem 0.75rem;
-      border: 1px solid transparent;
       border-radius: var(--container-radius-xs);
       background: var(--surface2);
       text-align: center;
@@ -5465,14 +5426,7 @@
       .viewer-split-button .secondary-button {
       min-width: 90px;
       }
-      main {
-        padding-left: 1rem; 
-        padding-right: 1rem; 
-      }
-      .sh-with-control {
-        align-items: flex-start;
-        gap: 0.8rem;
-      }
+      .sh-with-control { gap: 0.8rem; }
       #ranking-profile-main > .widget-group > .sh-with-control,
       #match-statistics-list-pane > .sh-with-control,
       #prediction-statistics-list-pane > .sh-with-control {
@@ -5917,7 +5871,6 @@
         gap: 0.35rem;
       }
       .live-overview-poll-name { font-size: var(--text-xs); }
-      .live-overview-poll-bar { font-size: var(--text-xs); }
       .live-overview-poll-bar-value { display: none; }
       .live-overview-poll-percentage {
         display: block;
@@ -5978,13 +5931,10 @@
         grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
         gap: 0.45rem;
       }
-      .live-ticker-game-server { font-size: var(--text-xs); }
       .live-ticker-game-server strong {
         display: block;
-        font-size: var(--text-xs);
         margin-top: 0.1rem;
       }
-      .score--game { font-size: var(--text-heading); }
       .live-ticker-game-points {
         font-size: var(--text-sm);
         line-height: 1.5;
@@ -6002,9 +5952,6 @@
       }
       .calculator-ranking-panel {
         position: static;
-      }
-      .calculator-match-column {
-        min-width: 0;
       }
       .calculator-match-card {
         padding: 0.75rem;
@@ -6552,7 +6499,6 @@
 
       /* Seitenköpfe ohne Unterzeile; der Umschalter steht mittig neben der Überschrift. */
       main > .section :is(.sh > .sh-meta, .sh > .heading-row > .sh-meta) { display: none; }
-      .sh-with-control { align-items: center; }
 
       /* So weit über das Abschnittsende hinaus bleibt eine haftende Überschrift stehen: Abstand zum nächsten Abschnitt plus eine Überschrift.
          Steht an der Wurzel, weil auch der Inhalt nach der Überschrift den Wert zum Ausgleich braucht. */

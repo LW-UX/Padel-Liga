@@ -71,8 +71,9 @@ $('#training').onclick=async()=>{
     if (model===undefined) model=await loadModel(true).catch(()=>null);
     return model;
   };
-  const training={version:'padel-training-1',key:projectKey,video:file.files[0].name,duration:video.duration,
-    width:canvas.width,height:canvas.height,types,
+  const training={version:'padel-training-1',
+    lineup:names.map((local,i)=>({local,player:playerName(i),position:positionName(i)})),key:projectKey,video:file.files[0].name,duration:video.duration,
+    width:canvas.width,height:canvas.height,types:analysisData.types,serveLabels,
     units:'Seconds from video start, pixels from top left, +x right, +y down. Estimated ball velocity in pixels per second.',
     hands:Object.fromEntries(names.map((name,i)=>[name,hands[i].checked?'Links':'Rechts'])),
     corrections:timeline.flatMap(f=>f.players.filter(p=>p.manual || p.inherited).map(p=>({

@@ -1,5 +1,13 @@
 const analysisData = (() => {
   const types = ['Aufschlag','Vorhand','Rückhand','Vorhandvolley','Rückhandvolley','Smash','Überkopf','Lob','Unklar'];
+  // Keep the original annotations for project, CSV and training round trips.
+  const categories=['Aufschlag','Vorhand','Rückhand','Unklar'];
+  function category(type) {
+    if (type==='Vorhandvolley') return 'Vorhand';
+    if (type==='Rückhandvolley') return 'Rückhand';
+    return categories.includes(type) ? type : 'Unklar';
+  }
+  const serveLabels={fault:'1. Aufschlagfehler',second:'2. Aufschlag',doubleFault:'Doppelfehler'};
   const names = ['Nah links','Nah rechts','Fern links','Fern rechts'];
   const version = 'padel-project-1';
 
@@ -35,7 +43,9 @@ const analysisData = (() => {
   function validate(doc,key,duration) {
     const time=t=>Number.isFinite(t) && t>=0 && t<=duration+.001;
     const id=i=>Number.isInteger(i) && i>=0 && i<4;
-    const shot=e=>e && time(e.time) && id(e.id) && types.includes(e.type);
+    const shot=e=>e && time(e.time) && id(e.id) && types.includes(e.type) &&
+      (e.serveStatus===undefined || (e.type==='Aufschlag' && typeof e.serveStatus==='string' &&
+        Object.hasOwn(serveLabels,e.serveStatus)));
     const point=p=>p && Number.isFinite(p.x) && Number.isFinite(p.y);
     const player=p=>{
       const o=p.observation;
@@ -47,6 +57,10 @@ const analysisData = (() => {
     };
     if (!doc || doc.version!==version || doc.key!==key || !key || Math.abs(duration-doc.duration)>.01 ||
         !Number.isFinite(doc.duration) || !Array.isArray(doc.hands) || doc.hands.length!==4 ||
+        (doc.aliases!==undefined && (!Array.isArray(doc.aliases) || doc.aliases.length!==4 ||
+          !doc.aliases.every(n=>typeof n==='string' && n.length<=24))) ||
+        (doc.swaps!==undefined && (!Array.isArray(doc.swaps) || doc.swaps.length!==2 ||
+          !doc.swaps.every(b=>typeof b==='boolean'))) ||
         !doc.hands.every(h=>typeof h==='boolean') || !Number.isFinite(doc.net) || doc.net<10 || doc.net>90 ||
         !['players','pose','ball'].includes(doc.method) || !Number.isFinite(doc.keep) || doc.keep<0 ||
         !Array.isArray(doc.events) || !doc.events.every(e=>shot(e) && (!e.prediction || shot(e.prediction))) ||
@@ -63,14 +77,15 @@ const analysisData = (() => {
   }
 
   function label(e,hands) {
-    return {time:e.time,player:names[e.id],hand:hands[e.id]?'Links':'Rechts',type:e.type};
+    return {time:e.time,player:names[e.id],hand:hands[e.id]?'Links':'Rechts',type:e.type,
+      ...(e.serveStatus ? {serveStatus:e.serveStatus} : {})};
   }
 
   function annotation(e,hands) {
     const old=e.prediction;
     return {...label(e,hands),source:e.source,verified:!!e.verified,uncertainPlayer:!!e.review,
       prediction:old ? {time:old.time,player:names[old.id],type:old.type,method:old.method} : null,
-      corrected:old ? e.time!==old.time || e.id!==old.id || e.type!==old.type : null};
+      corrected:old ? e.time!==old.time || e.id!==old.id || e.type!==old.type || e.serveStatus!==old.serveStatus : null};
   }
 
   // Pick a short, continuous sequence of moving colour candidates. Keep the
@@ -95,6 +110,52 @@ const analysisData = (() => {
     }
     return best;
   }
-  return {types,names,version,fingerprint,database,storage,validate,predicted,annotation,ballPath};
+  // Clip positions are local keys. Map through the shared starting lineup.
+  function referenceId(id,swaps) {
+    return swaps?.[id>>1] ? id^1 : id;
+  }
+  function transfer(target,clip,start) {
+    if (!Number.isFinite(start) || start<0 || !clip.events.length ||
+        start+clip.duration>target.duration+.001 || clip.key===target.key) throw Error('Ausschnitt passt nicht');
+    const map=id=>referenceId(referenceId(id,clip.swaps),target.swaps);
+    const shift=e=>({...e,time:e.time+start,id:map(e.id)});
+    const imported=clip.events.map(e=>e.prediction ? {...shift(e),prediction:shift(e.prediction)} : shift(e));
+    const outside=e=>e.time<start || e.time>start+clip.duration;
+    const kept=target.events.filter(outside);
+    return {events:kept.concat(imported).sort((a,b)=>a.time-b.time),
+      removed:target.removed.filter(outside).concat(clip.removed.map(shift)),
+      replaced:target.events.length-kept.length,ids:names.map((_,i)=>map(i))};
+  }
+  const csvHeader='Sekunden;Position;Schlag';
+  function toCSV(events) {
+    const attempts=events.some(e=>e.serveStatus);
+    const lines=events.map(e=>{
+      const fields=[e.time.toFixed(3).replace('.',','),names[e.id],e.type];
+      if (attempts) fields.push(serveLabels[e.serveStatus] || '');
+      return fields.join(';');
+    });
+    return [csvHeader+(attempts ? ';Aufschlagversuch' : ''),...lines].join('\n');
+  }
+
+  function fromCSV(text,duration) {
+    const lines=text.trim().split(/\r?\n/);
+    const header=lines.shift(),attempts=header===csvHeader+';Aufschlagversuch';
+    if ((!attempts && header!==csvHeader) || !lines.length) throw Error();
+    return lines.map(line=>{
+      const fields=line.split(';');
+      const [stamp,position,type,attempt]=fields;
+      const time=Number(stamp.replace(',','.')),id=names.indexOf(position);
+      if (fields.length!==(attempts ? 4 : 3) || !stamp.trim() || !Number.isFinite(time) ||
+          time<0 || time>duration+.001 || id<0 || !types.includes(type)) throw Error();
+      const hit={time,id,type,source:'csv'};
+      if (attempt) {
+        hit.serveStatus=Object.keys(serveLabels).find(k=>serveLabels[k]===attempt);
+        if (!hit.serveStatus || type!=='Aufschlag') throw Error();
+      }
+      return hit;
+    });
+  }
+
+  return {categories,category,serveLabels,toCSV,fromCSV,referenceId,transfer,types,names,version,fingerprint,database,storage,validate,predicted,annotation,ballPath};
 })();
 if (typeof module!=='undefined') module.exports=analysisData;

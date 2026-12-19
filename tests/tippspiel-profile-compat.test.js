@@ -16,9 +16,10 @@ const scoreInput = vm.runInNewContext(`(() => { const window = {}; ${scoreInputS
 
 function getResultScoreReader() {
   const scoreLogic = tippspielSource.match(
-    /function readResultScorePair\(form, kind, setIndex\) \{[\s\S]*?(?=\n  function updateResultSummary)/
+    /function isValidTiebreakScore\([\s\S]*?(?=\n  function updateResultSummary)/
   )?.[0] || '';
-  return vm.runInNewContext(`(() => { ${scoreLogic}\nreturn readResultScore; })()`, {
+  const readSource = tippspielSource.match(/function readScorePair\([\s\S]*?(?=\n  function readTrainingRoundValues)/)?.[0] || '';
+  return vm.runInNewContext(`(() => { ${readSource}\n${scoreLogic}\nreturn readResultScore; })()`, {
     window: { PadelScoreInput: scoreInput }
   });
 }
@@ -561,7 +562,7 @@ test('training round scoring counts every completed regular set by half', () => 
     /function hasSplitFirstTwoSets\(scores\) \{[\s\S]*?(?=\n  function renderScoreCounters)/
   )?.[0] || '';
   const formatSource = tippspielSource.match(/function getTrainingFormatConfig\([\s\S]*?(?=\n  function getTrainingRoundFormat)/)?.[0] || '';
-  const readSource = tippspielSource.match(/function readTrainingScorePair\([\s\S]*?(?=\n  function readTrainingRoundValues)/)?.[0] || '';
+  const readSource = tippspielSource.match(/function readScorePair\([\s\S]*?(?=\n  function readTrainingRoundValues)/)?.[0] || '';
   const setSource = tippspielSource.match(/function getTrainingSetData\([\s\S]*?(?=\n  function getTrainingResultData)/)?.[0] || '';
   const resultSource = tippspielSource.match(/function getTrainingResultData\([\s\S]*?(?=\n  function isTrainingSetComplete)/)?.[0] || '';
   const getTrainingResultData = vm.runInNewContext(

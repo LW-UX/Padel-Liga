@@ -72,7 +72,8 @@ const {
   animateRankingRows,
   getDeltaClass,
   formatStatDiff,
-  renderDiffValue
+  renderDiffValue,
+  getVisibleRankingSortMode
 } = window.PadelTable;
 const PLAYER_PROFILE_SKELETON_HTML = `<div class="player-profile-skeleton loading-skeleton" aria-hidden="true"><div class="player-profile-skeleton-identity"><span class="player-profile-skeleton-avatar"></span><span class="player-profile-skeleton-name"></span></div><div class="player-profile-skeleton-stats"><span></span><span></span><span></span><span></span></div><span class="player-profile-skeleton-block player-profile-skeleton-chart"></span><span class="player-profile-skeleton-block"></span><span class="player-profile-skeleton-block"></span></div>`;
 const PLAYER_PROFILE_ROW_SELECTOR = 'tr[data-player-profile-id], #home-ranking .mini-rank-row[data-player-profile-id]';
@@ -247,12 +248,26 @@ function getBerlinDateTimeParts(value) {
   };
 }
 
+function isMissingRpc(error, rpcName) {
+  return error?.code === 'PGRST202'
+    || new RegExp(rpcName, 'i').test(String(error?.message || ''));
+}
+
+function resolveSeasonReference(seasonReference) {
+  const publicId = normalizeSeasonId(typeof seasonReference === 'object' ? seasonReference.id : seasonReference);
+  const option = typeof seasonReference === 'object'
+    ? seasonReference
+    : getAllSeasonOptions().find(season => season.id === publicId);
+  const databaseId = option?.databaseId || (typeof seasonReference === 'string' ? seasonReference : publicId);
+  return { publicId, databaseId };
+}
+
 async function loadDatabaseSeasonOptions() {
   const client = getSupabaseClient();
   if (!client) return;
   const { data, error } = await client.rpc('get_public_seasons');
   if (error) {
-    if (error.code === 'PGRST202' || /get_public_seasons/i.test(String(error.message || ''))) return;
+    if (isMissingRpc(error, 'get_public_seasons')) return;
     throw error;
   }
   if (!Array.isArray(data) || !data.length) return;
@@ -282,14 +297,10 @@ async function loadDatabaseSeasonOptions() {
 async function loadDatabaseSeasonPayload(seasonReference) {
   const client = getSupabaseClient();
   if (!client) return null;
-  const publicId = normalizeSeasonId(typeof seasonReference === 'object' ? seasonReference.id : seasonReference);
-  const option = typeof seasonReference === 'object'
-    ? seasonReference
-    : getAllSeasonOptions().find(season => season.id === publicId);
-  const databaseId = option?.databaseId || (typeof seasonReference === 'string' ? seasonReference : publicId);
+  const { publicId, databaseId } = resolveSeasonReference(seasonReference);
   const { data, error } = await client.rpc('get_public_season', { p_season_id: databaseId });
   if (error) {
-    if (error.code === 'PGRST202' || /get_public_season/i.test(String(error.message || ''))) return null;
+    if (isMissingRpc(error, 'get_public_season')) return null;
     throw error;
   }
   if (!data) return null;
@@ -309,14 +320,10 @@ async function loadDatabaseSeasonPayload(seasonReference) {
 async function loadDatabaseMatchForecasts(seasonReference) {
   const client = getSupabaseClient();
   if (!client) return [];
-  const publicId = normalizeSeasonId(typeof seasonReference === 'object' ? seasonReference.id : seasonReference);
-  const option = typeof seasonReference === 'object'
-    ? seasonReference
-    : getAllSeasonOptions().find(season => season.id === publicId);
-  const databaseId = option?.databaseId || (typeof seasonReference === 'string' ? seasonReference : publicId);
+  const { databaseId } = resolveSeasonReference(seasonReference);
   const { data, error } = await client.rpc('get_public_match_forecasts', { p_season_id: databaseId });
   if (error) {
-    if (error.code === 'PGRST202' || /get_public_match_forecasts/i.test(String(error.message || ''))) return [];
+    if (isMissingRpc(error, 'get_public_match_forecasts')) return [];
     console.warn('Partieprognosen konnten nicht geladen werden:', error);
     return [];
   }
@@ -438,7 +445,7 @@ async function loadDatabasePublicTrainingFeed() {
   }
   const { data, error } = response;
   if (error) {
-    if (error.code === 'PGRST202' || /get_public_training_feed/i.test(String(error.message || ''))) {
+    if (isMissingRpc(error, 'get_public_training_feed')) {
       return emptyFeed;
     }
     console.warn('Öffentliche Trainingstermine konnten nicht geladen werden:', error);
@@ -1038,9 +1045,6 @@ function applySeasonMetadata() {
   const calculatorUnavailable = cupSeason || displayPhase === 'completed';
 
   document.title = title;
-  document.querySelectorAll('[data-season-label]').forEach(element => {
-    element.textContent = label;
-  });
   document.querySelectorAll('#hero-orgs, [data-home-organizations]').forEach(element => {
     element.textContent = organizationLabel;
   });
@@ -1517,11 +1521,6 @@ function invalidatePlayerProfileCache() {
   playerProfileCompareProfiles.clear();
 }
 
-function isMissingPlayerProfileRpc(error) {
-  return error?.code === 'PGRST202'
-    || /get_player_profile/i.test(String(error?.message || ''));
-}
-
 function getProfilePlayerTeam(match, playerId, playerName) {
   if (match.team1?.playerIds?.includes(playerId) || match.team1?.spieler?.includes(playerName)) return 1;
   if (match.team2?.playerIds?.includes(playerId) || match.team2?.spieler?.includes(playerName)) return 2;
@@ -1782,7 +1781,7 @@ async function loadPlayerProfile(playerId) {
   if (client) {
     const { data, error } = await client.rpc('get_player_profile', { p_player_id: playerId });
     if (!error && data) return enrichPlayerProfileSeasonPhases(data);
-    if (error && !isMissingPlayerProfileRpc(error)) throw error;
+    if (error && !isMissingRpc(error, 'get_player_profile')) throw error;
   }
 
   return enrichPlayerProfileSeasonPhases(getLocalPlayerProfile(playerId));
@@ -2148,7 +2147,7 @@ function positionPlayerProfileEloTooltip(svg, point, tooltipEl) {
   tooltipEl.style.transform = 'none';
   const tooltipWidth = tooltipEl.offsetWidth;
   const tooltipHeight = tooltipEl.offsetHeight;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const isMobile = isMobileViewport();
   const preferredLeft = isMobile ? (width - tooltipWidth) / 2
     : point.x + gap + tooltipWidth <= width - padding
       ? point.x + gap : point.x - gap - tooltipWidth;
@@ -3950,7 +3949,10 @@ document.addEventListener('click', event => {
     if (calculatorResetControl.dataset.calculatorReset === 'final-four') {
       finalFourCalculatorResults = new Map();
       activeCalculatorMatchId = null;
-      withCalculatorNumberMotion(renderFinalFourCalculator);
+      withCalculatorNumberMotion(() => {
+        renderFinalFourCalculator();
+        renderFinalFourCalculatorRanking();
+      });
       syncCalculatorActiveMatchCard();
     } else resetCalculator();
     return;
@@ -4034,9 +4036,9 @@ document.addEventListener('input', event => {
 document.addEventListener('pointerdown', event => {
   const calculatorScoreControl = event.target.closest('[data-calculator-score], [data-calculator-step]');
   if (calculatorScoreControl) {
-    setActiveCalculatorScorePair(calculatorScoreControl.closest('.score-counter-pair'));
+    window.PadelScoreInput.setActivePair(calculatorScoreControl.closest('.score-counter-pair'));
   } else if (!event.target.closest('[data-result-score], [data-result-score-step]')) {
-    setActiveCalculatorScorePair(null);
+    window.PadelScoreInput.setActivePair(null);
   }
 
   const calculatorScoreInput = event.target.closest('[data-calculator-score]');
@@ -4064,7 +4066,7 @@ document.addEventListener('focusin', event => {
   if (helpIcon) positionHelpTooltip(helpIcon);
 
   const calculatorScoreControl = event.target.closest('[data-calculator-score], [data-calculator-step]');
-  if (calculatorScoreControl) setActiveCalculatorScorePair(calculatorScoreControl.closest('.score-counter-pair'));
+  if (calculatorScoreControl) window.PadelScoreInput.setActivePair(calculatorScoreControl.closest('.score-counter-pair'));
 
   const calculatorScoreInput = event.target.closest('[data-calculator-score]');
   if (calculatorScoreInput) {
@@ -4453,21 +4455,12 @@ function getPlayerStats(player, matches = PADEL_DATA.matches) {
     else if (mySetCount === 2 && oppSetCount === 1) punkte += 2;
     else if (mySetCount === 1 && oppSetCount === 2) punkte += 1;
     if (won) siege++;
-    m.ergebnis.split(',').forEach(part => {
-      const clean = part
-        .split(/[–-]/)[0]
-        .replace(/\s*\([^)]*\)/g, '')
-        .trim();
-      const match = clean.match(/^(\d+):(\d+)$/);
-      if (match) {
-        const g1 = parseInt(match[1]), g2 = parseInt(match[2]);
-        if (g1 <= 7 && g2 <= 7) {
-          myGames  += inT1 ? g1 : g2;
-          oppGames += inT1 ? g2 : g1;
-          spielDiff += (inT1 ? g1 : g2) - (inT1 ? g2 : g1);
-        }
-      }
-    });
+    const [games1, games2] = getRegularGameTotals(m.ergebnis);
+    const ownGames = inT1 ? games1 : games2;
+    const otherGames = inT1 ? games2 : games1;
+    myGames += ownGames;
+    oppGames += otherGames;
+    spielDiff += ownGames - otherGames;
   });
   return { partien: played.length, siege, punkte, spielDiff, gewonneneSpiele: myGames, saetzeDiff, spieleGV: played.length > 0 ? `${myGames}:${oppGames}` : '—' };
 }
@@ -4543,10 +4536,6 @@ function getPlayerEloBeforeMatch(player, match, data = PADEL_DATA) {
   return latestHistoryBeforeMatch ? Number(latestHistoryBeforeMatch.elo) : null;
 }
 
-function expectedScore(playerElo, opponentElo) {
-  return 1 / (1 + Math.pow(10, (opponentElo - playerElo) / 500));
-}
-
 const TEAM_ELO_WEAKER_WEIGHT = 0.7;
 
 function getWeightedTeamElo(teamElos) {
@@ -4567,7 +4556,7 @@ function getMatchWinProbabilityFromElos(match, getEloValue, data = PADEL_DATA) {
 
   if ([...team1Elos, ...team2Elos].some(elo => elo === null)) return null;
 
-  const team1Expected = expectedScore(getWeightedTeamElo(team1Elos), getWeightedTeamElo(team2Elos));
+  const team1Expected = getEloExpectedScore(getWeightedTeamElo(team1Elos), getWeightedTeamElo(team2Elos));
   const team1Probability = Math.round(team1Expected * 100);
 
   return {
@@ -4670,10 +4659,6 @@ function getSingleSetGameStats(match, playerName) {
   const lost = teamIndex === 1 ? team2Games : team1Games;
 
   return { won, lost, diff: won - lost };
-}
-
-function getSingleSetGameDiff(match, playerName) {
-  return getSingleSetGameStats(match, playerName).diff;
 }
 
 function getFinalFourStats(matches = getFinalFourMatches()) {
@@ -4924,7 +4909,7 @@ function getDrawFactorReferenceRankMap(data = PADEL_DATA) {
   });
   const experienced = entries
     .filter(entry => entry.average !== null)
-    .sort((left, right) => right.average - left.average || compareAllTimeRankingByPoints(left, right));
+    .sort((left, right) => right.average - left.average || compareRankingByPoints(left, right));
   const newcomers = entries.filter(entry => entry.average === null);
   const rankMap = new Map(experienced.map((entry, index) => [entry.name, index + 1]));
   // Neulinge ohne gewertete Partie teilen sich die letzten Plätze.
@@ -4982,7 +4967,7 @@ function getPlayerRecentForm(player, matches = PADEL_DATA.matches) {
       const opponentSets = teamIndex === 1 ? team2Sets : team1Sets;
       const won = match.sieger === teamIndex;
       const tieBreak = mySets === 1 && opponentSets === 2 || mySets === 2 && opponentSets === 1;
-      const title = `${formatMatchNumberLabel(match)}: ${won ? 'Sieg' : 'Niederlage'}${tieBreak ? ' im Match-Tie-Break' : ''}`;
+      const title = `${getMatchDisplayLabel(match)}: ${won ? 'Sieg' : 'Niederlage'}${tieBreak ? ' im Match-Tie-Break' : ''}`;
 
       return { match, index, won, tieBreak, title };
     });
@@ -5050,14 +5035,10 @@ function renderRankingMatchCount(player, matches = PADEL_DATA.matches) {
 // bereinigten Losfaktor-Rang nicht beeinflusst, etwa vor dem ersten Spieltag.
 function getSharedPointsRankMap(matches = PADEL_DATA.matches) {
   const ranked = getRankedPlayers(matches, 'points');
-  const isTied = (left, right) =>
-    left.stats.punkte === right.stats.punkte &&
-    left.stats.spielDiff === right.stats.spielDiff &&
-    left.stats.gewonneneSpiele === right.stats.gewonneneSpiele;
   const rankMap = new Map();
   for (let start = 0; start < ranked.length;) {
     let end = start;
-    while (end + 1 < ranked.length && isTied(ranked[start], ranked[end + 1])) end += 1;
+    while (end + 1 < ranked.length && compareRankingByPoints(ranked[start], ranked[end + 1]) === 0) end += 1;
     const sharedRank = (start + end) / 2 + 1;
     ranked.slice(start, end + 1).forEach(player => rankMap.set(player.name, sharedRank));
     start = end + 1;
@@ -5084,7 +5065,7 @@ function renderRanking() {
   tableWrap.dataset.rankingView = rankingViewMode;
   table.classList.toggle('expanded', rankingViewMode === 'expanded');
   table.classList.toggle('compact', rankingViewMode === 'compact');
-  rankingSortMode = window.PadelTable.getVisibleRankingSortMode(table, 'data-ranking-sort', rankingSortMode);
+  rankingSortMode = getVisibleRankingSortMode(table, 'data-ranking-sort', rankingSortMode);
   table.dataset.rankingSort = rankingSortMode;
   updateRankingSortHeaders();
 
@@ -5289,17 +5270,6 @@ function formatAllTimeAveragePoints(stats) {
     : average.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-function compareAllTimeRankingByPoints(left, right) {
-  return right.stats.punkte - left.stats.punkte ||
-    right.stats.spielDiff - left.stats.spielDiff ||
-    right.stats.gewonneneSpiele - left.stats.gewonneneSpiele;
-}
-
-function compareAllTimeRankingByAveragePoints(left, right) {
-  return (getAllTimeAveragePoints(right.stats) ?? -Infinity) - (getAllTimeAveragePoints(left.stats) ?? -Infinity) ||
-    compareAllTimeRankingByPoints(left, right);
-}
-
 function compareAllTimeRanking(left, right, sortMode = 'points') {
   let primaryComparison = 0;
   if (sortMode === 'games') {
@@ -5317,7 +5287,7 @@ function compareAllTimeRanking(left, right, sortMode = 'points') {
       right.stats.partien > 0 ? right.stats.spielDiff : null
     );
   }
-  return primaryComparison || compareAllTimeRankingByPoints(left, right);
+  return primaryComparison || compareRankingByPoints(left, right);
 }
 
 function renderAllTimePointsRankReference(currentRank, pointsRank) {
@@ -5348,7 +5318,7 @@ function renderAllTimeRanking() {
   tableWrap.dataset.rankingView = allTimeRankingViewMode;
   table.classList.toggle('expanded', allTimeRankingViewMode === 'expanded');
   table.classList.toggle('compact', allTimeRankingViewMode === 'compact');
-  allTimeRankingSortMode = window.PadelTable.getVisibleRankingSortMode(table, 'data-all-time-ranking-sort', allTimeRankingSortMode);
+  allTimeRankingSortMode = getVisibleRankingSortMode(table, 'data-all-time-ranking-sort', allTimeRankingSortMode);
   table.dataset.rankingSort = allTimeRankingSortMode;
   updateAllTimeRankingSortHeaders();
 
@@ -5388,7 +5358,7 @@ function renderAllTimeRankingRows(scope, sizingOnly = false) {
     : getAllTimeScopedRankingPlayers(scope);
   const sortedByPoints = allTimeRankingSortMode === 'points';
   const pointsRankMap = sortedByPoints ? null : new Map(
-    assignRankingPlaces([...players].sort(compareAllTimeRankingByPoints), compareAllTimeRankingByPoints)
+    assignRankingPlaces([...players].sort(compareRankingByPoints), compareRankingByPoints)
       .map(player => [player.id || player.name, player.rank])
   );
   const compare = (left, right) => compareAllTimeRanking(left, right, allTimeRankingSortMode);
@@ -5443,8 +5413,7 @@ function assignRankingPlaces(players, compare) {
 
 function getRankedPlayers(matches = PADEL_DATA.matches, sortMode = 'points') {
   const withStats = PADEL_DATA.players.map(player => ({ ...player, stats: getPlayerStats(player, matches) }));
-  const pointsComparison = (left, right) => compareRankingByPoints(left, right);
-  let comparePrimary = pointsComparison;
+  let comparePrimary = compareRankingByPoints;
 
   if (sortMode === 'games') {
     comparePrimary = (left, right) => right.stats.partien - left.stats.partien;
@@ -5474,7 +5443,7 @@ function getRankedPlayers(matches = PADEL_DATA.matches, sortMode = 'points') {
       getDrawFactorAdjustedRank(left, rankMap, referenceRankMap) - getDrawFactorAdjustedRank(right, rankMap, referenceRankMap);
   }
 
-  const compare = (left, right) => comparePrimary(left, right) || pointsComparison(left, right);
+  const compare = (left, right) => comparePrimary(left, right) || compareRankingByPoints(left, right);
   return assignRankingPlaces(withStats.sort(compare), compare);
 }
 
@@ -5531,10 +5500,6 @@ function compareMatchesByDateTime(a, b) {
   return dateA.localeCompare(dateB)
     || getMatchTimeMinutes(a) - getMatchTimeMinutes(b)
     || getMatchNumber(a) - getMatchNumber(b);
-}
-
-function compareMatchesByDateTimeDesc(a, b) {
-  return compareMatchesByDateTime(b, a);
 }
 
 function compareMatchesByNumber(a, b) {
@@ -5873,7 +5838,7 @@ function renderArticleBlock(block) {
       [matchup, result] = block.text.split(/\s*\|\s*Ergebnis:\s*/);
       resultLabel = 'Ergebnis';
     }
-    const match = block.matchId ? PADEL_DATA.matches.find(m => m.id === block.matchId) : null;
+    const match = block.matchId ? getMatchById(block.matchId) : null;
     const statisticsDetail = window.PadelMatchStatistics?.entry(match, PADEL_DATA);
     const detail = statisticsDetail || (match && getMatchStage(match) === 'final-four'
       ? {
@@ -5989,11 +5954,6 @@ function renderPredictionAccountTypeIcon(entry) {
     ? '<g transform="rotate(40 12 12)"><path d="M12 1.4C16.3 1.4 18.6 4.4 18.6 8C18.6 11.3 16.6 13.6 14.4 15C13.7 15.6 13.4 16.6 13.4 17.6V21.8Q13.4 22.6 12.6 22.6H11.4Q10.6 22.6 10.6 21.8V17.6C10.6 16.6 10.3 15.6 9.6 15C7.4 13.6 5.4 11.3 5.4 8C5.4 4.4 7.7 1.4 12 1.4Z"/><path d="M10 5.8h.01M14 5.8h.01M12 8h.01M10 10.2h.01M14 10.2h.01"/></g>'
     : '<path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="m9 12 2 2 4-4"/>';
   return `<span class="prediction-account-type-icon${podiumClass}" role="img" aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icon}</svg></span>`;
-}
-
-function renderPredictionCompanyBadge(entry) {
-  const company = String(entry?.company || '').trim();
-  return COMPANIES_WITH_LOGO.includes(company) ? renderCompanyIcon(company, ' prediction-company-badge') : '';
 }
 
 function renderTrophyIcon(label, additionalClass = '') {
@@ -6313,7 +6273,7 @@ function getStatisticsPlayerFilter() {
 }
 
 function formatStatisticsMatchLabel(match) {
-  const matchLabel = formatMatchNumberLabel(match);
+  const matchLabel = getMatchDisplayLabel(match);
   if (!isAllTimeStatistics()) return matchLabel;
 
   const seasonId = normalizeSeasonId(match.seasonId);
@@ -6406,10 +6366,6 @@ function getMatchDisplayLabel(match) {
   const number = getMatchNumber(match);
   const prefix = String(match?.id || '').includes('-final-') ? 'Final' : 'Partie';
   return number ? `${prefix} ${number}` : 'Partie';
-}
-
-function formatMatchNumberLabel(match) {
-  return getMatchDisplayLabel(match);
 }
 
 function formatWinnerResult(match) {
@@ -7290,7 +7246,7 @@ function syncInfoMenu() {
   if (!menu) return;
   const items = [...menu.querySelectorAll('a[href^="#"]:not(.info-menu-padelpost-link)')];
   let current = null;
-  if (window.matchMedia('(width > 768px)').matches && document.getElementById('infos')?.classList.contains('active')) {
+  if (!isMobileViewport() && document.getElementById('infos')?.classList.contains('active')) {
     current = items.find(link => link.hash === pinnedInfoMenuHash) || null;
     if (!current) {
       const line = window.innerHeight / 3;
@@ -7598,13 +7554,13 @@ function renderCupTrophy() {
 function renderWanderpokalTrophy() {
   return `<div class="cup-trophy wanderpokal-trophy" aria-hidden="true">
     <svg viewBox="0 0 120 242" role="presentation" focusable="false">
-      <path class="wanderpokal-outline" d="M25 8C12 16 7 28 14 40c11 13 28 22 46 28 18-6 35-15 46-28 7-12 2-24-11-32M25 8l17 43M95 8 78 51"/>
-      <path class="wanderpokal-outline" d="M14 40l5 17Q39 73 60 82Q81 73 101 57l5-17"/>
-      <path class="wanderpokal-outline" d="M22 68Q40 86 60 94Q80 86 98 68L95 80Q78 96 60 104Q42 96 25 80Z"/>
-      <path class="wanderpokal-outline" d="M29 93Q44 108 60 116Q76 108 91 93L88 105Q74 119 60 126Q46 119 32 105Z"/>
-      <path class="wanderpokal-outline" d="M36 118Q48 131 60 138Q72 131 84 118L70 169H50Z"/>
-      <path class="wanderpokal-outline" d="M54 169h12v8H54zM50 177h20l-4 13H54l-4-13ZM54 190l-11 24h34l-11-24"/>
-      <path class="wanderpokal-outline" d="M35 214h50l4 24H31l4-24Z"/>
+      <path class="cup-trophy-line" d="M25 8C12 16 7 28 14 40c11 13 28 22 46 28 18-6 35-15 46-28 7-12 2-24-11-32M25 8l17 43M95 8 78 51"/>
+      <path class="cup-trophy-line" d="M14 40l5 17Q39 73 60 82Q81 73 101 57l5-17"/>
+      <path class="cup-trophy-line" d="M22 68Q40 86 60 94Q80 86 98 68L95 80Q78 96 60 104Q42 96 25 80Z"/>
+      <path class="cup-trophy-line" d="M29 93Q44 108 60 116Q76 108 91 93L88 105Q74 119 60 126Q46 119 32 105Z"/>
+      <path class="cup-trophy-line" d="M36 118Q48 131 60 138Q72 131 84 118L70 169H50Z"/>
+      <path class="cup-trophy-line" d="M54 169h12v8H54zM50 177h20l-4 13H54l-4-13ZM54 190l-11 24h34l-11-24"/>
+      <path class="cup-trophy-line" d="M35 214h50l4 24H31l4-24Z"/>
     </svg>
   </div>`;
 }
@@ -7869,7 +7825,7 @@ function setCalculatorEloMode(mode) {
 }
 
 function deactivateCalculatorAutoTip(matchId) {
-  if (getMatchStage(PADEL_DATA.matches.find(match => match.id === matchId)) === 'final-four') return;
+  if (getMatchStage(getMatchById(matchId)) === 'final-four') return;
   if (!calculatorAutoTip) return;
   // Fortlaufend bleibt der Auto-Tipp aktiv; die Partie gilt als manuell und die übrigen werden neu getippt.
   if (calculatorEloMode === 'progressive') {
@@ -8064,11 +8020,7 @@ function updateCalculatorScore(input) {
   input.value = value;
   entry[part][teamIndex] = value;
   initializeCalculatorPairDefaults(input.dataset.calculatorMatchId, part, teamIndex);
-  withCalculatorNumberMotion(() => {
-    renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
-    refreshCalculatorEloChain();
-    renderCalculatorRanking();
-  });
+  refreshCalculatorAfterScoreChange(input.dataset.calculatorMatchId);
 }
 
 function clearCalculatorScoreInput(input) {
@@ -8081,11 +8033,7 @@ function clearCalculatorScoreInput(input) {
 
   input.value = '';
   entry[part][teamIndex] = '';
-  withCalculatorNumberMotion(() => {
-    renderCalculatorMatchStatus(input.dataset.calculatorMatchId);
-    refreshCalculatorEloChain();
-    renderCalculatorRanking();
-  });
+  refreshCalculatorAfterScoreChange(input.dataset.calculatorMatchId);
 }
 
 function initializeCalculatorPairDefaults(matchId, part, changedTeamIndex) {
@@ -8097,6 +8045,14 @@ function initializeCalculatorPairDefaults(matchId, part, changedTeamIndex) {
       `[data-calculator-score][data-calculator-match-id="${CSS.escape(matchId)}"][data-calculator-part="${CSS.escape(part)}"][data-calculator-team="${teamIndex}"]`
     );
     if (input) input.value = value;
+  });
+}
+
+function refreshCalculatorAfterScoreChange(matchId) {
+  withCalculatorNumberMotion(() => {
+    renderCalculatorMatchStatus(matchId);
+    refreshCalculatorEloChain();
+    renderCalculatorRanking();
   });
 }
 
@@ -8117,11 +8073,7 @@ function stepCalculatorScore(button) {
   entry[part][teamIndex] = value;
   if (input) input.value = value;
   initializeCalculatorPairDefaults(matchId, part, teamIndex);
-  withCalculatorNumberMotion(() => {
-    renderCalculatorMatchStatus(matchId);
-    refreshCalculatorEloChain();
-    renderCalculatorRanking();
-  });
+  refreshCalculatorAfterScoreChange(matchId);
 }
 
 function syncCalculatorScoreInputs(matchId) {
@@ -8150,11 +8102,7 @@ function applyCalculatorStraightSetsPreset(matchId, winnerTeamIndex) {
 
   setActiveCalculatorMatch(matchId, false);
   syncCalculatorScoreInputs(matchId);
-  withCalculatorNumberMotion(() => {
-    renderCalculatorMatchStatus(matchId);
-    refreshCalculatorEloChain();
-    renderCalculatorRanking();
-  });
+  refreshCalculatorAfterScoreChange(matchId);
 }
 
 function resetCalculator() {
@@ -8173,10 +8121,6 @@ function setActiveCalculatorMatch(matchId, rerender = true) {
   if (rerender) renderCalculatorRanking();
 }
 
-function setActiveCalculatorScorePair(scorePair) {
-  window.PadelScoreInput.setActivePair(scorePair);
-}
-
 function syncCalculatorActiveMatchCard() {
   document.querySelectorAll('[data-calculator-match-card]').forEach(card => {
     card.classList.toggle(
@@ -8188,7 +8132,7 @@ function syncCalculatorActiveMatchCard() {
 
 function getActiveCalculatorPlayerIds() {
   const activeMatch = activeCalculatorMatchId
-    ? PADEL_DATA.matches.find(match => match.id === activeCalculatorMatchId)
+    ? getMatchById(activeCalculatorMatchId)
     : null;
 
   if (!activeMatch) return new Set();
@@ -8200,7 +8144,7 @@ function getActiveCalculatorPlayerIds() {
 }
 
 function renderCalculatorScoreInput(match, part, teamIndex, label, value) {
-  return `<div class="score-counter-field" aria-label="${escapeHtml(formatMatchNumberLabel(match))} ${escapeHtml(label)}">
+  return `<div class="score-counter-field" aria-label="${escapeHtml(getMatchDisplayLabel(match))} ${escapeHtml(label)}">
     <button
       type="button"
       class="score-counter-step"
@@ -8222,7 +8166,7 @@ function renderCalculatorScoreInput(match, part, teamIndex, label, value) {
       data-calculator-match-id="${escapeHtml(match.id)}"
       data-calculator-part="${part}"
       data-calculator-team="${teamIndex}"
-      aria-label="${escapeHtml(formatMatchNumberLabel(match))} ${escapeHtml(label)}"
+      aria-label="${escapeHtml(getMatchDisplayLabel(match))} ${escapeHtml(label)}"
     >
     <button
       type="button"
@@ -8348,7 +8292,7 @@ function renderCalculatorMatchCard(match) {
 
   return `<article class="calculator-match-card match-card ${result.match ? 'is-played' : ''} ${isViewerMatch(match) ? 'viewer-match' : ''} ${activeCalculatorMatchId === match.id ? 'calculator-match-active' : ''}" data-calculator-match-card="${escapeHtml(match.id)}">
     <div class="calculator-match-head">
-      <div class="match-meta calculator-match-meta">${formatMatchNumberLabel(match)}</div>
+      <div class="match-meta calculator-match-meta">${getMatchDisplayLabel(match)}</div>
       ${renderCalculatorMatchStatusHtml(match)}
     </div>
     <div class="calculator-match-teams">
@@ -8510,7 +8454,7 @@ function renderFinalFourCalculatorRanking() {
   });
   const outcomeRows = [...grouped].map(([name, scores]) => `<div class="final-four-outcome-row">
     <div class="final-four-outcome-winner">${renderPlayerProfileLink(name, 'pname')}<span class="sh-meta"> gewinnt bei</span></div>
-    <div class="final-four-outcome-scores">${scores.map(score => `<button type="button" class="secondary-button final-four-outcome-score" data-calculator-match-id="${escapeHtml(target.id)}" data-final-four-score="${score}" aria-label="${escapeHtml(formatMatchNumberLabel(target))}: ${score} einsetzen – ${escapeHtml(name)} gewinnt" aria-pressed="${target.ergebnis === score}">${score}</button>`).join('')}</div>
+    <div class="final-four-outcome-scores">${scores.map(score => `<button type="button" class="secondary-button final-four-outcome-score" data-calculator-match-id="${escapeHtml(target.id)}" data-final-four-score="${score}" aria-label="${escapeHtml(getMatchDisplayLabel(target))}: ${score} einsetzen – ${escapeHtml(name)} gewinnt" aria-pressed="${target.ergebnis === score}">${score}</button>`).join('')}</div>
   </div>`).join('');
   const eliminatedPlayerNames = getFinalFourEliminatedPlayerNames(stats, outcomes);
   const eliminatedRow = eliminatedPlayerNames.length
@@ -8529,7 +8473,6 @@ function renderFinalFourCalculator() {
   section.hidden = matches.length !== 3;
   if (section.hidden) return;
   document.getElementById('final-four-calculator-matches').innerHTML = matches.map(renderCalculatorMatchCard).join('');
-  renderFinalFourCalculatorRanking();
 }
 
 function getMatchdayInfo(spieltag) {
@@ -8643,12 +8586,6 @@ function isPlacementChartHighlighted(playerName) {
 
 function getPlacementLabelWeight(playerName) {
   return isPlacementChartHighlighted(playerName) ? 700 : 300;
-}
-
-function getPlacementLabelColor(playerName, color) {
-  return isParticipantView() && !isPlacementChartHighlighted(playerName)
-    ? dimChartColor(color)
-    : color;
 }
 
 function getPlacementChartColor(color, playerName) {
@@ -9052,7 +8989,7 @@ function positionHelpTooltip(anchor) {
   wrapper.classList.toggle('help-tooltip-opens-left', !opensRight);
 
   if (wrapper.classList.contains('ranking-unrated-wrap')) {
-    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const isMobile = isMobileViewport();
     const viewportPadding = 16;
     const tooltipWidth = Math.min(isMobile ? 190 : 260, window.innerWidth - viewportPadding * 2);
     const tooltipHeight = tooltip?.getBoundingClientRect().height || 48;
@@ -9090,7 +9027,7 @@ function getChartTooltipHorizontalTransform(chartInstance, tooltip) {
 }
 
 function positionChartTooltip(chartInstance, tooltip, tooltipEl) {
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const isMobile = isMobileViewport();
 
   tooltipEl.style.opacity = 1;
 
@@ -9117,7 +9054,7 @@ function positionFormTooltip(anchor, tooltipEl) {
   const rect = anchor.getBoundingClientRect();
   const gap = 10;
   const viewportPadding = 12;
-  const isMobile = window.matchMedia('(max-width: 768px)').matches;
+  const isMobile = isMobileViewport();
 
   tooltipEl.style.opacity = 1;
   tooltipEl.style.transform = 'none';
@@ -9467,7 +9404,7 @@ const placementLabelPlugin = {
         ctx.stroke();
       }
       ctx.font = `${getPlacementLabelWeight(dataset.label)} 11px ${getThemeValue('--font-body')}`;
-      ctx.fillStyle = getPlacementLabelColor(dataset.label, dataset.baseColor || dataset.borderColor);
+      ctx.fillStyle = getPlacementChartColor(dataset.baseColor || dataset.borderColor, dataset.label);
       ctx.fillText(dataset.label, x, labelY);
       chartInstance.$placementLabelBoxes.push({
         playerName: dataset.label,
@@ -9734,7 +9671,6 @@ function initPlacementChart() {
   });
 }
 
-const CHART_FILTER_COMPANIES = ['Envidual', 'Hanako', 'Headsquare'];
 
 function getPlayerCompany(player) {
   return (window.PADEL_PLAYERS || []).find(item => item.id === player?.id)?.firma || player?.firma || null;
@@ -9746,7 +9682,7 @@ function getStatisticsCompanyPlayers(company) {
 
 function renderCompanyFilter() {
   const activePlayers = getStatisticsPlayerFilter();
-  document.getElementById('filter-company-row').innerHTML = CHART_FILTER_COMPANIES.map(company => {
+  document.getElementById('filter-company-row').innerHTML = COMPANIES_WITH_LOGO.map(company => {
     const companyPlayers = getStatisticsCompanyPlayers(company);
     if (!companyPlayers.length) return '';
     const on = companyPlayers.every(player => activePlayers.has(player.id));
