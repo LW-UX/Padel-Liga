@@ -2,3 +2,6 @@
 
 # Lokale Zugangsdaten für Codex; niemals versionieren.
 .codex-secrets/
+
+# Private Videoaufnahmen, Spielerdaten und lokale Auswertungen.
+/.videoarchiv/
