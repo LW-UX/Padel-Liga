@@ -20,8 +20,9 @@ function resetProject() {
 
 function snapshot() {
   return {version:analysisData.version,key:projectKey,duration:video.duration,
+    ...(reviewSession ? {inspection:reviewSession.inspection} : {}),
     aliases:aliases.map(a=>a.value.trim()),swaps:swaps(),options:reportOptions(),
-    video:file.files[0].name,position:video.currentTime,net:Number(net.value),
+    video:videoName(),position:video.currentTime,net:Number(net.value),
     hands:hands.map(h=>h.checked),method:$('#method').value,
     keep:Math.max(0,Number($('#keep').value)||0),forward:$('#forwardCorrection').checked,
     show:$('#showPlayers').checked,events,removed,timeline};

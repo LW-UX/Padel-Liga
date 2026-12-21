@@ -95,10 +95,8 @@ $('#training').onclick=async()=>{
     if (!timeline.length && observations.length) {
       observations.sort((a,b)=>a.time-b.time);
       const estimated=playerTracking.identify(observations,events,hands.map(h=>h.checked));
-      if (estimated.some(f=>f.players.length)) {
-        timeline=estimated;
-        $('#showPlayers').checked=true;
-      }
+      // Contact-centred samples belong to the export only. They overrepresent
+      // the moments of impact and cannot replace a full tracking pass.
       const byTime=new Map(estimated.map(f=>[f.time,f.players]));
       for (const shot of training.shots) {
         for (const frame of shot.motion) {
@@ -123,10 +121,6 @@ $('#training').onclick=async()=>{
     video.controls=true;
     controls.forEach(c=>c.disabled=false);
     $('#stop').disabled=true;
-    if (observations.length && timeline.length) {
-      updateAnchors();
-      saveProject();
-    }
     showPlayers();
   }
 };

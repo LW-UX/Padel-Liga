@@ -266,6 +266,38 @@ test('Heatmaps zeigen beide Hälften mit Blick zum Netz, auch bei einem Platztau
   assert.equal(project(2,420).depth,project(2,540).depth);
 });
 
+test('Überlappende Ausschnitte ergänzen ferne Spieler nur einmal und behalten die Bildkoordinaten',()=>{
+  const image={width:960,height:540,data:new Uint8ClampedArray(960*540*4)};
+  const video={videoWidth:1920};
+  let left,top,width,height,calls=0;
+  const view={drawImage(source,x,y,w,h){
+    assert.equal(source,video);
+    [left,top,width,height]=[x,y,w,h].map(n=>n/2);
+  }};
+  const canvas={height:540,ownerDocument:{createElement:()=>({getContext:()=>view})}};
+  const model={detect(){
+    calls++;
+    // Both feet can be seen in two adjacent crops. A player with hidden
+    // ankles must not produce a second location.
+    const landmarks=[428,520].filter(x=>x>=left && x<left+width).map(x=>{
+      const joints=Array.from({length:33},()=>({visibility:0}));
+      for (const [i,y] of [[11,275],[12,275],[23,288],[24,288],[27,306],[28,306]]) {
+        if (x===520 && i>=27) continue;
+        joints[i]={x:(x-left)/width,y:(y-top)/height,visibility:1};
+      }
+      return joints;
+    });
+    return {landmarks};
+  }};
+  const found=players.recoverFar(model,video,canvas,.636,[],image);
+  assert.equal(found.length,1);
+  assert.deepEqual([found[0].x,found[0].y,found[0].near],[428,288,false]);
+  const complete=[...found,{near:false,x:520,y:288,size:13}];
+  const before=calls;
+  assert.equal(players.recoverFar(model,video,canvas,.636,complete,image),complete);
+  assert.equal(calls,before);
+});
+
 test('Ferne Schuhe am Netz werden bis zur blauen Bodenfläche vermessen',()=>{
   const image={width:32,height:32,data:new Uint8ClampedArray(32*32*4)};
   for (let i=2;i<image.data.length;i+=4) image.data[i]=230;

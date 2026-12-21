@@ -93,7 +93,42 @@ const playerTracking = (() => {
       quality:p[23].visibility+p[24].visibility+feet.length*.4};
   }
 
-  function detect(model,video,canvas,net) {
+  // A foreground player can dominate the full frame. Recheck missing
+  // players in overlapping crops at source resolution. Keep coordinates
+  // in the same 960-wide system as the original detections.
+  function recoverFar(model,video,canvas,net,people,pixels) {
+    const far=people.filter(p=>!p.near);
+    if (far.length>=2) return people;
+    const floor=canvas.height*net;
+    const w=86,h=80,y=Math.round(floor)-95;
+    if (y<0) return people;
+    const crop=canvas.ownerDocument.createElement('canvas'),scale=video.videoWidth/960;
+    crop.width=Math.round(w*Math.min(2,scale));
+    crop.height=Math.round(h*Math.min(2,scale));
+    const view=crop.getContext('2d');
+    pixels??=canvas.getContext('2d').getImageData(0,0,960,canvas.height);
+    const extra=[];
+    for (const x of [405,460,350,515,570]) {
+      if (far.some(p=>Math.abs(p.x-(x+w/2))<w*.35)) continue;
+      view.drawImage(video,x*scale,y*scale,w*scale,h*scale,0,0,crop.width,crop.height);
+      for (const pose of model.detect(crop).landmarks) {
+        const p=describe(pose.map(k=>({x:x+k.x*w,y:y+k.y*h,visibility:k.visibility})),pixels,floor);
+        if (!p || p.near || p.size>h/4 || ![p.joints.leftAnkle,p.joints.rightAnkle]
+            .some(j=>j && j.y>p.y+.65*p.size)) continue;
+        extra.push(p);
+      }
+    }
+    const result=people.slice();
+    for (const p of extra.sort((a,b)=>b.quality-a.quality)) {
+      if (far.some(q=>dist(p,q)<1.25*Math.max(p.size,q.size))) continue;
+      far.push(p);
+      result.push(p);
+      if (far.length===2) break;
+    }
+    return result;
+  }
+
+  function detect(model,video,canvas,net,refine=false) {
     const h=Math.round(960*video.videoHeight/video.videoWidth);
     const floor=h*net;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -125,7 +160,7 @@ const playerTracking = (() => {
       if (!people.some(other=>other.near===person.near && dist(other,person)<Math.max(person.size,other.size)*.85))
         people.push(person);
     }
-    return people;
+    return refine ? recoverFar(model,video,canvas,net,people,pixels) : people;
   }
 
   function average(numbers) {
@@ -434,6 +469,6 @@ const playerTracking = (() => {
       return {...event,id,type,review:!direct || Math.abs(votes[0]-votes[1])<.55};
     });
   }
-  return {detect,describe,identify,assign,correct,applyCorrections,visibleAt,soleY};
+  return {detect,recoverFar,describe,identify,assign,correct,applyCorrections,visibleAt,soleY};
 })();
 if (typeof module!=='undefined') module.exports=playerTracking;

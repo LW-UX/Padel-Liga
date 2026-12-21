@@ -95,7 +95,7 @@ function renderReport() {
     add(line,'span',right);
   }
   function heading(text) { add(report,'h2',text); }
-  heading(file.files[0].name);
+  heading(videoName());
   add(report,'p',(verifiedOnly ? 'Nur geprüft · ' : '')+
     (selected.length-unverified)+' geprüft · '+unverified+' ungeprüft'+
     (unverified ? ' · Die Zahlen enthalten automatische Vorschläge und können Lücken haben.' : ''),'notice');
@@ -144,6 +144,12 @@ function renderReport() {
     add(report,'p','Bitte die Kalibrierung prüfen. Das Netz muss zwischen Rückwand und Aufschlaglinie liegen.','notice');
   else if (!timeline.length) add(report,'p','Wähle im Video „Nur Spieler erkennen“, um die Heatmaps zu füllen.','notice');
   else {
+    const sparse=players.filter(p=>p.seen<active/2);
+    if (sparse.length) {
+      const names=order.filter(id=>sparse.includes(players[id])).map(id=>playerName(id));
+      add(report,'p','Weniger als die Hälfte der Spielzeit erfasst bei '+names.join(', ')+
+        '. Verdeckte oder weit entfernte Spieler fehlen häufiger. Dadurch können Positionen am Netz zu stark gewichtet sein. „Nur Spieler erkennen“ prüft fehlende Spieler auf der fernen Seite in vergrößerten Ausschnitten.','notice');
+    }
     const courts=add(report,'div',undefined,'cards maps');
     for (const id of order) {
       const row=players[id];
@@ -217,7 +223,7 @@ function renderReport() {
       row.insertCell().textContent=text;
   }
   $('#exportStats').onclick=()=>downloadJSON('padel-statistik',{
-    video:file.files[0].name,verifiedOnly,options,net:Number(net.value),active,returns,teams,
+    video:videoName(),verifiedOnly,options,net:Number(net.value),active,returns,teams,
     coordinates:{position:'camera',x:'team-left to team-right',depth:'net to back wall'},
     players:order.map(id=>({...players[id],id,name:playerName(id),position:positionName(id)})),groups
   });

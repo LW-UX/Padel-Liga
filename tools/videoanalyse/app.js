@@ -1,8 +1,10 @@
 const $ = selector => document.querySelector(selector);
 const video = $('video'), statusText = $('#status'), file = $('#file'), net = $('#net');
 const {names,categories,category,serveLabels} = analysisData;
+function videoName() { return file.files[0]?.name || 'Video.mp4'; }
 let removed = [];
 let events = [], stopped = false, timeline = [];
+let reviewSession;
 const aliases=names.map(name=>{
   const label=document.createElement('label'),input=document.createElement('input');
   input.maxLength=24;
@@ -141,6 +143,7 @@ function render(edited) {
   let editedRow;
   for (const event of [...events].reverse()) {
     const row = document.createElement('div');
+    row.contact=event;
     const verified = document.createElement('input');
     function setVerified(value) {
       event.verified = verified.checked = value;
@@ -224,6 +227,7 @@ function render(edited) {
   }
   updateAttempts();
   list.scrollTop = editedRow ? editedRow.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop : 0;
+  reviewSession?.onRender(edited);
 }
 for (const button of document.querySelectorAll('[data-step]')) {
   button.onclick = () => {
@@ -302,9 +306,10 @@ $('#reference').onchange = async () => {
   }
 };
 $('#stop').onclick = () => { stopped = true; };
-async function scanPlayers(model,shots,handedness,startProgress) {
+async function scanPlayers(model,shots,handedness,startProgress,refine=false) {
   const canvas=document.createElement('canvas');
   const observed=[];
+  const rallies=refine ? videoStats.rallies(shots,reportOptions().gap).filter(g=>g.duration>0) : [];
   const times=new Set(Array.from({length:Math.ceil(video.duration*2.5)},(_,i)=>i/2.5));
   for (const e of shots) {
     for (const delta of [-.2,0,.2]) {
@@ -315,7 +320,9 @@ async function scanPlayers(model,shots,handedness,startProgress) {
   for (const t of [...times].sort((a,b)=>a-b)) {
     if (stopped) return [];
     await seekFrame(t);
-    observed.push({time:t,people:playerTracking.detect(model,video,canvas,net.value/100)});
+    // Include the neighbouring samples that overlap the start or end of play.
+    const retry=refine && (!rallies.length || rallies.some(g=>t>=g.start-.28 && t<=g.end+.28));
+    observed.push({time:t,people:playerTracking.detect(model,video,canvas,net.value/100,retry)});
     $('progress').value=startProgress+(1-startProgress)*observed.length/times.size;
     statusText.textContent='Spieler erkennen · Bild '+observed.length+' von '+times.size;
   }
@@ -351,7 +358,7 @@ async function analyze(onlyPlayers) {
   try {
     if (onlyPlayers) {
       model=await loadModel(true);
-      const detected=await scanPlayers(model,events,handsAtStart,0);
+      const detected=await scanPlayers(model,events,handsAtStart,0,true);
       if (stopped) {statusText.textContent='Gestoppt. Bisherige Markierungen bleiben erhalten.';return;}
       if (!detected.some(f=>f.players.length)) {
         statusText.textContent='Keine Spieler zugeordnet. Prüfe die Netzlinie. Der bisherige Stand bleibt erhalten.';

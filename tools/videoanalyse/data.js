@@ -21,9 +21,9 @@ const analysisData = (() => {
     return file.size+'-'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
   }
 
-  function database() {
+  function database(name='padel-videoanalyse') {
     return new Promise((resolve,reject)=>{
-      const request=indexedDB.open('padel-videoanalyse',1);
+      const request=indexedDB.open(name,1);
       request.onupgradeneeded=()=>request.result.createObjectStore('projects');
       request.onerror=()=>reject(request.error);
       request.onsuccess=()=>resolve(request.result);

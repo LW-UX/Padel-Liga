@@ -8,6 +8,7 @@ Vor fachlichen oder technischen Änderungen sind nur die für die Aufgabe einsch
 - Ligaspielplan erstellen, Auslosung, Planungs-Elo oder Seed: `docs/project-decisions/league-schedule.md`
 - Anmeldung, Konto, Rolle, Einladung, Berechtigung oder Konto-Dialog: `docs/project-decisions/accounts-and-workflows.md`
 - Elo, Rangliste, Statistik, Profil oder Auszeichnung: `docs/project-decisions/rankings-statistics-and-profiles.md`
+- Padel-Video analysieren, Prüfszenen vorbereiten oder nach „ich habe nachgetragen“ abschließen: Projekt-Skill `.agents/skills/padel-videoanalyse/SKILL.md` und Abschnitt „Lokale Videoanalyse“ in `docs/project-decisions/rankings-statistics-and-profiles.md`. Das gilt auch bei „Analysiere das Video“ mit lokaler Aufnahme.
 - Tippseite, Tipp, Tippschluss oder Tippwertung: `docs/project-decisions/tipping.md`
 - Externer PadelPong-Link oder Seitennavigation: `docs/project-decisions/seasons-and-pages.md`
 - Ligaartikel, Spieltagsvorschau oder redaktionelle Texte: `docs/project-decisions/articles.md`; für Fakten zusätzlich die Datenbank lesend abfragen

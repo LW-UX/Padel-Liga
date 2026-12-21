@@ -131,8 +131,14 @@ body:has(#court-availability-dialog[open]) { overflow: hidden; }
   .court-name-full { display: none; }
   .court-name-short { display: inline; }
   .court-controls { align-items: flex-start; }
-  .court-date-controls { grid-template-columns: 40px 4.6rem minmax(0, 8rem) 40px; max-width: 100%; }
-  .court-date-controls input { width: 100%; }
+  .court-date-controls { width: 100%; grid-template-columns: 40px 4.6rem minmax(0, 1fr) 40px; }
+  .court-date-controls input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: auto;
+    justify-self: stretch;
+    min-height: 40px;
+  }
   .court-date-controls [data-court-day="1"] { margin-left: 0; }
   .court-date-controls [data-court-booking-show] { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
 }
