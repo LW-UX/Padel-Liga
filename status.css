@@ -181,21 +181,29 @@
 
 /* Tagesbalken: 90 Tage, bis 768 px die letzten 30 */
 .status-bar {
+  --day-gap: 2px;
   display: flex;
-  gap: 2px;
+  gap: var(--day-gap);
   height: 34px;
   border-radius: var(--container-radius-xs);
+  cursor: var(--cursor-help);
 }
 .status-bar:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 .status-bar-day {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
   border-radius: 2px;
   background: var(--surface2);
-  cursor: var(--cursor-help);
+}
+/* Die Trefferflächen benachbarter Tage treffen sich in der Mitte der Lücke. */
+.status-bar-day::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(var(--day-gap) / -2);
 }
 .status-bar-day--ok { background: var(--positiv); }
 .status-bar-day--degraded { background: var(--status-backup); }
@@ -226,5 +234,5 @@
   .status-range-long { display: none; }
   .status-range-short { display: inline; }
   .status-bar .status-bar-day:nth-child(-n+60) { display: none; }
-  .status-bar { gap: 3px; }
+  .status-bar { --day-gap: 3px; }
 }
