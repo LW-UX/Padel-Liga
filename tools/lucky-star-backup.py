@@ -13,7 +13,7 @@ bleiben unberuehrt.
 
 Gespeichert werden nur Abrufzeitpunkt, Gueltigkeit, je Tag und Platzkennung die
 Berliner Startzeiten (keine Preise) und unter `coverage` die gueltigen Backup-Zeitraeume
-der letzten 90 Tage, aus denen die Statusseite ihren gelben Verlauf bildet. Nur Python-Standardbibliothek.
+der letzten 90 Tage, die die Statusseite im Verlauf anzeigt. Nur Python-Standardbibliothek.
 
     python3 -B tools/lucky-star-backup.py                       # normaler Lauf der Cloud-Aufgabe
     python3 -B tools/lucky-star-backup.py --force --output X    # lokaler Test: ohne Uhrzeitpruefung, nur Datei X schreiben
@@ -166,7 +166,7 @@ def parse(current):
 
 
 def coverage(backup, now):
-    """Backup-Zeitraeume der letzten 90 Tage, aelteste zuerst; die Statusseite faerbt sie gelb statt rot."""
+    """Backup-Zeitraeume der letzten 90 Tage, aelteste zuerst."""
     if not backup:
         return []
     spans = backup.get("coverage")

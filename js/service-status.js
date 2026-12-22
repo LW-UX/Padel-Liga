@@ -41,7 +41,7 @@
   var STATES = {
     operational: 'Betriebsbereit',
     outage: 'Störung',
-    degraded: 'Eingeschränkt (Backup)',
+    degraded: 'Betriebsbereit (Backup)',
     not_configured: 'Nicht eingerichtet',
     unknown: 'Noch keine Prüfung',
     unreachable: 'Zustand unbekannt'
@@ -98,8 +98,7 @@
     });
   }
 
-  // Tageszustand aus Störungszeiträumen: grün ohne Störung, gelb unter einer
-  // Stunde Störung oder bei Backup-Zeit, rot ab einer Stunde, grau ohne Prüfung.
+  // Ausfallzeit ohne Backup hat Vorrang vor abgedeckter Backup-Zeit.
   function serviceDays(service, now, count) {
     var observed = {};
     (service.observedDays || []).forEach(function (date) { observed[String(date).slice(0, 10)] = true; });
@@ -112,7 +111,7 @@
       var outage = sum(outages);
       var degraded = sum(backups);
       var state = !observed[day.date] && outage === 0 && degraded === 0 ? 'none'
-        : outage >= HOUR_MS ? 'major' : outage > 0 || degraded > 0 ? 'minor' : 'ok';
+        : outage >= HOUR_MS ? 'major' : outage > 0 ? 'minor' : degraded > 0 ? 'degraded' : 'ok';
       return { date: day.date, state: state, outageMs: outage, degradedMs: degraded,
         periods: outages.concat(backups).sort(function (a, b) { return a.start - b.start; }),
         durationMs: Math.max(0, day.end - day.start) };
@@ -200,9 +199,11 @@
       });
     };
     var parts = [];
-    if (names('outage').length) parts.push('Störung: ' + names('outage').join(', '));
-    if (names('degraded').length) parts.push('Eingeschränkt: ' + names('degraded').join(', '));
-    return parts.length ? { state: 'minor', text: parts.join(' · ') } : { state: 'ok', text: 'Alle Dienste laufen' };
+    var outages = names('outage'), degraded = names('degraded');
+    if (outages.length) parts.push('Störung: ' + outages.join(', '));
+    if (degraded.length) parts.push(STATES.degraded + ': ' + degraded.join(', '));
+    if (!parts.length) return { state: 'ok', text: 'Alle Dienste laufen' };
+    return { state: outages.length ? 'minor' : 'degraded', text: parts.join(' · ') };
   }
 
   // Backup-Zeiträume der Cloud-Aufgabe aus der Backup-Datei, als Millisekunden-Paare.
@@ -214,9 +215,9 @@
       .sort(function (a, b) { return a[0] - b[0]; });
   }
 
-  // Teilt Live-Störungen in Zeit mit gültigem Backup (gelb) und ohne (rot).
+  // Teilt Live-Störungen in Zeit mit und ohne gültiges Backup.
   function splitIncidents(incidents, spans, now) {
-    var red = [], yellow = [];
+    var outages = [], backups = [];
     var iso = function (ms) { return new Date(ms).toISOString(); };
     (incidents || []).forEach(function (incident) {
       var from = Date.parse(incident.start);
@@ -226,17 +227,16 @@
       spans.forEach(function (span) {
         var start = Math.max(span[0], cursor), end = Math.min(span[1], to);
         if (start >= end) return;
-        if (start > cursor) red.push({ start: iso(cursor), end: iso(start), category: incident.category });
-        yellow.push({ start: iso(start), end: iso(end), category: 'backup_active' });
+        if (start > cursor) outages.push({ start: iso(cursor), end: iso(start), category: incident.category });
+        backups.push({ start: iso(start), end: iso(end), category: 'backup_active' });
         cursor = end;
       });
-      if (cursor < to) red.push({ start: iso(cursor), end: incident.end ? iso(to) : null, category: incident.category });
+      if (cursor < to) outages.push({ start: iso(cursor), end: incident.end ? iso(to) : null, category: incident.category });
     });
-    return { red: red, yellow: yellow };
+    return { outages: outages, backups: backups };
   }
 
-  // Freie Plätze mit Backup-Datei der Cloud-Aufgabe: Backup-Zeit zählt im Verlauf gelb und als
-  // verfügbar; eine gestörte Live-Abfrage mit gültigem Backup ist aktuell gelb statt rot.
+  // Freie Plätze mit gültigem Backup zählen im Verlauf als verfügbar.
   function withBackup(services, backup, now) {
     var spans = backupSpans(backup);
     var fetchedAt = Date.parse(backup && backup.fetchedAt);
@@ -247,8 +247,8 @@
       var copy = {};
       Object.keys(service).forEach(function (key) { copy[key] = service[key]; });
       var parts = splitIncidents(service.incidents, spans, now);
-      copy.incidents = parts.red;
-      copy.degradedIncidents = parts.yellow;
+      copy.incidents = parts.outages;
+      copy.degradedIncidents = parts.backups;
       if (service.state === 'outage' && valid) {
         copy.state = 'degraded';
         copy.backupFetchedAt = new Date(fetchedAt).toISOString();
@@ -463,8 +463,7 @@
       facts.push('Versand: ' + (STATES[service.parts.send] || STATES.unknown)
         + ' · Empfang: ' + (STATES[service.parts.receive] || STATES.unknown));
     }
-    // Zusatzinfos als Hinweiskasten in Zustandsfarbe; die Fehlerart steht
-    // hervorgehoben vorn.
+    // Die Fehlerart steht im Hinweiskasten hervorgehoben vorn.
     if (facts.length) {
       var factBox = element('p', 'status-service-facts status-service-facts--' + state);
       var lead = (state === 'outage' || state === 'degraded') && service.category ? facts.shift() : null;
@@ -522,7 +521,7 @@
       return;
     }
     loading = true;
-    // Die Backup-Datei liefert auch außerhalb einer Störung den gelben Verlauf.
+    // Die Backup-Datei liefert auch nach einer Störung die bisherigen Backup-Zeiträume.
     var backupRequest = fetch(BACKUP_URL, { cache: 'no-store' })
       .then(function (response) { return response.ok ? response.json() : null; })
       .catch(function () { return null; });

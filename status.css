@@ -1,3 +1,4 @@
+.status-page { --status-backup: color-mix(in srgb, var(--positiv) 55%, var(--gold)); }
 .status-page .site-app-bar--compact { margin-bottom: clamp(0.65rem, 1.5vw, 1rem); }
 
 .status-main {
@@ -16,6 +17,7 @@
   background: color-mix(in srgb, var(--summary-color) 8%, var(--surface));
 }
 .status-summary[data-status-state="ok"] { --summary-color: var(--positiv); }
+.status-summary[data-status-state="degraded"] { --summary-color: var(--status-backup); }
 .status-summary[data-status-state="minor"] { --summary-color: var(--gold); }
 .status-summary[data-status-state="major"] { --summary-color: var(--negativ); }
 
@@ -126,7 +128,10 @@
 }
 .status-chip--operational { color: var(--positiv); }
 .status-chip--outage { color: var(--negativ); }
-.status-chip--degraded { color: var(--gold); }
+.status-chip--degraded {
+  border-color: var(--status-backup);
+  color: color-mix(in srgb, var(--status-backup) 65%, var(--text));
+}
 
 /* Tagesdetails und Dienste-Hilfe liegen über dem Inhalt. */
 .status-timeline { position: relative; }
@@ -193,6 +198,7 @@
   cursor: var(--cursor-help);
 }
 .status-bar-day--ok { background: var(--positiv); }
+.status-bar-day--degraded { background: var(--status-backup); }
 .status-bar-day--minor { background: var(--gold); }
 .status-bar-day--major { background: var(--negativ); }
 .status-bar-day.is-selected {
