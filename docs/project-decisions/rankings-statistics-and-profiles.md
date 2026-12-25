@@ -110,6 +110,17 @@ Diese Datei ist die kanonische Quelle für Elo, Ranglisten, Statistik, öffentli
 - Nach einem bestätigten Cup-Finale entstehen Champion-Auszeichnungen für das Gewinnerteam und Finale-Auszeichnungen für das Verliererteam.
 - Final-Four-Auszeichnungen entstehen erst bei feststehender Qualifikation. Eine reine Nachrücker-Teilnahme begründet keine Final-Four-Auszeichnung. Der Champion wird nach vollständigem Final Four anhand von Siegen, Spiel-Differenz, gewonnenen Spielen und Ausgangsplatzierung bestimmt.
 
+## Kennzahlen im Wrapped
+
+- Minuten auf dem Court: Eine Ligapartie zählt 60 Minuten, das Final Four 90 Minuten für den ganzen Abend. Davon gehen je nach Zahl der gespielten Spiele 1 bis 7 Minuten ab. Ein Training zählt immer genau 60 Minuten. Ein eigener Hinweis auf die Schätzung erscheint nicht.
+- Aktivster Monat: Partien plus Trainings, bei Gleichstand der jüngere Monat.
+- Persönliche Top 3: größte Siege der Ligaphase nach Spieldifferenz ohne Match-Tiebreak. Bei weniger als drei Ligasiegen erscheinen nur die vorhandenen, Niederlagen füllen nie auf. Ohne Ligasieg entfällt die Szene, und auf der Endkarte stehen statt der Siege die drei häufigsten Gegner. Die Elo-Reise entfällt unter drei Partien.
+- Jede Quizfrage hat drei Antworten, genau eine ist richtig. Gefragt wird nach Erfolgspartner, Lieblingsgegner oder häufigstem Partner; ohne eindeutige Lösung folgt eine Zahlenfrage. Die Szene davor nennt nur die Zahl verschiedener Partner und Gegner, keine Namen.
+- Jede Person erhält genau ein Padel-Abzeichen, es gilt das erste zutreffende: Favoritenschreck (Sieg bei höchstens 45 Prozent Siegchance), Elo-Rakete (mindestens +100 Elo im Jahr), Dampfwalze (ab fünf Partien im Schnitt mindestens +3 Spiele), Nervenbündel (mindestens zwei gespielte Match-Tiebreaks), Trainingsweltmeister (mindestens vier Trainings), Frischling (unter drei Partien), Früher Vogel (durchschnittlicher Beginn vor 10:30 Uhr), sonst Kämpferherz.
+- Die Liga zeigt die drei knappsten Partien der Ligaphase als Countdown. Es zählt der kleinste Abstand im Match-Tiebreak, danach die kleinere Spieldifferenz in den Sätzen, danach die jüngere Partie. Klare Niederlagen werden nicht hervorgehoben.
+- Duo des Jahres wird ab drei gemeinsamen Partien die beste Bilanz, bei Gleichstand die bessere Spieldifferenz.
+- Ergebnisse zeigen jeden Satz in einem eigenen Feld. Der Match-Tiebreak steht klein und beschriftet darunter, damit er nicht wie ein Satz wirkt.
+
 ## Werte in der Partiestatistik
 
 - Spielernamen in der Rangliste der Partiestatistik verwenden als Grundschriftstärke die 500 der übrigen Ranglisten.

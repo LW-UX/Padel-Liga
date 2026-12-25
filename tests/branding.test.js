@@ -54,11 +54,11 @@ test('pages and manifest follow the active branding', async () => {
   const variables = readBrandingVariables(css);
   const version = getBrandingVersion(css);
 
-  for (const file of ['index.html', 'tipp/index.html', '404.html', 'status/index.html']) {
+  for (const file of ['index.html', 'tipp/index.html', '404.html', 'status/index.html', 'wrapped/index.html']) {
     const html = read(file);
     assert.equal(getActiveBrandingName(html), name, file);
     assert.ok(html.includes(`branding/${name}.css?v=${version}"`), `${file}: Branding-Version veraltet, tools/apply-branding.mjs ausführen`);
-    assert.ok(html.indexOf(`branding/${name}.css`) < html.indexOf('style.css'), `${file}: Branding vor style.css laden`);
+    assert.ok(html.indexOf(`branding/${name}.css`) < html.search(/(style|wrapped)\.css/), `${file}: Branding vor style.css laden`);
     assert.ok(html.includes(`<meta name="theme-color" content="${variables['--bg']}">`), file);
   }
   assert.ok(index.includes(`color="${variables['--accent']}"`));

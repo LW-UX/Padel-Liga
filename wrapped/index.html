@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Wrapped 2026 – PadelLiga</title>
+  <meta name="description" content="Das Padel-Jahr 2026 zum Durchtippen.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#07080C">
+  <link rel="icon" href="../favicon.ico?v=2026-11-18-opaque" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="../data/favicon.svg?v=2026-11-18-opaque">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="../branding/og-design.css?v=4e25d5ca7b">
+  <script>
+    // Die gespeicherte Designauswahl greift vor dem ersten Zeichnen; alles Weitere steht in js/branding-preview.js.
+    (function () {
+      try {
+        var brandings = ['og-design', 'hanako-leben', 'centre-court', 'envidual', 'hanako', 'headsquare'];
+        var name = window.localStorage.getItem('padel-branding-preview');
+        var randomMode = window.localStorage.getItem('padel-branding-mode') === 'random';
+        var navigation = window.performance && window.performance.getEntriesByType
+          ? window.performance.getEntriesByType('navigation')[0]
+          : null;
+        if (randomMode && (navigation && navigation.type === 'reload' || !brandings.includes(name))) {
+          var choices = brandings.filter(function (branding) { return branding !== name; });
+          name = choices[Math.floor(Math.random() * choices.length)];
+          window.localStorage.setItem('padel-branding-preview', name);
+        }
+        var link = document.querySelector('link[rel="stylesheet"][href*="branding/"]');
+        if (!link || !brandings.includes(name)) return;
+        link.dataset.publishedHref = link.getAttribute('href');
+        if (!link.getAttribute('href').includes('branding/' + name + '.css')) {
+          link.setAttribute('href', link.getAttribute('href').replace(/branding\/.*$/, 'branding/' + name + '.css'));
+        }
+      } catch (error) { /* Ohne Speicher bleibt das veröffentlichte Branding. */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="../wrapped.css?v=2026-12-26-schriften">
+  <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
+  <script defer src="../data/supabase-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../data/players.js"></script>
+  <script defer src="../js/player-images.js"></script>
+  <script defer src="../js/wrapped-data.js?v=2026-12-26-schriften"></script>
+  <script defer src="../js/wrapped-card.js?v=2026-12-26-schriften"></script>
+  <script defer src="../js/wrapped-scenes.js?v=2026-12-26-schriften"></script>
+  <script defer src="../js/wrapped.js?v=2026-12-26-schriften"></script>
+</head>
+<body>
+  <main class="stage" id="stage" aria-label="PadelLiga Wrapped 2026">
+    <div class="scene" id="scene" aria-live="polite"></div>
+    <div class="bars" id="bars" aria-hidden="true"></div>
+    <button class="secondary-button modal-close-button pause-button" type="button" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="icon-pause" d="M8 6v12M16 6v12"/><path class="icon-play" d="M8 6l10 6-10 6z"/></svg></button>
+    <button class="secondary-button modal-close-button" type="button" id="close" aria-label="Wrapped schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+    <button type="button" class="round-button step step-back" id="back" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" class="round-button step step-next" id="next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  </main>
+  <noscript>Für das Wrapped wird JavaScript benötigt.</noscript>
+</body>
+</html>

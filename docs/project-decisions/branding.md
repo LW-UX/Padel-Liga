@@ -91,6 +91,15 @@ Regeln dafür, welche Gestaltungswerte zu einem Branding gehören und wie ein Br
 - In erweiterten Ranglisten haben die fixierten Spalten dieselbe Kopf- und Zeilenfarbe wie die scrollbaren Spalten. Die horizontalen Trennlinien sind über die gesamte Tabellenbreite gleich stark, auch mobil.
 - In der Tipp-Kurzrangliste auf der PadelLiga-Startseite reichen die Trennlinien bis zu den Außenkanten der markierten Zeile. Die Inhalte der Zeilen bleiben bündig.
 
+### PadelLiga Wrapped
+
+- Das Startbild von `/wrapped/` verwendet Hintergrund-, Akzent- und Textfarben des aktiv gewählten Designs. Die folgenden Szenen haben in jedem Design dieselben festen Farben und stehen in `wrapped.css`. Schriften sind durchgehend Bebas Neue und DM Sans.
+- Szenen sind durch Übergänge verbunden: Pinselstrich, springender Ball, Netz und Platzkacheln wechseln sich ab. Ihre Linien laufen danach zurückhaltend im Hintergrund weiter. Benachbarte Flächen haben nie dieselbe Farbe.
+- Auf dem Desktop bleibt die Karte im Handyformat. Linien, Netz, Nachbarplätze, Bälle, Sticker und große Schrift reichen darüber hinaus ins ganze Fenster und tragen die Farbe der jeweiligen Szene. Inhalte und Bedienung bleiben auf der Karte. Auf dem Handy entfällt diese Ebene.
+- Oben rechts steht das X mit denselben Klassen, Maßen und Designfarben wie in den Modals. Der Pauseknopf sitzt im selben Stil links daneben.
+- Die Endkarte übernimmt Farben, Schriften und Ecken zur Laufzeit aus der jeweiligen Branding-Datei. Auch Schreibweise und Laufweite folgen der Webseite: Oberzeilen stehen immer in Großbuchstaben, Titel und Wortmarke je nach Design. Alle Oberzeilen einer Karte sind gleich groß. Das Muster um das Foto ist in allen Designs dasselbe und besteht nur aus Motiven der Story: Courtlinien, Linie des Pinselübergangs und Ball. Geometrische Flächenmuster nach dem Vorbild anderer Rückblicke werden nicht verwendet. Das geteilte Bild steht auf der Akzentfarbe des Designs. Profilbilder erscheinen mit höchstens 600 Pixeln, damit sie nicht hochgerechnet werden.
+- Mit „Bewegung reduzieren“ erscheinen fertige Bilder ohne Übergänge, weitergeblättert wird von Hand.
+
 ## Branding wechseln
 
 - Schließen-Buttons haben in jeder Bildschirmgröße eine deckende Fläche, damit darunterliegende Inhalte nicht durchscheinen. Das gilt auch im Hanako-Design.

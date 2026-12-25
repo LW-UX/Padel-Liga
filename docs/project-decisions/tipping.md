@@ -104,3 +104,10 @@ Diese Datei ist die kanonische Quelle für Tippabgabe, Fristen, Wertung und die 
 - Der Tipp entsteht erst, wenn die Partie auch auf der Tippseite tippbar ist: terminierte Partien sofort, Partien ohne Termin erst mit Eintritt in das Tippfenster. Partien unter „Demnächst tippbar“ erhalten noch keinen Benchmark-Tipp. Bis zum Tippschluss wird der Tipp regelmäßig an die aktuelle Elo-Prognose angepasst.
 - Benchmark-Tipps werden normal gewertet, gehen aber weder in den Passiv-Tipp der automatischen Eigene-Partie-Gutschrift noch in die öffentliche Tippverteilung, den Rückschau-Hinweis auf den einzigen richtigen Tipper oder das Podium der Vorsaison ein.
 - In der vollständigen Tipprangliste und der Tippübersicht steht das Benchmark-Konto als „Auto-Tipp“ gedimmt an der Position seiner Punkte hinter Gleichständen, mit leerer Platzspalte und ohne andere Konten zu verdrängen. Platzierungen, Abstände, Spitzenfeld, Kurzranglisten, Startseitenstand und Teilnehmerzahlen lassen es unberücksichtigt. Hinter dem Namen öffnet in beiden Tabellen dasselbe Fragezeichen den Tooltip zum automatischen Elo-Tipp und zur Vergleichswertung. Aus Konto- und Spielerauswahlen bleibt es ausgeschlossen.
+
+## Tippteil im Wrapped
+
+- Richtige Sieger, exakte Treffer, Glücksbringer und Tipp-Zwilling stammen nur aus selbst abgegebenen, gewerteten Partietipps. Der Punktestand entspricht der Tippseite einschließlich passiver Punkte, aber ohne Bonusfragen.
+- Der Vergleich mit dem Auto-Tipp wertet nur dieselben selbst getippten Partien und sagt das dazu. Wer hinten liegt, sieht Partien, in denen der eigene Tipp besser war.
+- Tippertypen, es gilt der erste zutreffende: Orakel (mehr Punkte als der Auto-Tipp auf denselben Partien), Querdenker (ein richtiger Sieger, den höchstens ein Viertel hatte), Punktlandung (mehr exakte Treffer als bloß richtige Sieger), Siegerriecher (mindestens 80 Prozent richtige Sieger), sonst Bauchgefühl.
+- Der Auto-Tipp zählt nicht zu den Tippern und steht nicht auf dem Podium.

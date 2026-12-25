@@ -94,6 +94,17 @@ Diese Datei ist die kanonische Quelle für Saisonidentitäten, Datenquellen, Sai
 - Der reguläre Ligaspielplan von „Winter 2026“ umfasst sechs Spieltage mit je fünf Partien. Er wurde einmalig rechnergestützt und seedbasiert unter festen Regeln ausgelost (unter anderem höchstens 150 Punkte Team-Elo-Differenz auf Basis fester Planungs-Elo-Werte, keine wiederholte Partnerschaft, mindestens elf verschiedene Gegner je Spieler) und unverändert übernommen. Der Spielplan ist gesperrt; Teams werden nicht nachträglich getauscht oder neu ausgelost.
 - Jeder Winter-Ligaspieltag ist ein zweiwöchiges Zeitfenster von Montag bis Freitag der Folgewoche. Zwischen dem dritten und vierten Spieltag liegt eine Winterpause. Halbfinale und Final Four folgen als Spieltage 7 und 8 ohne eigenes Zeitfenster.
 
+## PadelLiga Wrapped
+
+- `/wrapped/` zeigt den Jahresrückblick 2026 als Story: das Kalenderjahr nach Berliner Zeit mit Ligapartien, Final Four, Trainings und Tipps. Es gibt eine Fassung für die ganze Liga und eine persönliche für das angemeldete Konto.
+- Die erste Szene ist immer die Auswahl zwischen „Die Liga“ und „Dein Jahr“. Ohne Anmeldung führt der persönliche Knopf zum Login auf derselben Seite. Die Oberfläche zeigt nur das eigene persönliche Wrapped, nie das anderer Personen.
+- Wer spielt und tippt, sieht beide Teile. Wer nur spielt, sieht nur die Spiele, wer nur tippt, nur die Tipps. Ein fehlender Teil wird nicht erwähnt.
+- Bis zur Freigabe durch den Nutzer ist die Seite nirgends verlinkt und trägt `noindex`. Danach kündigt die Startseite sie bis zum 31. Januar 2027 an.
+- Oben steht je Szene ein Balken mit der verbleibenden Zeit. Die Story läuft von selbst weiter, Halten oder der Pauseknopf hält sie an. Ein Tipp rechts vollendet zuerst den Aufbau und blättert danach weiter, ein Tipp links geht zurück. Während einer offenen Quizfrage und auf der Endkarte läuft sie nicht weiter.
+- Zahlen stehen beim Aufbau allein im Bild: Sie beginnen klein, zählen rollend hoch und wachsen dabei. Erläuternder Text folgt erst danach.
+- Die Endkarte lässt sich in jedem der sechs Designs gestalten und als Bild teilen oder herunterladen. Unter der Karte stehen alle sechs Fassungen nebeneinander, vorausgewählt ist das aktive Design. Die Wahl gilt nur für die Karte und ändert das Design der Webseite nicht. Sie enthält keinen Link auf ein persönliches Wrapped.
+- Der Ton ist augenzwinkernd. Negative Ranglisten gibt es nicht.
+
 ## Globale Suche
 
 - Im leeren Suchdialog und bei noch zu kurzen Eingaben erscheint kein erklärender Hinweis unter dem Suchfeld; Lade-, Fehler- und Leermeldungen für tatsächliche Suchanfragen bleiben sichtbar.
