@@ -56,10 +56,8 @@ test('menu and entry show the same count across league filters and clear it on l
   assert.equal(countOpenPredictions(data), 1);
   const listeners = new Map();
   const badges = Array.from({ length: 2 }, () => ({ hidden: true, textContent: '' }));
-  const link = { setAttribute() {} };
-  const toggle = {};
-  const menuHint = { textContent: 'Menü öffnen' };
-  const elements = { 'tipp-link': link, 'app-bar-logo': toggle, 'app-bar-logo-hint': menuHint };
+  const link = { setAttribute(name, value) { this[name] = value; } };
+  const elements = { 'tipp-link': link };
   let session = { user: { id: 'first' } };
   let resolveBonus;
   const context = vm.createContext({
@@ -85,12 +83,12 @@ test('menu and entry show the same count across league filters and clear it on l
   resolveBonus({ data: [] });
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(badges.every(badge => !badge.hidden && badge.textContent === '1'));
-  assert.match(menuHint.textContent, /1 offener Tipp/);
+  assert.match(link['aria-label'], /1 offener Tipp/);
   listeners.get('focus')();
   session = null;
   listeners.get('padel:auth-state-changed')();
   resolveBonus({ data: [] });
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(badges.every(badge => badge.hidden && badge.textContent === ''));
-  assert.equal(menuHint.textContent, 'Menü öffnen');
+  assert.equal(link['aria-label'], 'PadelTipp öffnen');
 });

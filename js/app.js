@@ -10,6 +10,7 @@ const LEGACY_DATABASE_SEASON_IDS = Object.freeze({
 let PADEL_DATA = null;
 let selectedSeason = null;
 let selectedViewerId = 'sb';
+let authenticatedViewerId = null;
 let matchScope = 'all';
 let matchSortMode = 'matchday';
 let matchSortDescending = false;
@@ -1447,7 +1448,7 @@ function updateViewerPicker() {
   const selected = getSelectedViewer();
   const profileButton = document.getElementById('viewer-profile-button');
   const hasSelectedPlayer = isParticipantView();
-  document.getElementById('viewer-label-full').textContent = selected.name;
+  document.getElementById('viewer-label-full').textContent = hasSelectedPlayer ? selected.name : 'Spieler wählen';
   document.getElementById('viewer-label-short').textContent = selected.mobileLabel || selected.short;
   document.getElementById('viewer-picker').classList.toggle('viewer-picker--empty', selected.id === 'sb');
   profileButton.disabled = !hasSelectedPlayer;
@@ -1476,12 +1477,26 @@ function updateViewerPicker() {
     </button>
   `).join('') + '<div class="picker-search-empty" data-viewer-search-empty hidden>Kein Spieler gefunden.</div>';
   updatePlayerProfileRankingHighlights();
+  updateViewerDeviation();
 }
 
+// Als Standard gilt der Spieler des angemeldeten Kontos; ohne ihn gibt es keine Abweichung.
+function updateViewerDeviation() {
+  const deviates = isParticipantView() && authenticatedViewerId && authenticatedViewerId !== selectedViewerId
+    && PADEL_DATA?.players.some(player => player.id === authenticatedViewerId);
+  window.PadelSiteNavigation?.setViewerDeviation(deviates ? getSelectedViewer().name : '');
+}
+
+window.PadelLigaResetViewer = () => {
+  if (authenticatedViewerId) selectViewer(authenticatedViewerId);
+};
+
 function setAuthenticatedPlayer(playerId = null) {
+  authenticatedViewerId = playerId;
   if (!isParticipantView() && PADEL_DATA?.players.some(player => player.id === playerId)) {
     selectViewer(playerId);
   }
+  if (PADEL_DATA) updateViewerDeviation();
 }
 
 window.PadelLigaSetAuthenticatedPlayer = setAuthenticatedPlayer;

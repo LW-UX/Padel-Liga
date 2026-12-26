@@ -14,7 +14,6 @@
   const gameLink = document.getElementById('external-game-link');
   const tippLink = document.getElementById('tipp-link');
   const ligaLink = document.getElementById('liga-link');
-  const websiteLinkHome = document.getElementById('app-bar-website-links');
   const menuTab = document.querySelector('.site-nav-menu');
   const menuBadge = document.querySelector('[data-menu-badge]');
   const desktopActions = new Map(roots.map(root => [root, [...getList(root).children]
@@ -65,7 +64,6 @@
       return;
     }
     roots.forEach(root => getList(root).append(...desktopActions.get(root)));
-    if (websiteLinkHome && (tippLink || ligaLink)) websiteLinkHome.append(tippLink || ligaLink);
   }
 
   mobileViewport.addEventListener?.('change', syncViewport);

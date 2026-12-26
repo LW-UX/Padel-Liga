@@ -39,13 +39,9 @@ test('Es zählt das Berliner Kalenderjahr 2026', () => {
   assert.deepEqual([person(data, 'a').totals.matches, person(data, 'a').totals.trainings], [1, 0]);
 });
 
-test('Aktivster Monat zählt Trainings mit, nennt bei Gleichstand alle und entfällt bei Einzeleinsätzen', () => {
+test('Aktivster Monat zählt Trainings mit und nennt bei Gleichstand alle', () => {
   const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [training('training-1-1', '2026-08-01', ['a', 'b'], ['c', 'd']), training('training-2-1', '2026-08-08', ['a', 'c'], ['e', 'd'])]);
-  assert.deepEqual(person(data, 'b').best, []);
-  data.matches.push(match('2', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1));
-  data.trainingRounds.push(training('training-3-1', '2026-08-15', ['b', 'c'], ['e', 'd']));
   assert.deepEqual(person(data, 'b').best.map(entry => entry.month), [6, 8]);
-  data.matches.pop();
   assert.deepEqual(person(data, 'a').best.map(entry => entry.month), [8]);
 });
 

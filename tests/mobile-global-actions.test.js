@@ -49,11 +49,11 @@ test('Liga and PadelTipp share the mobile tab bar with a menu section instead of
   assert.match(tipp, /data-section="tipptabelle">[\s\S]*?site-nav-label-short">Übersicht</);
   assert.match(tipp, /data-section="tippen">[\s\S]*?site-nav-label-short">Tippen</);
   assert.doesNotMatch(tipp, /data-menu-slot="viewer"/);
-  assert.match(liga, /class="app-bar-context"[\s\S]*id="tipp-link"[\s\S]*id="season-picker"[\s\S]*<nav class="site-nav"/);
+  assert.match(liga, /<nav class="site-nav"[\s\S]*class="site-nav-more-view"[\s\S]*id="season-picker"[\s\S]*class="site-nav-website"[\s\S]*id="tipp-link"[\s\S]*<\/nav>/);
   assert.match(liga, /data-global-actions-list[\s\S]*id="external-game-link"[\s\S]*data-live-open-active[\s\S]*id="whats-new-button"[\s\S]*id="viewer-picker"[\s\S]*data-site-search-open/);
   assert.match(liga, /class="secondary-button secondary-button--with-icon global-action" id="tipp-link"[^>]*aria-label="PadelTipp öffnen"[\s\S]*<svg viewBox="0 0 24 24"[\s\S]*<span class="global-action-label">PadelTipp<\/span>/);
-  assert.match(tipp, /class="app-bar-context"[\s\S]*id="liga-link"[\s\S]*id="season-picker"[\s\S]*<nav class="site-nav"/);
-  assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span class="liga-link-label-desktop">PadelLiga<\/span>[\s\S]*<span class="liga-link-label-mobile">Zurück zur Liga<\/span>/);
+  assert.match(tipp, /<nav class="site-nav"[\s\S]*class="site-nav-more-view"[\s\S]*id="season-picker"[\s\S]*class="site-nav-website"[\s\S]*id="liga-link"[\s\S]*<\/nav>/);
+  assert.match(tipp, /id="liga-link"[^>]*>[\s\S]*<svg class="liga-link-label-mobile" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"\/><\/svg>[\s\S]*<span class="liga-link-label-desktop">PadelLiga<\/span>[\s\S]*<span class="liga-link-label-mobile">Zurück zur Liga<\/span>/);
   assert.match(style, /\.secondary-button--icon svg,\s*\.global-actions \.text-link svg \{ width: 20px; height: 20px;/);
 });
 
@@ -178,7 +178,7 @@ test('the menu badge gives LIVE priority and otherwise adds account tasks and op
     .map(name => [name, element(`slot:${name}`)]));
   const ids = {
     'season-picker': element('season'), 'viewer-picker': element('viewer'), 'whats-new-button': element('release'),
-    'external-game-link': element('game'), 'tipp-link': element('tipp'), 'app-bar-website-links': element('website-home')
+    'external-game-link': element('game'), 'tipp-link': element('tipp')
   };
   const selectors = {
     '[data-site-search-open]': element('search'), '[data-live-open-active]': element('live'),

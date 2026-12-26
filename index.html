@@ -43,7 +43,7 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-18-aufraeumen">
+  <link rel="stylesheet" href="style.css?v=2026-12-27-websitewechsel">
   <link rel="stylesheet" href="site-search.css?v=2026-12-18-search-enter">
   <link rel="stylesheet" href="account.css?v=2026-12-18-aufraeumen">
   <link rel="stylesheet" href="court-availability.css?v=2026-12-21-datumszeile">
@@ -66,7 +66,7 @@
   <script defer src="js/web-analytics.js?v=2026-12-18-ohne-admins"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
   <script defer src="js/season-routing.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="js/site-navigation.js?v=2026-12-18-info-menue-suche"></script>
+  <script defer src="js/site-navigation.js?v=2026-12-27-websitewechsel"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-12-17-racket-shapes"></script>
   <script defer src="data/training-matches.js"></script>
@@ -74,7 +74,7 @@
   <script defer src="data/supabase-config.js"></script>
   <script defer src="js/player-images.js?v=2026-11-03-player-images"></script>
   <script defer src="js/profile-image-editor.js?v=2026-11-03-player-images"></script>
-  <script defer src="js/global-actions.js?v=2026-12-18-menue-liste-unten"></script>
+  <script defer src="js/global-actions.js?v=2026-12-27-websitewechsel"></script>
   <script defer src="js/tipp-invitation.js?v=2026-10-27-first-visit"></script>
   <script defer src="js/whats-new.js?v=2026-10-30-mobile-page"></script>
   <script defer src="js/elo-forecast.js?v=2026-11-04-elo-chain"></script>
@@ -99,11 +99,11 @@
   <script defer src="js/match-statistics.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="js/loading-animation.js?v=2026-12-17-round-racket"></script>
   <script defer src="js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
-  <script defer src="js/prediction-badge.js?v=2026-12-18-mobile-tabbar"></script>
+  <script defer src="js/prediction-badge.js?v=2026-12-27-websitewechsel"></script>
   <script defer src="js/site-search-core.js?v=2026-12-18-search-team-layout"></script>
   <script defer src="js/selection-motion.js?v=2026-11-27-menu-outline-merge"></script>
   <script defer src="js/site-search.js?v=2026-12-18-search-comparison-names"></script>
-  <script defer src="js/app.js?v=2026-12-18-aufraeumen"></script>
+  <script defer src="js/app.js?v=2026-12-27-websitewechsel"></script>
   <script defer src="js/press-feedback.js?v=2026-12-18-tab-press"></script>
 </head>
 <body>
@@ -117,41 +117,14 @@
 
 <div class="site-app-bar">
   <div class="app-bar-context">
-    <button class="app-bar-logo" id="app-bar-logo" type="button" aria-expanded="false" aria-controls="app-bar-website-menu">
+    <a class="app-bar-logo" id="app-bar-logo" href="./" data-nav-target="start">
       <span class="app-bar-wordmark">Padel<em>Liga</em></span>
-      <span class="app-bar-logo-indicators" aria-hidden="true">
-        <span class="auth-task-badge" data-open-predictions-count hidden></span>
-        <span class="app-bar-logo-chevron"></span>
-      </span>
-      <span class="sr-only" id="app-bar-logo-hint">Menü öffnen</span>
+      <span class="sr-only">– Startseite</span>
+    </a>
+    <button class="app-bar-view-reset" id="app-bar-view-reset" type="button" hidden>
+      <span data-view-reset-label></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
     </button>
-    <div class="picker-menu app-bar-website-menu" id="app-bar-website-menu" hidden>
-      <div class="app-bar-website-links" id="app-bar-website-links">
-        <a class="secondary-button secondary-button--with-icon global-action" id="tipp-link" href="tipp/" aria-label="PadelTipp öffnen" title="PadelTipp" data-global-action data-global-action-close>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
-            <path d="m9 12 2 2 4-4"/>
-          </svg>
-          <span class="global-action-label">PadelTipp</span>
-          <span class="auth-task-badge" data-open-predictions-count aria-hidden="true" hidden></span>
-        </a>
-      </div>
-      <div class="app-bar-website-controls" role="group" aria-label="Spieler und Saison"></div>
-    </div>
-    <div class="season-picker" id="season-picker">
-      <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="season-menu" aria-labelledby="season-picker-caption season-picker-label">
-        <span class="sr-only" id="season-picker-caption">Saison</span>
-        <span class="season-picker-trophy" aria-hidden="true">
-          <svg viewBox="0 0 28 32" role="presentation" focusable="false">
-            <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
-            <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
-            <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
-          </svg>
-        </span>
-        <span id="season-picker-label">Winter 2026</span>
-      </button>
-      <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
-    </div>
   </div>
   <nav class="site-nav" aria-label="Hauptnavigation">
     <a class="site-nav-start" data-section="start" href="./"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" stroke="none" d="M12 5.2 6.5 10V19.5h4v-5h3v5h4V10Z"/><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 9.8V19.5h4v-5h3v5h4V9.8"/></svg><span class="site-nav-label">Start</span></a>
@@ -163,7 +136,34 @@
     <a class="site-nav-menu" data-section="menu" href="menue/"><svg class="site-nav-icon site-nav-icon--lines" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 7h15" pathLength="1"/><path d="M4.5 12h15" pathLength="1"/><path d="M4.5 17h15" pathLength="1"/></svg><span class="site-nav-label">Menü</span><span class="site-nav-badge" data-menu-badge hidden></span></a>
     <button class="site-nav-more-toggle" type="button" aria-expanded="false" aria-controls="site-nav-more-menu" hidden>Mehr</button>
     <div class="picker-menu site-nav-more-menu" id="site-nav-more-menu" hidden>
-      <div class="site-nav-more-pages" role="group" aria-label="Seiten"></div>
+      <div class="site-nav-more-pages">
+        <div class="site-nav-more-view" role="group" aria-label="Spieler und Saison">
+          <div class="season-picker" id="season-picker">
+            <button class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action" type="button" data-season-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="season-menu" aria-labelledby="season-picker-caption season-picker-label">
+              <span class="sr-only" id="season-picker-caption">Saison</span>
+              <span class="season-picker-trophy" aria-hidden="true">
+                <svg viewBox="0 0 28 32" role="presentation" focusable="false">
+                  <path class="season-picker-trophy-line" d="M8 3h12v5c0 5-2.4 8.5-6 10-3.6-1.5-6-5-6-10V3Z"/>
+                  <path class="season-picker-trophy-line" d="M8 6H4v2c0 4 2 6 5.3 6.7M20 6h4v2c0 4-2 6-5.3 6.7"/>
+                  <path class="season-picker-trophy-line" d="M14 18v6M11 24h6v4M9 28h10"/>
+                </svg>
+              </span>
+              <span id="season-picker-label">Winter 2026</span>
+            </button>
+            <div class="picker-menu season-menu" id="season-menu" role="listbox" aria-label="Saison auswählen"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="site-nav-website">
+      <a class="secondary-button secondary-button--with-icon global-action" id="tipp-link" href="tipp/" aria-label="PadelTipp öffnen" title="PadelTipp" data-global-action data-global-action-close>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M2 9a3 3 0 0 1 0 6v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3a3 3 0 0 1 0-6V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span class="global-action-label">PadelTipp</span>
+        <span class="auth-task-badge" data-open-predictions-count aria-hidden="true" hidden></span>
+      </a>
     </div>
   </nav>
   <div class="context-actions global-actions" id="global-actions" data-global-actions>
@@ -179,7 +179,7 @@
         <span class="whats-new-button-label">Was ist neu?</span>
         <span class="whats-new-button-dot" aria-hidden="true"></span>
       </button>
-      <div class="viewer-picker" id="viewer-picker">
+      <div class="viewer-picker viewer-picker--empty" id="viewer-picker">
         <div class="viewer-split-button">
           <button class="viewer-profile-button" id="viewer-profile-button" type="button" aria-label="Spielerprofil öffnen" title="Spielerprofil öffnen" data-global-action data-global-action-close disabled>
             <img class="viewer-profile-image" id="viewer-profile-image" alt="" hidden>
@@ -188,7 +188,7 @@
           <div class="viewer-combobox">
             <button class="secondary-button secondary-button--dropdown" type="button" data-viewer-toggle data-global-action aria-haspopup="listbox" aria-expanded="false" aria-controls="viewer-menu">
               <span class="sr-only">Spieler</span>
-              <span class="viewer-label-full" id="viewer-label-full">Auswählen</span>
+              <span class="viewer-label-full" id="viewer-label-full">Spieler wählen</span>
               <span class="viewer-label-short" id="viewer-label-short">Auswählen</span>
             </button>
             <input class="viewer-search-input" id="viewer-search-input" type="search" data-viewer-search role="combobox" aria-label="Spieler suchen" aria-controls="viewer-menu" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Suchen …" disabled>
@@ -280,13 +280,10 @@
               <div class="mini-rank-values"><span class="mini-rank-games"></span><span class="rank-score"></span><span class="mini-rank-diff"></span></div>
             </div>
           </div>
-          <div class="heading-row heading-row--between">
-            <button class="text-link" data-nav-target="rangliste">Zur Rangliste</button>
-            <div class="hint" id="home-calculator-link">
-              Prognose wagen?
-              <button class="text-link" data-nav-target="rechner">Zum Rechner</button>
-            </div>
-          </div>
+          <footer class="heading-row heading-row--between home-ranking-actions">
+            <button type="button" class="text-link" data-nav-target="rangliste">Zur Rangliste</button>
+            <button type="button" class="text-link" id="home-calculator-link" data-nav-target="rechner">Zum Rechner</button>
+          </footer>
         </article>
 
         <article class="widget">
@@ -820,11 +817,11 @@
 
 <footer class="site-footer">
   <p class="site-footer-line">
-    <span class="site-footer-partnership">
-      <span class="site-footer-brand">Padel<em>Liga</em></span>
+    <span class="site-footer-brand">Padel<em>Liga</em></span>
+    <span class="site-footer-credits">
       <span class="site-footer-credit"><span>sponsored by</span> <strong>HEADSQUARE GROUP</strong></span>
+      <span class="site-footer-service site-footer-credit"><span>Ein Service des</span> <strong>HANAKO-LEBEN-SQUADS</strong></span>
     </span>
-    <span class="site-footer-service site-footer-credit"><span>Ein Service des</span> <strong>HANAKO-LEBEN-SQUADS</strong></span>
   </p>
   <p class="site-footer-links">
     <a class="text-link" href="status/" target="_blank" rel="noopener" aria-label="Status (öffnet in einem neuen Tab)">

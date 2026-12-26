@@ -1,7 +1,6 @@
 (() => {
   const routing = window.PadelSeasonRouting;
   const desktop = window.matchMedia('(width > 768px)');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const seasons = window.PADEL_SEASONS || [];
   const area = document.body.classList.contains('tip-page') ? 'tipp' : 'league';
   const main = document.querySelector('main');
@@ -9,15 +8,15 @@
   const seasonPicker = document.getElementById('season-picker');
   const seasonLabel = document.getElementById('season-picker-label');
   const logo = document.getElementById('app-bar-logo');
-  const websiteMenu = document.getElementById('app-bar-website-menu');
-  const websiteControls = websiteMenu.querySelector('.app-bar-website-controls');
+  const viewReset = document.getElementById('app-bar-view-reset');
   const bar = document.querySelector('.site-app-bar');
   const nav = bar.querySelector('.site-nav');
   const moreToggle = nav.querySelector('.site-nav-more-toggle');
   const moreMenu = document.getElementById('site-nav-more-menu');
-  const morePages = moreMenu.querySelector('.site-nav-more-pages');
+  const websiteSlot = nav.querySelector('.site-nav-website');
+  const moreView = moreMenu.querySelector('.site-nav-more-view');
   const viewerPicker = document.getElementById('viewer-picker');
-  const websitePickers = [viewerPicker, seasonPicker].filter(Boolean).map(picker => ({
+  const viewPickers = [viewerPicker, seasonPicker].filter(Boolean).map(picker => ({
     picker,
     list: picker.querySelector('.picker-menu')
   }));
@@ -25,6 +24,7 @@
   const links = [...nav.querySelectorAll('[data-section]')];
   const moreLinks = ['infos', 'tippinfos', 'rechner']
     .map(section => links.find(link => link.dataset.section === section)).filter(Boolean);
+  const startLink = nav.querySelector('.site-nav-start');
   const menuTab = nav.querySelector('.site-nav-menu');
   const menuSlot = name => document.querySelector(`[data-menu-slot="${name}"]`);
   const cupTrophy = '<path d="M7 3h10v6c0 3-2 5-5 6-3-1-5-3-5-6V3ZM7 5H3v2c0 3 2 5 5 5m9-7h4v2c0 3-2 5-5 5m-4 3v5m-5 1h10"/><path d="m12 6 .8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z"/>';
@@ -36,7 +36,7 @@
     </g>`;
   let seasonOptions = [];
   let selectedSeason;
-  let closeOpenMenu;
+  let viewerDeviation = '';
 
   function renderSeasonOptions() {
     routing.setSeasonPickerLabel(selectedSeason);
@@ -69,9 +69,44 @@
     seasonOptions = options;
     selectedSeason = selected;
     renderSeasonOptions();
+    renderViewReset();
   }
 
+  function getDeviatingFromSeason() {
+    const standard = seasonOptions.find(season => season.default);
+    return standard && selectedSeason && standard.id !== selectedSeason.id ? standard : null;
+  }
+
+  // Die Leiste nennt Spieler und Saison nur, solange sie vom Standard abweichen.
+  function renderViewReset() {
+    const label = [
+      viewerPicker && !viewerPicker.hidden && viewerDeviation,
+      getDeviatingFromSeason() && selectedSeason.label
+    ].filter(Boolean).join(', ');
+    viewReset.hidden = !label;
+    viewReset.querySelector('[data-view-reset-label]').textContent = label;
+    viewReset.setAttribute('aria-label', `${label} zurücksetzen`);
+    viewReset.title = `${label} – zurück zur Standardansicht`;
+  }
+
+  function setViewerDeviation(name) {
+    viewerDeviation = name || '';
+    renderViewReset();
+  }
+
+  viewReset.addEventListener('click', () => {
+    if (viewerDeviation) window.PadelLigaResetViewer?.();
+    const season = getDeviatingFromSeason();
+    if (season) {
+      window.location.assign(routing.getSeasonUrl(season.id, area === 'tipp' ? 'tipp' : 'league', {
+        preserveSearch: true, preserveHash: true, clearDetails: true
+      }));
+    } else if (viewReset.hidden) logo.focus({ preventScroll: true });
+  });
+
   function setLeagueLogo(cup) {
+    // Im Cup ist der Turnierbaum die Startseite.
+    logo.dataset.navTarget = cup ? 'partien' : 'start';
     logo.querySelector('.app-bar-wordmark').innerHTML = cup ? 'Padel<em>Cup</em>' : 'Padel<em>Liga</em>';
   }
 
@@ -86,13 +121,13 @@
     moreMenu.style.top = `${anchor.bottom - navBounds.top + 6}px`;
   }
 
-  function positionWebsiteSelections() {
-    if (websiteMenu.hidden) return;
+  function positionViewSelections() {
+    if (moreMenu.hidden) return;
     const gap = 6;
     const edge = 8;
     const viewportWidth = document.documentElement.clientWidth;
     const viewportHeight = document.documentElement.clientHeight;
-    for (const { picker, list } of websitePickers) {
+    for (const { picker, list } of viewPickers) {
       if (!picker.classList.contains('open')) continue;
       const anchor = picker.getBoundingClientRect();
       if (picker === seasonPicker) list.style.width = 'max-content';
@@ -103,13 +138,13 @@
       const fullHeight = Math.min(list.scrollHeight + list.offsetHeight - list.clientHeight, 360);
       const above = Math.max(0, anchor.top - gap - edge);
       const below = Math.max(0, viewportHeight - anchor.bottom - gap - edge);
-      const opensAbove = fullHeight <= above || (fullHeight > below && above > below);
+      const opensAbove = fullHeight > below && above > below;
       list.style.maxHeight = `${Math.min(fullHeight, opensAbove ? above : below)}px`;
       list.style.top = `${opensAbove ? anchor.top - gap - list.offsetHeight : anchor.bottom + gap}px`;
     }
   }
 
-  function closeWebsiteSelections() {
+  function closeViewSelections() {
     seasonPicker.classList.remove('open');
     seasonPicker.querySelector('[data-season-toggle]').setAttribute('aria-expanded', 'false');
     if (viewerPicker?.classList.contains('open')) window.closeViewerMenu?.();
@@ -124,9 +159,6 @@
   }
 
   function bindDesktopMenu(toggle, menu, { onOpen, onClose, hasOpenSelection } = {}) {
-    const closedBadge = toggle.querySelector('[data-open-predictions-count]');
-    const openBadge = menu.querySelector('[data-open-predictions-count]');
-    let badgeAnimation;
     let openedByHover = false;
     let passage = null;
     let closeTimeout;
@@ -142,36 +174,19 @@
     }
 
     function setExpanded(expanded) {
-      const source = expanded ? closedBadge : openBadge;
-      const destination = expanded ? openBadge : closedBadge;
-      const start = desktop.matches && !reducedMotion.matches && source?.hidden === false
-        ? source.getBoundingClientRect() : null;
-      badgeAnimation?.cancel();
       menu.hidden = !expanded;
       toggle.setAttribute('aria-expanded', String(expanded));
-      if (!start?.width || !destination || destination.hidden) return;
-
-      const end = destination.getBoundingClientRect();
-      if (!end.width) return;
-      // Start from the badge's current position, including when a move is already in progress.
-      badgeAnimation = destination.animate([
-        { transform: `translate(${start.left - end.left}px, ${start.top - end.top}px)` },
-        { transform: 'translate(0, 0)' }
-      ], { duration: 200, easing: 'cubic-bezier(0.2, 0.75, 0.3, 1)' });
     }
 
     function close(restoreFocus = false) {
       pin();
       if (menu.hidden) return;
-      closeOpenMenu = null;
       setExpanded(false);
       onClose?.();
       if (restoreFocus) toggle.focus({ preventScroll: true });
     }
 
     function open(byHover = false) {
-      closeOpenMenu?.();
-      closeOpenMenu = close;
       openedByHover = byHover;
       setExpanded(true);
       onOpen?.();
@@ -240,6 +255,9 @@
   function syncMoreSelection() {
     const active = desktop.matches && moreLinks.some(link => !link.hidden && link.getAttribute('aria-current') === 'page');
     moreToggle.classList.toggle('active', active);
+    // „Start“ ist auf dem Desktop ausgeblendet; die Wortmarke meldet stattdessen die aktuelle Seite.
+    if (startLink?.getAttribute('aria-current') === 'page') logo.setAttribute('aria-current', 'page');
+    else logo.removeAttribute('aria-current');
   }
 
   // Mobil stehen die Bereiche außerhalb der unteren Leiste im Menü; im Cup bleibt Infos in der Leiste.
@@ -268,18 +286,18 @@
 
   function syncDesktopMenus() {
     closeMoreMenu();
-    closeWebsiteMenu();
     moreToggle.hidden = !desktop.matches;
     if (desktop.matches) {
-      morePages.append(...moreLinks, gameLink);
-      websiteControls.append(...websitePickers.map(({ picker }) => picker));
+      moreView.before(...moreLinks, gameLink);
+      websiteSlot.append(switchLink);
+      moreView.append(...viewPickers.map(({ picker }) => picker));
     } else {
       links.forEach(link => {
         if (isMenuPage(link)) menuSlot(link.dataset.section === 'rechner' ? 'rechner' : 'infos')?.append(link);
         else nav.insertBefore(link, moreToggle);
       });
       menuSlot('game')?.append(gameLink);
-      websitePickers.forEach(({ list }) => {
+      viewPickers.forEach(({ list }) => {
         ['top', 'left', 'width', 'max-height'].forEach(property => list.style.removeProperty(property));
       });
     }
@@ -287,11 +305,10 @@
     syncMenuTab();
   }
 
-  const closeMoreMenu = bindDesktopMenu(moreToggle, moreMenu, { onOpen: positionMoreMenu });
-  const closeWebsiteMenu = bindDesktopMenu(logo, websiteMenu, {
-    onOpen: positionWebsiteSelections,
-    onClose: closeWebsiteSelections,
-    hasOpenSelection: () => websitePickers.some(({ picker }) => picker.classList.contains('open'))
+  const closeMoreMenu = bindDesktopMenu(moreToggle, moreMenu, {
+    onOpen: positionMoreMenu,
+    onClose: closeViewSelections,
+    hasOpenSelection: () => viewPickers.some(({ picker }) => picker.classList.contains('open'))
   });
 
   main.querySelectorAll(':scope > .section').forEach(section => new MutationObserver(syncMenuTab)
@@ -300,7 +317,7 @@
     .observe(accountDialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] });
   new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   const moreSelectionObserver = new MutationObserver(syncMoreSelection);
-  moreLinks.forEach(link => moreSelectionObserver.observe(link, {
+  [startLink, ...moreLinks].filter(Boolean).forEach(link => moreSelectionObserver.observe(link, {
     attributes: true, attributeFilter: ['aria-current', 'hidden']
   }));
 
@@ -315,6 +332,7 @@
   links.forEach(link => {
     link.href = routing.getSectionUrl(selected?.id, link.dataset.section, { area }).href;
   });
+  logo.href = routing.getSectionUrl(selected?.id, area === 'tipp' ? 'tippstart' : 'start', { area }).href;
 
   // Mobil steht der Seitenkopf nur über der Startseite; der angeforderte Bereich ist deshalb schon vor dem Laden aktiv.
   function prepareMobileLoading() {
@@ -373,18 +391,18 @@
   const barObserver = new ResizeObserver(() => {
     document.documentElement.style.setProperty('--site-app-bar-height', `${bar.offsetHeight}px`);
     positionMoreMenu();
-    positionWebsiteSelections();
+    positionViewSelections();
   });
   barObserver.observe(bar);
-  const pickerObserver = new MutationObserver(positionWebsiteSelections);
-  const pickerResizeObserver = new ResizeObserver(positionWebsiteSelections);
-  pickerResizeObserver.observe(websiteMenu);
-  websitePickers.forEach(({ picker, list }) => {
+  const pickerObserver = new MutationObserver(positionViewSelections);
+  const pickerResizeObserver = new ResizeObserver(positionViewSelections);
+  pickerResizeObserver.observe(moreMenu);
+  viewPickers.forEach(({ picker, list }) => {
     pickerObserver.observe(picker, { attributes: true, attributeFilter: ['class'] });
     pickerResizeObserver.observe(picker);
     pickerResizeObserver.observe(list);
   });
-  window.addEventListener('scroll', positionWebsiteSelections, { passive: true });
+  window.addEventListener('scroll', positionViewSelections, { passive: true });
 
   // Mobil schrumpft der haftende Startseitenkopf nach dem Losscrollen; der Abstand zwischen beiden Schwellen verhindert Flackern.
   const mobileHeader = document.querySelector('.site-header--mobile');
@@ -402,5 +420,5 @@
     updateMobileHeader();
   }
 
-  window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions };
+  window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions, setViewerDeviation };
 })();

@@ -72,6 +72,8 @@ test('a season switch keeps the visible player and uses the account or placehold
       PadelSeasonRouting: { getSeasonUrl: id => id },
       location: { assign: id => { context.selectedSeason = { id }; } }
     },
+    authenticatedViewerId: null,
+    updateViewerDeviation() {},
     selectViewer(id) {
       context.selectedViewerId = id;
       context.storeViewerId(id);

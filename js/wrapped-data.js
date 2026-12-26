@@ -177,10 +177,9 @@
     const wins = matches.filter(match => match.league && match.won).sort(by(match => match.diff, match => Date.parse(match.at)));
     const elo = data.eloEvents.get(id) || [];
     const people = relationships(data, id);
-    const { months, best } = countMonths(matches, trainings);
     const mostPlayed = list => [...list].sort(by(entry => entry.played, rate)).slice(0, 3).map(entry => entry.id);
     return {
-      totals: totals(matches, trainings), months, best: best[0].matches + best[0].trainings > 1 ? best : [],
+      totals: totals(matches, trainings), ...countMonths(matches, trainings),
       elo: matches.length >= 3 && matches.some(match => match.won) && elo.length ? {
         points: [elo[0].oldElo, ...elo.map(event => event.elo)], delta: eloDelta(data, id),
         peak: Math.max(elo[0].oldElo, ...elo.map(event => event.elo))

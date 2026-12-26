@@ -93,8 +93,10 @@
   const single = (seconds, stop, html, extra = {}) => ({ seconds: seconds + COVER / 1000, stops: [stop + COVER], panels: [{ at: 0, html }], ...extra });
 
   // --- Gemeinsame Szenen
-  function minutes(totals, title) {
-    const facts = [[totals.matches, totals.matches === 1 ? 'Partie' : 'Partien'], [totals.trainings, totals.trainings === 1 ? 'Training' : 'Trainings'], [totals.sets, 'Sätze'], [totals.games, 'Spiele']];
+  // Persönliche Anekdoten ersetzen „0 Trainings“.
+  const ANECDOTES = { irene_w: [2, 'gebrochene Knochen'] };
+  function minutes(totals, title, anecdote) {
+    const facts = [[totals.matches, totals.matches === 1 ? 'Partie' : 'Partien'], !totals.trainings && anecdote || [totals.trainings, totals.trainings === 1 ? 'Training' : 'Trainings'], [totals.sets, 'Sätze'], [totals.games, 'Spiele']];
     return single(11.5, 5600, `
       <p class="lead rise" style="${at(3700)}">${title}</p>
       <h2 class="huge pop grow">${roll(totals.minutes, 100, 3100)}</h2>
@@ -111,13 +113,17 @@
     const hits = best.map(entry => after(first, entry));
     const mask = range(7).map(row => `rgb(0 0 0 / ${hits.includes(row - top) ? 1 : 0.28}) ${(row / 7 * 100).toFixed(3)}% ${((row + 1) / 7 * 100).toFixed(3)}%`).join(',');
     const names = best.map(entry => MONTHS[entry.month - 1]);
+    // Bei nur einem Einsatz je Monat sticht nichts heraus.
+    const once = best[0].matches + best[0].trainings === 1;
+    const teaser = once ? (best.length > 1 ? 'Das waren deine Padel-Monate …' : 'Das war dein Padel-Monat …')
+      : best.length > 1 ? `${['', '', 'Zwei', 'Drei', 'Vier'][best.length] || 'Einige'} Monate stachen heraus …` : 'Ein Monat stach heraus …';
     const facts = ({ matches, trainings }) => [[matches, matches === 1 ? 'Partie' : 'Partien'], [trainings, trainings === 1 ? 'Training' : 'Trainings']]
       .filter(([value]) => value).map(([value, label]) => `<p class="lead"><strong>${value}</strong> ${label}</p>`).join('');
     const entries = best.map((entry, index) => `<h3 class="headline${best.length > 2 ? ' small' : ''}">${names[index]}</h3>${best.length > 1 ? `<div class="tally">${facts(entry)}</div>` : facts(entry)}`).join('');
     // Auf dem Desktop läuft der Monatsname neben der Karte weiter: lead Wörter davor, der Rest danach.
     const rows = (words, lead) => `<div class="month-rows" style="--words:${words};--lead:${lead}" aria-hidden="true">${range(3).map(index => `<p style="${at(5300 + index * 90)}"><span>${`${names[index % names.length]}&nbsp;`.repeat(words)}</span></p>`).join('')}</div>`;
     const scene = single(12, 6900, `
-      <h2 class="headline beat center" style="--until:1900ms"><span class="block rise">${best.length > 1 ? `${['', '', 'Zwei', 'Drei', 'Vier'][best.length] || 'Einige'} Monate stachen heraus …` : 'Ein Monat stach heraus …'}</span></h2>
+      <h2 class="headline beat center" style="--until:1900ms"><span class="block rise">${teaser}</span></h2>
       <div class="reel beat" style="--until:5300ms;--rows:${mask}" aria-hidden="true"><div style="--to:${top - target}">${range(target + 8).map(index => `<span${hits.includes(index - target) ? ' class="hit"' : ''}>${MONTHS[index % 12]}</span>`).join('')}</div></div>
       ${rows(5, 0)}
       <div class="ticket stamp" style="${at(5700)}"><p class="note">${best.length > 1 ? 'Aktivste Monate' : 'Aktivster Monat'}</p>${entries}</div>`);
@@ -291,7 +297,7 @@
     return finish([
       greeting(profile, player?.titles),
       ...(player ? [
-        minutes(player.totals, 'Du standest 2026 rund'), player.best.length && month(player.best), player.elo && eloJourney(player.elo),
+        minutes(player.totals, 'Du standest 2026 rund', ANECDOTES[profile.player_id]), month(player.best), player.elo && eloJourney(player.elo),
         player.wins.length && topWins(player.wins, profile.player_id), colleagues(player.colleagues), player.quiz && quizScene(player.quiz),
         badge(player, 'Welcher <span class="nowrap">Padel-Typ</span> bist du?')
       ] : []),
@@ -442,7 +448,7 @@
       if (columns.length < 2) columns.push({ title: 'Glücksbringer', items: tipper.charms.map(plainName) });
       if (columns.length < 2) columns.push({ title: 'Tippbilanz', items: [`${tipper.scored} ${tipper.scored === 1 ? 'Wertung' : 'Wertungen'}`, `${tipper.correct} ${tipper.correct === 1 ? 'richtiger' : 'richtige'} Sieger`, `${tipper.exact} ${tipper.exact === 1 ? 'exakter' : 'exakte'} Treffer`], plain: true });
       stats.push(['Tipppunkte', String(tipper.points)], ['Tipper-Typ', typeName(tipper.type)]);
-    } else if (player) stats.push(['Partien', String(player.totals.matches)], player.best.length ? monthStat(player.best) : ['Kollegen', String(player.colleagues)]);
+    } else if (player) stats.push(['Partien', String(player.totals.matches)], monthStat(player.best));
     return { name: plainName(profile.player_id) === 'Gast' ? profile.display_name : plainName(profile.player_id), faces: profile.player_id ? [profile.player_id] : [], columns: columns.filter(column => column.items.length), stats };
   }
   const leagueCard = league => ({

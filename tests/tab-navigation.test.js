@@ -124,10 +124,11 @@ test('opening the PadelPost archive scrolls to the archive after rendering Infos
 
 test('desktop selection lists open in available space and the player list expands to the right', () => {
   const source = fs.readFileSync(path.join(root, 'js/site-navigation.js'), 'utf8');
-  const position = source.slice(source.indexOf('  function positionWebsiteSelections()'), source.indexOf('  function closeWebsiteSelections('));
+  const position = source.slice(source.indexOf('  function positionViewSelections()'), source.indexOf('  function closeViewSelections('));
 
   for (const [top, bottom, viewportHeight, expectedTop, expectedHeight] of [
-    [170, 208, 400, '44px', '120px'],
+    [170, 208, 400, '214px', '120px'],
+    [300, 338, 400, '174px', '120px'],
     [42, 80, 400, '86px', '120px'],
     [79, 117, 180, '8px', '65px']
   ]) {
@@ -143,24 +144,24 @@ test('desktop selection lists open in available space and the player list expand
       getBoundingClientRect: () => ({ top, bottom, left, width: 138 })
     };
     const context = vm.createContext({
-      websiteMenu: { hidden: false }, websitePickers: [{ picker, list }],
+      moreMenu: { hidden: false }, viewPickers: [{ picker, list }],
       seasonPicker: picker, viewerPicker: null,
       document: { documentElement: { clientWidth: 800, clientHeight: viewportHeight } }
     });
     vm.runInContext(position, context);
-    context.positionWebsiteSelections();
+    context.positionViewSelections();
     assert.equal(list.style.top, expectedTop);
     assert.equal(list.style.maxHeight, expectedHeight);
     assert.equal(list.style.width, '152px');
     assert.equal(list.style.left, '640px');
 
     context.viewerPicker = picker;
-    context.positionWebsiteSelections();
+    context.positionViewSelections();
     assert.equal(list.style.width, '170px');
     assert.equal(list.style.left, '622px');
 
     left = 500;
-    context.positionWebsiteSelections();
+    context.positionViewSelections();
     assert.equal(list.style.left, '500px');
   }
 });

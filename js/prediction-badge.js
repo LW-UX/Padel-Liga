@@ -25,8 +25,6 @@
   if (typeof document === 'undefined' || document.documentElement?.classList.contains('is-detail-embed')) return;
   const link = document.getElementById('tipp-link');
   if (!link) return;
-  const menuToggle = document.getElementById('app-bar-logo');
-  const menuHint = document.getElementById('app-bar-logo-hint');
   const badges = document.querySelectorAll('[data-open-predictions-count]');
   let season = null;
   let databaseSeasonId = null;
@@ -47,8 +45,6 @@
     const label = count ? `PadelTipp öffnen · ${description}` : 'PadelTipp öffnen';
     link.setAttribute('aria-label', label);
     link.title = count ? label : 'PadelTipp';
-    if (menuHint) menuHint.textContent = count ? `Menü öffnen · ${description}` : 'Menü öffnen';
-    if (menuToggle) menuToggle.title = description || 'Menü öffnen';
     if (typeof CustomEvent === 'function') {
       window.dispatchEvent?.(new CustomEvent('padel:open-predictions-count', { detail: { count } }));
     }
