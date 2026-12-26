@@ -1,6 +1,7 @@
 /* PadelLiga Wrapped: Das Startbild folgt den Farben des gewählten Designs, die Szenen haben feste Farben.
    Alle Maße beziehen sich auf die Bühne (cqw/cqh). */
 @property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
+@property --dim { syntax: '<number>'; inherits: false; initial-value: 0.16; }
 @font-face { font-family: 'Bebas Neue'; src: url('fonts/BebasNeue-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'DM Sans'; src: url('fonts/DMSans-Medium.ttf') format('truetype'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'DM Sans'; src: url('fonts/DMSans-SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
@@ -135,6 +136,7 @@ body:has(.is-playing) { background: var(--ink); }
 .panel > .trace { position: absolute; opacity: 0.16; }
 .trace path { stroke: currentColor; stroke-width: 0.9; animation: draw 3600ms var(--ease-in-out) calc(var(--start) + var(--i) * 45ms) forwards; }
 .enter-brush .trace path { stroke-width: 7; stroke-linecap: round; }
+.enter-brush .trace path + path { display: none; }
 .enter-net .trace { opacity: 0.1; }
 
 /* Sticker */
@@ -334,6 +336,7 @@ body:has(.is-playing) { background: var(--ink); }
   .scene, .act, .panel, .wipe-ball, .wipe-brush, .wipe-brush svg { overflow: visible; }
   .panel, .trace, .reel, .panel > .month-rows, .wipe-net, .wipe-tiles { border-radius: 28px; }
   .reel { overflow: hidden; }
+  .reel::before, .reel::after { mask-image: linear-gradient(90deg, transparent, #000 12% 88%, transparent); }
   .wipe-brush path { animation: draw 1000ms var(--ease-in-out) var(--go) forwards, shoot 700ms var(--ease-in-out) var(--start) forwards; }
   .beyond { --line: var(--fill); display: block; position: absolute; inset: 0; color: var(--line); pointer-events: none; animation: leave 500ms var(--ease-in-out) var(--end, 9999s) forwards; }
   .beyond.dark { --line: var(--pop); }
@@ -341,6 +344,19 @@ body:has(.is-playing) { background: var(--ink); }
   .beyond path { fill: none; stroke: var(--line); stroke-width: 0.9; stroke-dasharray: 1 1; stroke-dashoffset: 1; stroke-linejoin: round; animation: draw 1800ms var(--ease-in-out) calc(var(--start) - 1000ms + var(--i) * 8ms) forwards; }
   .beyond-brush path { stroke-width: 7; stroke-linecap: round; }
   .beyond-net svg { opacity: 0.45; }
+  /* Der Ball springt in einem Zug von links über die Karte nach rechts: Beide Ebenen werden im selben Takt über die Fensterbreite aufgedeckt.
+     Auf der Karte tritt die Linie erst danach zurück, zu den Rändern hin bleibt sie kräftig. */
+  .beyond-ball svg, .enter-ball .trace svg { animation: pass 2400ms linear calc(var(--start) - 600ms) both; }
+  .beyond-ball path, .enter-ball .trace path { stroke-dasharray: none; animation: none; }
+  /* Der Pinsel läuft ebenso durch; wegen seiner Schleifen wird die ganze Bahn gleichmäßig gezeichnet. */
+  .beyond-brush path, .enter-brush .trace path { animation: draw 3600ms linear calc(var(--start) - 1250ms) forwards; }
+  .enter-brush .trace path:first-child { display: none; }
+  .enter-brush .trace path + path { display: inline; }
+  .enter-ball .trace, .enter-brush .trace { --side: linear-gradient(90deg, rgb(0 0 0 / var(--edge, 1)), rgb(0 0 0 / var(--dim)) 25% 75%, rgb(0 0 0 / var(--edge, 1))); opacity: 1; mask-image: var(--side); animation: dim 900ms var(--ease-in-out) calc(var(--start) + 1300ms) both; }
+  .dark:is(.enter-ball, .enter-brush) .trace { color: var(--pop); }
+  /* Der breite Pinsel bleibt unter dem Text auch beim Durchlauf zurückhaltend. Nur auf Schwarz braucht er kräftige Ränder, weil die Karte dort im Hintergrund aufgeht. */
+  .enter-brush .trace { --pass: 0.36; --edge: var(--dim); }
+  .dark.enter-brush .trace { --edge: 1; mask-image: linear-gradient(#000, transparent 14%), var(--side); }
   .beyond .month-rows { overflow: visible; }
   .beyond .month-rows p { opacity: 0.5; }
   .sticker { translate: var(--out, 0); }
@@ -350,6 +366,8 @@ body:has(.is-playing) { background: var(--ink); }
   .act[inert], .choice[inert] { animation: leave 1ms linear 1700ms forwards; }
 }
 @keyframes shoot { to { stroke-dashoffset: -1; } }
+@keyframes dim { from { --dim: var(--pass, 1); } }
+@keyframes pass { from { clip-path: inset(-100vh calc(50% + 50vw) -100vh -100vw); } to { clip-path: inset(-100vh calc(50% - 50vw) -100vh -100vw); } }
 
 /* Weniger Bewegung: sofort das fertige Bild, weitergeblättert wird von Hand. */
 @media (prefers-reduced-motion: reduce) {
