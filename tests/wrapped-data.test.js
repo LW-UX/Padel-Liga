@@ -39,9 +39,13 @@ test('Es zählt das Berliner Kalenderjahr 2026', () => {
   assert.deepEqual([person(data, 'a').totals.matches, person(data, 'a').totals.trainings], [1, 0]);
 });
 
-test('Aktivster Monat zählt Trainings mit und nennt bei Gleichstand alle', () => {
+test('Aktivster Monat zählt Trainings mit, nennt bei Gleichstand alle und entfällt bei Einzeleinsätzen', () => {
   const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [training('training-1-1', '2026-08-01', ['a', 'b'], ['c', 'd']), training('training-2-1', '2026-08-08', ['a', 'c'], ['e', 'd'])]);
+  assert.deepEqual(person(data, 'b').best, []);
+  data.matches.push(match('2', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1));
+  data.trainingRounds.push(training('training-3-1', '2026-08-15', ['b', 'c'], ['e', 'd']));
   assert.deepEqual(person(data, 'b').best.map(entry => entry.month), [6, 8]);
+  data.matches.pop();
   assert.deepEqual(person(data, 'a').best.map(entry => entry.month), [8]);
 });
 
@@ -65,7 +69,8 @@ test('Die größten Siege werden nie mit Niederlagen aufgefüllt', () => {
   const { wins, type } = person(data, 'a');
   assert.deepEqual(wins, []);
   assert.deepEqual(person(data, 'e').wins.map(item => item.id), ['sieg']);
-  assert.equal(type, 'frueher-vogel');
+  assert.equal(type, 'kaempferherz');
+  assert.equal(person(data, 'c').type, 'frueher-vogel');
 });
 
 test('Beim Abzeichen gilt die erste zutreffende Regel', () => {
@@ -82,10 +87,11 @@ test('Jedes Quiz hat drei verschiedene Antworten', () => {
   ]);
   const quiz = person(partner, 'a').quiz;
   assert.deepEqual([quiz.kind, quiz.answer, [...quiz.wrong].sort()], ['partner', 'b', ['c', 'd']]);
-  const loser = person(stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '0:6, 0:6', 2)]), 'a').quiz;
+  const loser = person(stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:7, 5:7', 2)]), 'a').quiz;
   assert.equal(loser.kind, 'games');
   assert.equal(new Set([loser.answer, ...loser.wrong]).size, 3);
   assert.ok(loser.wrong.every(value => value >= 0));
+  assert.equal(person(stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '3:6, 0:6', 2)]), 'a').quiz, null);
 });
 
 test('Tippteil zählt nur eigene gewertete Tipps; ohne Tipps entfällt er', () => {

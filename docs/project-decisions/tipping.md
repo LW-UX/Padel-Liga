@@ -108,7 +108,8 @@ Diese Datei ist die kanonische Quelle für Tippabgabe, Fristen, Wertung und die 
 ## Tippteil im Wrapped
 
 - Richtige Sieger, exakte Treffer, Glücksbringer und Tipp-Zwilling stammen nur aus selbst abgegebenen, gewerteten Partietipps. Der Punktestand entspricht der Tippseite einschließlich passiver Punkte, aber ohne Bonusfragen.
+- Ein Tipp-Zwilling braucht mindestens fünf gemeinsame Tipps, von denen mindestens die Hälfte gleich ist. Sonst entfällt die Szene.
 - Der Vergleich mit dem Auto-Tipp steht in der Szene des Tipper-Abzeichens, nicht in einer eigenen. Er wertet nur dieselben selbst getippten Partien und sagt das dazu.
 - Dieselbe Szene belegt, wie zuverlässig das Elo hinter dem Auto-Tipp ist: Sie nennt, in wie vielen Partien des Jahres das Team gewann, das nach der angezeigten Siegchance vorn lag. Gezählt werden alle Partien mit Elo einschließlich Final Four. Eine Anzeige von 50 zu 50 gilt nicht als richtig.
-- Tippertypen, es gilt der erste zutreffende: Orakel (mehr Punkte als der Auto-Tipp auf denselben Partien), Querdenker (ein richtiger Sieger, den höchstens ein Viertel hatte), Punktlandung (mehr exakte Treffer als bloß richtige Sieger), Siegerriecher (mindestens 80 Prozent richtige Sieger), sonst Bauchgefühl. Querdenker, Punktlandung und Siegerriecher nennen ihren Grund mit Zahl, beim Orakel ist es der Vergleich.
+- Tippertypen, es gilt der erste zutreffende: Orakel (mehr Punkte als der Auto-Tipp auf denselben Partien), Adlerauge (ein richtiger Sieger, den höchstens ein Viertel hatte), Punktlandung (mehr exakte Treffer als bloß richtige Sieger), Siegerriecher (mindestens 80 Prozent richtige Sieger), sonst Bauchgefühl. Adlerauge, Punktlandung und Siegerriecher nennen ihren Grund mit Zahl, beim Orakel ist es der Vergleich.
 - Der Auto-Tipp zählt nicht zu den Tippern und steht nicht auf dem Podium.

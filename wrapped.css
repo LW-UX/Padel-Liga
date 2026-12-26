@@ -325,7 +325,7 @@ body:has(.is-playing) { background: var(--ink); }
 
 /* Abzeichen */
 .badge { width: min(58cqw, 32cqh); perspective: 900px; animation: rise 700ms var(--ease-out) var(--start) both; }
-.badge > div { position: relative; transform-style: preserve-3d; animation: flip 900ms var(--ease-in-out) calc(var(--start) + var(--at)) both; }
+.badge > div { position: relative; }
 .badge.compact { width: min(33cqw, 15cqh); }
 .badge.compact + .swap .headline:not(.small) { font-size: min(13cqw, 6cqh); }
 .badge.compact + .swap .stack { gap: 1.4cqh; }
@@ -336,10 +336,12 @@ body:has(.is-playing) { background: var(--ink); }
 .duel i { position: absolute; z-index: -1; inset: 0; width: calc(var(--share) * 100%); border-radius: 14px; background: #ADC8D8; transform-origin: left; animation: widen 900ms var(--ease-in-out) calc(var(--start) + var(--at)) both; }
 .duel .mine i { background: #fff; }
 .duel b { font: 400 min(8.5cqw, 4.6cqh) / 1 var(--poster); }
-.badge svg { display: block; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.badge svg:last-child { position: absolute; inset: 0; }
-.badge svg:first-child { transform: rotateY(180deg); }
-@keyframes flip { from { transform: rotateY(180deg); } }
+/* Erst dreht sich das Fragezeichen bis zur Kante, dann das Wappen von dort nach vorn. Ohne backface-visibility, auf das bei SVG nicht überall Verlass ist. */
+.badge svg { display: block; width: 100%; }
+.badge svg:first-child { animation: turn-away 450ms cubic-bezier(0.6, 0, 0.9, 0.5) calc(var(--start) + var(--at)) both; }
+.badge svg:last-child { position: absolute; inset: 0; animation: turn-in 450ms cubic-bezier(0.1, 0.5, 0.3, 1) calc(var(--start) + var(--at) + 450ms) both; }
+@keyframes turn-away { to { transform: rotateY(90deg); visibility: hidden; } }
+@keyframes turn-in { from { transform: rotateY(-90deg); visibility: hidden; } }
 
 /* Desktop: Die Karte bleibt im Handyformat, Linien, Bälle und Schrift schießen darüber hinaus ins ganze Fenster.
    .beyond liegt unter der Karte und zeichnet in deren Farbe; --end ist der Beginn der nächsten Fläche. */

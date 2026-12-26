@@ -148,18 +148,18 @@
 
   const ICONS = {
     'favoritenschreck': ['Favoriten', 'schreck', 'Du gewinnst, wenn keiner damit rechnet.', '<path fill="#F3F4F1" d="M28 92V58a22 22 0 0 1 44 0v34l-7-7-8 7-7-7-7 7-8-7z"/><circle cx="42" cy="58" r="5" fill="#07080C"/><circle cx="58" cy="58" r="5" fill="#07080C"/><ellipse cx="50" cy="72" rx="5" ry="7" fill="#07080C"/>'],
-    'nervenbuendel': ['Nerven', 'bündel', 'Bei dir wird es immer eng.', '<path fill="#FFD000" d="M57 30 30 70h16l-6 30 30-42H53z"/>'],
+    'nervenbuendel': ['Nerven', 'bündel', 'Bei dir wird es oft eng.', '<path fill="#FFD000" d="M57 30 30 70h16l-6 30 30-42H53z"/>'],
     'elo-rakete': ['Elo', 'Rakete', 'Für dich ging es 2026 steil nach oben.', '<path fill="#F3F4F1" d="M50 26c14 12 17 30 12 50H38c-5-20-2-38 12-50z"/><circle cx="50" cy="52" r="7" fill="#5B8DEF"/><path fill="#FF3F5E" d="M37 60 26 80l13-4zM63 60l11 20-13-4z"/><path fill="#FFD000" d="M42 80h16l-8 20z"/>'],
     'dampfwalze': ['Dampf', 'walze', 'Wo du spielst, wächst kein Gras mehr.', '<path fill="#FF9A4D" d="M36 40h26v24h12v14H36z"/><path fill="#07080C" d="M42 46h14v14H42z"/><circle cx="34" cy="80" r="15" fill="#ADC8D8"/><circle cx="34" cy="80" r="5" fill="#07080C"/><circle cx="68" cy="84" r="11" fill="#ADC8D8"/><circle cx="68" cy="84" r="4" fill="#07080C"/>'],
-    'trainingsweltmeister': ['Trainings', 'weltmeister', 'Andere reden vom Training. Du bist schon da.', '<path fill="#F3F4F1" d="M36 59h28v8H36z"/><path fill="#5B8DEF" d="M26 46h10v34H26zM64 46h10v34H64z"/><path fill="#ADC8D8" d="M19 53h7v20h-7zM74 53h7v20h-7z"/>'],
+    'trainingsheld': ['Trainings', 'held', 'Andere reden vom Training. Du bist schon da.', '<path fill="#F3F4F1" d="M36 59h28v8H36z"/><path fill="#5B8DEF" d="M26 46h10v34H26zM64 46h10v34H64z"/><path fill="#ADC8D8" d="M19 53h7v20h-7zM74 53h7v20h-7z"/>'],
     'frischling': ['Frisch', 'ling', 'Gerade erst da. Die Liga sollte sich warm anziehen.', '<path fill="#3af5b4" d="M50 66c-2-20-14-28-30-28 0 18 12 28 30 28zM50 58c2-16 12-24 28-24 0 16-10 25-28 24z"/><path d="M50 58v26" stroke="#3af5b4" stroke-width="6"/><path fill="#C97B2E" d="M32 82h36l-5 18H37z"/>'],
     'frueher-vogel': ['Früher', 'Vogel', 'Andere trinken Kaffee, du schlägst schon auf.', '<path fill="#5B8DEF" d="M28 66a24 24 0 0 1 48-3c0 18-12 29-26 29-13 0-22-10-22-26z"/><path fill="#FFD000" d="m74 54 14 7-13 6z"/><circle cx="62" cy="56" r="5" fill="#F3F4F1"/><circle cx="63" cy="56" r="2.5" fill="#07080C"/><path fill="#ADC8D8" d="M32 68c10-6 22-2 26 8-10 8-22 4-26-8z"/>'],
     'kaempferherz': ['Kämpfer', 'herz', 'Du gibst keinen Ball verloren.', '<path fill="#FF3F5E" d="M50 96C20 76 22 40 40 40c6 0 9 4 10 8 1-4 4-8 10-8 18 0 20 36-10 56z"/><path d="m40 62 8 9 14-17" fill="none" stroke="#F3F4F1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'],
     'orakel': ['Das', 'Orakel', 'Du tippst besser als die Maschine.', '<circle cx="50" cy="56" r="26" fill="#B58CFF"/><path fill="#F3F4F1" d="m50 40 4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/><path fill="#ADC8D8" d="M30 84h40l6 14H24z"/>'],
-    'querdenker': ['Quer', 'denker', 'Du siehst Sieger, die sonst keiner sieht.', '<path d="M24 80h20l14-34h18M66 34l12 12-12 12" fill="none" stroke="#FFD000" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 46h16M60 80h16" stroke="#ADC8D8" stroke-width="8" stroke-linecap="round"/>'],
+    'adlerauge': ['Adler', 'auge', 'Du siehst Sieger, die sonst keiner sieht.', '<path fill="#F3F4F1" d="M18 64c10-16 20-22 32-22s22 6 32 22c-10 14-20 20-32 20S28 78 18 64z"/><circle cx="50" cy="63" r="16" fill="#FFD000"/><circle cx="50" cy="63" r="8" fill="#07080C"/><circle cx="54" cy="59" r="3" fill="#F3F4F1"/><path d="M18 42c12-12 22-14 32-8 10-6 20-4 32 8" fill="none" stroke="#C97B2E" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'],
     'punktlandung': ['Punkt', 'landung', 'Wenn du triffst, dann ganz genau.', '<circle cx="50" cy="62" r="30" fill="#FF3F5E"/><circle cx="50" cy="62" r="20" fill="#F3F4F1"/><circle cx="50" cy="62" r="10" fill="#FF3F5E"/><path d="m50 62 24-28" stroke="#FFD000" stroke-width="6" stroke-linecap="round"/>'],
     'siegerriecher': ['Sieger', 'riecher', 'Du riechst den Sieg schon vor dem Aufschlag.', '<path fill="#FFD000" d="M32 36h36v18c0 14-8 22-18 22s-18-8-18-22z"/><path d="M32 42H22c0 12 4 18 12 18M68 42h10c0 12-4 18-12 18" fill="none" stroke="#FFD000" stroke-width="5"/><path fill="#C97B2E" d="M46 74h8v10h-8zM36 84h28v10H36z"/>'],
-    'bauchgefuehl': ['Bauch', 'gefühl', 'Statistik ist gut. Dein Bauch ist lustiger.', '<circle cx="50" cy="62" r="28" fill="#FF9A4D"/><path d="M40 70c5 8 15 8 20 0" fill="none" stroke="#07080C" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="56" r="4" fill="#07080C"/><circle cx="60" cy="56" r="4" fill="#07080C"/>']
+    'bauchgefuehl': ['Bauch', 'gefühl', 'Statistik ist gut. Du hörst auf dein Gefühl.', '<circle cx="50" cy="62" r="28" fill="#FF9A4D"/><path d="M40 70c5 8 15 8 20 0" fill="none" stroke="#07080C" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="56" r="4" fill="#07080C"/><circle cx="60" cy="56" r="4" fill="#07080C"/>']
   };
   const typeName = type => { const [first, second] = ICONS[type]; return /^(Das|Früher)$/.test(first) ? `${first} ${second}`.replace('Das ', '') : first === 'Elo' ? 'Elo-Rakete' : first + second; };
   const shield = (icon, border, fill) => `<svg viewBox="0 0 100 126" aria-hidden="true"><path d="M50 4 92 16v76L50 122 8 92V16z" fill="${fill}" stroke="${border}" stroke-width="6" stroke-linejoin="round"/>${icon}</svg>`;
@@ -170,10 +170,10 @@
     'elo-rakete': delta => `+${delta} Elo im Jahr 2026`,
     'dampfwalze': lead => `Im Schnitt ${decimal(lead)} Spiele Vorsprung`,
     'nervenbuendel': count => `${count} Partien im Match-Tiebreak`,
-    'trainingsweltmeister': count => `${count} Trainings im Jahr 2026`,
+    'trainingsheld': count => `${count} Trainings im Jahr 2026`,
     'frischling': count => count ? `${count} ${count === 1 ? 'Partie' : 'Partien'} im ersten Jahr` : '',
     'frueher-vogel': minute => `Ø-Beginn ${formatTime(minute)}`,
-    'querdenker': (right, all) => `Richtiger Sieger mit nur ${right} von ${all} Tipps`,
+    'adlerauge': (right, all) => `Richtiger Sieger mit nur ${right} von ${all} Tipps`,
     'punktlandung': (exact, correct) => `${exact} von ${correct} richtigen Tipps ganz exakt`,
     'siegerriecher': (correct, all) => `${correct} von ${all} Siegern richtig getippt`
   };
@@ -188,7 +188,9 @@
         <div class="stack"><p class="lead rise" style="${at(REVEAL + 500)}">Dein Abzeichen</p>
           <h2 class="headline"><span class="block stamp" style="${at(REVEAL + 700)}">${first}</span><span class="block stamp pop" style="--tilt:6deg;${at(REVEAL + 900)}">${second}</span></h2>
           <p class="lead rise" style="${at(REVEAL + 1300)}">${text}</p>
-          ${proof ? `<p class="proof rise" style="${at(REVEAL + 1500)}">${proof}</p>` : ''}${auto ? duel(auto) : ''}</div></div>`);
+          ${proof ? `<p class="proof rise" style="${at(REVEAL + 1500)}">${proof}</p>` : ''}${auto ? duel(auto) : ''}</div></div>`,
+      // Ein früher Tipp springt nur bis zur Drehung, damit das Fragezeichen immer vor dem Wappen zu sehen ist.
+      { stops: [REVEAL, REVEAL + (auto ? 4300 : 2100)].map(stop => stop + COVER) });
   }
 
   // Der Vergleich mit dem Auto-Tipp zeigt zugleich, wie oft das Elo dahinter richtig lag.
@@ -289,8 +291,8 @@
     return finish([
       greeting(profile, player?.titles),
       ...(player ? [
-        minutes(player.totals, 'Du standest 2026 rund'), month(player.best), player.elo && eloJourney(player.elo),
-        player.wins.length && topWins(player.wins, profile.player_id), colleagues(player.colleagues), quizScene(player.quiz),
+        minutes(player.totals, 'Du standest 2026 rund'), player.best.length && month(player.best), player.elo && eloJourney(player.elo),
+        player.wins.length && topWins(player.wins, profile.player_id), colleagues(player.colleagues), player.quiz && quizScene(player.quiz),
         badge(player, 'Welcher <span class="nowrap">Padel-Typ</span> bist du?')
       ] : []),
       ...(tipper ? [
@@ -440,7 +442,7 @@
       if (columns.length < 2) columns.push({ title: 'Glücksbringer', items: tipper.charms.map(plainName) });
       if (columns.length < 2) columns.push({ title: 'Tippbilanz', items: [`${tipper.scored} ${tipper.scored === 1 ? 'Wertung' : 'Wertungen'}`, `${tipper.correct} ${tipper.correct === 1 ? 'richtiger' : 'richtige'} Sieger`, `${tipper.exact} ${tipper.exact === 1 ? 'exakter' : 'exakte'} Treffer`], plain: true });
       stats.push(['Tipppunkte', String(tipper.points)], ['Tipper-Typ', typeName(tipper.type)]);
-    } else if (player) stats.push(['Partien', String(player.totals.matches)], monthStat(player.best));
+    } else if (player) stats.push(['Partien', String(player.totals.matches)], player.best.length ? monthStat(player.best) : ['Kollegen', String(player.colleagues)]);
     return { name: plainName(profile.player_id) === 'Gast' ? profile.display_name : plainName(profile.player_id), faces: profile.player_id ? [profile.player_id] : [], columns: columns.filter(column => column.items.length), stats };
   }
   const leagueCard = league => ({

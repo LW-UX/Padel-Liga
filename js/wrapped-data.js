@@ -127,9 +127,9 @@
       ['elo-rakete', delta >= 100, Math.round(delta)],
       ['dampfwalze', matches.length >= 5 && lead >= 3, lead],
       ['nervenbuendel', tiebreaks >= 2, tiebreaks],
-      ['trainingsweltmeister', trainings >= 4, trainings],
+      ['trainingsheld', trainings >= 4, trainings],
       ['frischling', matches.length < 3, matches.length],
-      ['frueher-vogel', averageStart(matches) < 630, averageStart(matches)]
+      ['frueher-vogel', averageStart(matches) < 630 && matches.filter(match => match.won).length * 2 >= matches.length, averageStart(matches)]
     ], 'kaempferherz');
   }
 
@@ -165,7 +165,9 @@
     for (const [kind, quiz] of [['partner', successful(partners)], ['opponent', successful(opponents)], ['frequent', frequent()]]) {
       if (quiz?.wrong.length === 2) return { kind, answer: quiz.answer.id, wrong: quiz.wrong.map(entry => entry.id), played: quiz.answer.played, won: quiz.answer.won };
     }
-    return numberQuiz('games', sum(ownMatches(data, id), match => match.games[match.own]));
+    // Eine sehr kleine Zahl wäre als Lösung eher bloßstellend.
+    const games = sum(ownMatches(data, id), match => match.games[match.own]);
+    return games >= 10 ? numberQuiz('games', games) : null;
   }
 
   function buildPlayer(data, id, titles) {
@@ -175,10 +177,11 @@
     const wins = matches.filter(match => match.league && match.won).sort(by(match => match.diff, match => Date.parse(match.at)));
     const elo = data.eloEvents.get(id) || [];
     const people = relationships(data, id);
+    const { months, best } = countMonths(matches, trainings);
     const mostPlayed = list => [...list].sort(by(entry => entry.played, rate)).slice(0, 3).map(entry => entry.id);
     return {
-      totals: totals(matches, trainings), ...countMonths(matches, trainings),
-      elo: matches.length >= 3 && elo.length ? {
+      totals: totals(matches, trainings), months, best: best[0].matches + best[0].trainings > 1 ? best : [],
+      elo: matches.length >= 3 && matches.some(match => match.won) && elo.length ? {
         points: [elo[0].oldElo, ...elo.map(event => event.elo)], delta: eloDelta(data, id),
         peak: Math.max(elo[0].oldElo, ...elo.map(event => event.elo))
       } : null,
@@ -214,7 +217,7 @@
     const [rare] = correct.map(tip => crowd.get(tip.match.id)).sort((a, b) => rate(a) - rate(b));
     return firstType([
       ['orakel', sum(tips, tip => tip.points) > autoPoints],
-      ['querdenker', rare && rate(rare) <= 0.25, rare?.won, rare?.played],
+      ['adlerauge', rare && rate(rare) <= 0.25, rare?.won, rare?.played],
       ['punktlandung', exact > correct.length - exact, exact, correct.length],
       ['siegerriecher', correct.length / tips.length >= 0.8, correct.length, tips.length]
     ], 'bauchgefuehl');
@@ -237,7 +240,7 @@
     const shared = new Map();
     tips.filter(tip => tip.user !== user && tip.user !== auto && mine.has(tip.match.id))
       .forEach(tip => add(shared, tip.user, 1, tip.prediction === mine.get(tip.match.id).prediction ? 1 : 0));
-    const twin = [...shared.values()].filter(entry => entry.played >= 5 && entry.won > 0).sort(by(rate, entry => entry.played))[0];
+    const twin = [...shared.values()].filter(entry => entry.played >= 5 && rate(entry) >= 0.5).sort(by(rate, entry => entry.played))[0];
     const autoTips = tips.filter(tip => tip.user === auto && mine.has(tip.match.id));
     const comparable = own.filter(tip => autoTips.some(other => other.match.id === tip.match.id));
     const autoPoints = sum(autoTips, tip => tip.points);
