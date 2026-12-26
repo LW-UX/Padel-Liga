@@ -49,15 +49,16 @@
   const lines = paths => paths.map((d, index) => `<path pathLength="1" style="--i:${index}" d="${d}"/>`).join('');
   const canvas = content => `<svg viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${content}</svg>`;
   const mesh = range(16).flatMap(index => [`M${index * 20 - 200} 0l200 200`, `M${index * 20} 0l-200 200`]);
+  const net = range(46).flatMap(index => [`M${index * 20 - 500} -100l400 400`, `M${index * 20 - 300} -100l-400 400`]);
   const court = x => `M${x} 14h76v172h-76ZM${x} 54h76M${x} 146h76M${x + 38} 54v92`;
   // beyond: dieselben Linien im Maßstab der Karte, aber über das ganze Fenster; nur auf dem Desktop sichtbar.
-  // Der Pinsel zeichnet dort auch auf der Karte die ganze Bahn, damit beide Ebenen im selben Takt laufen.
+  // Pinsel und Netz zeichnen dort auch auf der Karte die ganze Bahn, damit beide Ebenen im selben Takt laufen.
   const stroke = 'M-340 40C-300 -30 -250 60 -240 120S-170 210 -150 120S-120 -10 -80 40S-40 196 -10 158C20 120 48 196 60 150S20 96 44 74S108 96 92 44S30 34 34 8S70 -10 78 -14C94 -22 128 -10 134 40S100 150 140 168S200 90 216 50S280 20 290 90S320 190 380 150';
   const WIPES = {
     brush: { cover: canvas(lines(['M-30 0L130 24L-30 48L130 72L-30 96L130 120L-30 144L130 168L-30 192L130 216'])), trace: ['M-10 158C20 120 48 196 60 150S20 96 44 74S108 96 92 44S30 34 34 8S70-10 78-14', stroke], beyond: [stroke] },
     ball: { cover: `<div class="ball-x"><div class="ball-y">${stickerSvg('ball')}</div></div>`, trace: ['M-14 176Q6 80 26 176Q46 108 64 176Q80 132 106 176', 'M18 180h16M56 180h16M98 180h16'],
       beyond: ['M-340 60Q-290 -60 -226 176Q-170 -20 -116 176Q-64 40 -14 176Q6 80 26 176Q46 108 64 176Q80 132 106 176Q128 138 150 176Q170 148 190 176Q206 158 222 176H400', 'M-236 180h20M-126 180h20M-24 180h20M98 180h16M142 180h16M182 180h16'] },
-    net: { cover: canvas(lines(mesh)), trace: mesh, beyond: range(46).flatMap(index => [`M${index * 20 - 500} -100l400 400`, `M${index * 20 - 300} -100l-400 400`]) },
+    net: { cover: canvas(lines(mesh)) + canvas(lines(net)), trace: mesh, beyond: net },
     tiles: { cover: range(50).map(index => `<i style="--i:${(index % 5) + Math.floor(index / 5)}"></i>`).join(''), trace: ['M12 14H88V186H12Z', 'M4 100H96', 'M12 54H88M12 146H88', 'M50 54V146'], beyond: ['M4 100H-340M96 100H440', ...[-80, 104, -172, 196, -264, 288].map(court)] }
   };
   const WIPE_ORDER = ['brush', 'ball', 'net', 'tiles'];
@@ -110,18 +111,16 @@
     const hits = best.map(entry => after(first, entry));
     const mask = range(7).map(row => `rgb(0 0 0 / ${hits.includes(row - top) ? 1 : 0.28}) ${(row / 7 * 100).toFixed(3)}% ${((row + 1) / 7 * 100).toFixed(3)}%`).join(',');
     const names = best.map(entry => MONTHS[entry.month - 1]);
-    const [matches, trainings] = ['matches', 'trainings'].map(key => best.reduce((total, entry) => total + entry[key], 0));
-    const each = best[0].matches + best[0].trainings;
-    const facts = best.length > 1
-      ? `<p class="lead"><strong>je ${each}</strong> ${each === 1 ? 'Termin' : 'Termine'}</p><p class="note">${[matches && 'Partien', trainings && 'Trainings'].filter(Boolean).join(' und ')}</p>`
-      : [[matches, matches === 1 ? 'Partie' : 'Partien'], [trainings, trainings === 1 ? 'Training' : 'Trainings']].filter(([value]) => value).map(([value, label]) => `<p class="lead"><strong>${value}</strong> ${label}</p>`).join('');
+    const facts = ({ matches, trainings }) => [[matches, matches === 1 ? 'Partie' : 'Partien'], [trainings, trainings === 1 ? 'Training' : 'Trainings']]
+      .filter(([value]) => value).map(([value, label]) => `<p class="lead"><strong>${value}</strong> ${label}</p>`).join('');
+    const entries = best.map((entry, index) => `<h3 class="headline${best.length > 2 ? ' small' : ''}">${names[index]}</h3>${best.length > 1 ? `<div class="tally">${facts(entry)}</div>` : facts(entry)}`).join('');
     // Auf dem Desktop läuft der Monatsname neben der Karte weiter: lead Wörter davor, der Rest danach.
     const rows = (words, lead) => `<div class="month-rows" style="--words:${words};--lead:${lead}" aria-hidden="true">${range(3).map(index => `<p style="${at(5300 + index * 90)}"><span>${`${names[index % names.length]}&nbsp;`.repeat(words)}</span></p>`).join('')}</div>`;
     const scene = single(12, 6900, `
       <h2 class="headline beat center" style="--until:1900ms"><span class="block rise">${best.length > 1 ? `${['', '', 'Zwei', 'Drei', 'Vier'][best.length] || 'Einige'} Monate stachen heraus …` : 'Ein Monat stach heraus …'}</span></h2>
       <div class="reel beat" style="--until:5300ms;--rows:${mask}" aria-hidden="true"><div style="--to:${top - target}">${range(target + 8).map(index => `<span${hits.includes(index - target) ? ' class="hit"' : ''}>${MONTHS[index % 12]}</span>`).join('')}</div></div>
       ${rows(5, 0)}
-      <div class="ticket stamp" style="${at(5700)}"><p class="note">${best.length > 1 ? 'Aktivste Monate' : 'Aktivster Monat'}</p><h3 class="headline${monthsOf(best).length > 12 ? ' small' : ''}">${escapeHtml(monthsOf(best)).replaceAll(' &amp;', '&nbsp;&amp;')}</h3>${facts}</div>`);
+      <div class="ticket stamp" style="${at(5700)}"><p class="note">${best.length > 1 ? 'Aktivste Monate' : 'Aktivster Monat'}</p>${entries}</div>`);
     scene.panels[0].beyond = rows(14, 5);
     return scene;
   }

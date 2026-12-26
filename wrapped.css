@@ -112,6 +112,7 @@ body:has(.is-playing) { background: var(--ink); }
 .enter-brush, .enter-net, .enter-tiles { animation: appear 1ms linear var(--start) both; }
 .wipe-brush path { stroke-width: 36; animation: draw 1000ms var(--ease-in-out) var(--go) forwards; }
 .wipe-net path { stroke-width: 1.2; animation: draw 620ms var(--ease-in-out) calc(var(--go) + var(--i) * 6ms) forwards, tighten 340ms var(--ease-in-out) calc(var(--start) - 350ms) forwards; }
+.wipe-net svg + svg { display: none; }
 .wipe-tiles { display: grid; grid-template: repeat(10, 1fr) / repeat(5, 1fr); }
 .wipe-tiles i { margin: -0.5px; background: var(--fill); animation: tile 440ms var(--ease-out) calc(var(--go) + var(--i) * 40ms) both; }
 .enter-ball { animation: iris 640ms var(--ease-in-out) calc(var(--start) - 560ms) backwards; }
@@ -215,6 +216,9 @@ body:has(.is-playing) { background: var(--ink); }
 @keyframes drift { from { transform: translateX(calc((var(--lead) + 0.5) / var(--words) * -100%)); } to { transform: translateX(calc((var(--lead) + 1.6) / var(--words) * -100%)); } }
 .ticket { display: grid; gap: 1.2cqh; padding: 4cqh 11cqw; border-radius: 28px; rotate: -4deg; background: #fff; color: var(--ink); }
 .ticket strong { font: 400 1.7em / 1 var(--poster); }
+/* Mehrere Monate: Partien und Trainings stehen je Monat nebeneinander unter dessen Namen. */
+.tally { display: flex; justify-content: center; gap: 4cqw; }
+.tally + h3 { margin-top: 1.4cqh; }
 
 /* Elo-Reise */
 .chart { width: 100%; }
@@ -358,6 +362,17 @@ body:has(.is-playing) { background: var(--ink); }
   .beyond-brush path, .enter-brush .trace path { animation: draw 3600ms linear calc(var(--start) - 1250ms) forwards; }
   .enter-brush .trace path:first-child { display: none; }
   .enter-brush .trace path + path { display: inline; }
+  /* Das Netz wird in einem Zug über das ganze Fenster geknüpft. Danach zieht es sich nur auf der Karte zur Fläche zusammen,
+     und seine blassen Linien liegen dort sofort wieder an derselben Stelle. */
+  .wipe-net svg:first-child { display: none; }
+  .wipe-net svg + svg { display: block; animation: solid 340ms var(--ease-in-out) calc(var(--start) - 350ms) both; }
+  /* Schwarze Linien sind außen gelb. Deshalb knüpft die Karte sie selbst mit, alle anderen Farben kommen aus der Ebene darunter. */
+  .wipe-net.dark svg + svg { --knit: 0.45; }
+  .beyond-net path { animation: draw 620ms linear calc(var(--start) - 1150ms + var(--i) * 6ms) forwards; }
+  .wipe-net path { stroke-width: 0.9; animation: draw 620ms linear calc(var(--start) - 1150ms + var(--i) * 6ms) forwards, tighten 340ms var(--ease-in-out) calc(var(--start) - 350ms) forwards; }
+  @keyframes solid { from { opacity: var(--knit, 0); } }
+  .enter-net .trace path { stroke-dasharray: none; animation: none; }
+  .dark.enter-net .trace { opacity: 0.45; color: var(--pop); mask-image: linear-gradient(90deg, #000, transparent 22% 78%, #000), linear-gradient(#000, transparent 12% 88%, #000), linear-gradient(rgb(0 0 0 / 0.2) 0 0); }
   /* Auf Schwarz geht die Karte im Hintergrund auf: Dort trägt die Linie dieselbe Farbe wie daneben und ist nur zu den Rändern hin kräftig, damit sie nicht abbricht. */
   .dark:is(.enter-ball, .enter-brush) .trace { opacity: 1; color: var(--pop); mask-image: linear-gradient(90deg, #000, rgb(0 0 0 / 0.16) 25% 75%, #000); }
   .dark.enter-brush .trace { mask-image: linear-gradient(#000, transparent 14%), linear-gradient(90deg, #000, rgb(0 0 0 / 0.16) 25% 75%, #000); }
