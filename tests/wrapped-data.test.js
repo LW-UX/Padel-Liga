@@ -39,9 +39,21 @@ test('Es zählt das Berliner Kalenderjahr 2026', () => {
   assert.deepEqual([person(data, 'a').totals.matches, person(data, 'a').totals.trainings], [1, 0]);
 });
 
-test('Aktivster Monat zählt Trainings mit und nimmt bei Gleichstand den jüngeren', () => {
-  const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [training('training-1-1', '2026-08-01', ['a', 'b'], ['c', 'd'])]);
-  assert.equal(person(data, 'a').best.month, 8);
+test('Aktivster Monat zählt Trainings mit und nennt bei Gleichstand alle', () => {
+  const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [training('training-1-1', '2026-08-01', ['a', 'b'], ['c', 'd']), training('training-2-1', '2026-08-08', ['a', 'c'], ['e', 'd'])]);
+  assert.deepEqual(person(data, 'b').best.map(entry => entry.month), [6, 8]);
+  assert.deepEqual(person(data, 'a').best.map(entry => entry.month), [8]);
+});
+
+test('Champion zählt nur mit einem Final Four im selben Jahr', () => {
+  const data = stats([
+    match('liga', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1, { seasonId: '2026' }), match('winter', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1),
+    match('final', '2026-10-15T16:00:00+00:00', ['a', 'c'], ['b', 'd'], '6:4', 1, { seasonId: '2026', seasonLabel: 'Sommer 2026', stage: 'final-four' })
+  ]);
+  const titles = [{ player_id: 'b', season_id: 'winter-2026', kind: 'winner' }, { player_id: 'c', season_id: '2026', kind: 'final_four' }, { player_id: 'a', season_id: '2026', kind: 'winner' }];
+  assert.deepEqual(buildLeague({ stats: data, titles }).champion, { id: 'a', season: 'Sommer 2026', date: '2026-10-15', leagueWins: 1, finalWins: 1 });
+  assert.equal(buildLeague({ stats: data }).champion, null);
+  assert.deepEqual(['a', 'b', 'c'].map(playerId => buildPersonal({ stats: data, titles, playerId }).player.titles.map(title => title.kind)), [['winner'], [], ['final_four']]);
 });
 
 test('Die größten Siege werden nie mit Niederlagen aufgefüllt', () => {
@@ -59,7 +71,7 @@ test('Die größten Siege werden nie mit Niederlagen aufgefüllt', () => {
 test('Beim Abzeichen gilt die erste zutreffende Regel', () => {
   const elo = (id, own) => player(id, [['1', DAY, own, own + 150]]);
   const upset = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [], [elo('a', 700), elo('b', 700), elo('c', 900), elo('d', 900)]);
-  assert.equal(person(upset, 'a').type, 'favoritenschreck');
+  assert.deepEqual([person(upset, 'a').type, person(upset, 'a').reason], ['favoritenschreck', [28]]);
   assert.equal(person(upset, 'c').type, 'elo-rakete');
 });
 
@@ -77,13 +89,16 @@ test('Jedes Quiz hat drei verschiedene Antworten', () => {
 });
 
 test('Tippteil zählt nur eigene gewertete Tipps; ohne Tipps entfällt er', () => {
-  const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1), match('2', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)]);
+  // Partie 1 gewinnt der Favorit; bei Partie 2 steht es nach Elo 50 zu 50, das zählt nicht als richtige Prognose.
+  const elo = (id, one) => player(id, [['1', DAY, one, 800], ['2', DAY, 800, 800]]);
+  const data = stats([match('1', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1), match('2', DAY, ['a', 'b'], ['c', 'd'], '6:0, 6:0', 1)], [], [elo('a', 900), elo('b', 900), elo('c', 700), elo('d', 700)]);
   const tip = (user_id, item_id, prediction, points, is_passive = false) => ({ user_id, item_id, item_type: 'match', prediction, points, is_passive, is_tipped: !is_passive });
   const board = [{ user_id: 'u', display_name: 'U', points: 9, bonus_points: 3 }, { user_id: 'bot', is_benchmark: true, points: 2 }, { user_id: 'leer', points: 0 }];
   const overview = [tip('u', '1', '2:0', 4), tip('u', '2', null, 2, true), tip('bot', '1', '2:1', 2)];
   const { player: none, tipper } = buildPersonal({ stats: data, overview, board, userId: 'u' });
   assert.equal(none, null);
-  assert.deepEqual([tipper.scored, tipper.exact, tipper.points, tipper.type, tipper.auto.better.length], [1, 1, 6, 'orakel', 1]);
+  assert.deepEqual([tipper.scored, tipper.exact, tipper.points, tipper.type], [1, 1, 6, 'orakel']);
+  assert.deepEqual(tipper.auto, { own: 4, points: 2, forecast: { hits: 1, total: 2 } });
   assert.equal(new Set([tipper.quiz.answer, ...tipper.quiz.wrong]).size, 3);
   assert.deepEqual(buildPersonal({ stats: data, overview, board, userId: 'leer', playerId: 'x' }), { player: null, tipper: null });
 });

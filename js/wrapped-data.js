@@ -17,6 +17,7 @@
     map.set(key, entry);
   };
   const rate = entry => entry.won / entry.played;
+  const percent = chance => Math.round(chance * 100);
 
   // „7:6 (11:9), 3:6 – 2:10“: Satz-Tiebreaks in Klammern zählen nicht, nach dem Strich steht der Match-Tiebreak.
   function parseResult(result) {
@@ -48,10 +49,10 @@
       const rated = elos.flat().every(Number.isFinite);
       const chance = rated ? 1 / (1 + 10 ** ((teamElo(elos[1]) - teamElo(elos[0])) / 500)) : 0.5;
       return {
-        id: match.id, date: at.slice(0, 10), month: Number(at.slice(5, 7)), minuteOfDay: Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16)),
+        id: match.id, season: match.seasonLabel, date: at.slice(0, 10), month: Number(at.slice(5, 7)), minuteOfDay: Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16)),
         at: match.matchAt, matchday: match.matchday, seasonId: match.seasonId, result: match.result, setScore: match.sets,
         teams, sets, tiebreak, games, winner: match.winner - 1, league: match.stage === 'league', weight: match.stage === 'league' ? 1 : 0.5,
-        chances: [chance, 1 - chance],
+        rated, chances: [chance, 1 - chance],
         margin: Math.abs(games[0] - games[1])
       };
     }).sort((a, b) => a.at.localeCompare(b.at));
@@ -67,6 +68,17 @@
     return { matches, trainings: [...sessions.values()], eloEvents };
   }
 
+  // Wie oft gewann das Team, das nach der angezeigten Siegchance vorn lag? 50 zu 50 zählt nicht als Treffer.
+  function forecast({ matches }) {
+    const rated = matches.filter(match => match.rated);
+    return { hits: rated.filter(match => percent(match.chances[match.winner]) > 50).length, total: rated.length };
+  }
+
+  // Titel kommen aus den Auszeichnungen; es zählen Saisons, deren Final Four in diesem Jahr gespielt wurde.
+  const yearTitles = ({ matches }, titles) => titles.map(title => ({
+    id: title.player_id, kind: title.kind, seasonId: title.season_id, final: matches.filter(match => !match.league && match.seasonId === title.season_id)
+  })).filter(title => title.final.length);
+
   function countMinutes(matches, trainings) {
     const finals = new Map();
     matches.filter(match => !match.league).forEach(match => finals.set(match.date, (finals.get(match.date) || 0) + match.games[0] + match.games[1]));
@@ -79,7 +91,8 @@
     const months = Array.from({ length: 12 }, (_, index) => ({ month: index + 1, matches: 0, trainings: 0 }));
     matches.forEach(match => { months[match.month - 1].matches += 1; });
     trainings.forEach(training => { months[training.month - 1].trainings += 1; });
-    return { months, best: [...months].sort(by(m => m.matches + m.trainings, m => m.month))[0] };
+    const most = Math.max(...months.map(month => month.matches + month.trainings));
+    return { months, best: months.filter(month => month.matches + month.trainings === most) };
   }
 
   const totals = (matches, trainings) => ({
@@ -96,18 +109,28 @@
   const eloDelta = (data, id) => sum(data.eloEvents.get(id) || [], event => event.delta || 0);
   const averageStart = matches => sum(matches, match => match.minuteOfDay) / matches.length;
 
+  // Regeln: Typ, Bedingung, danach die Zahlen für die Begründung. Es gilt die erste zutreffende.
+  const firstType = (rules, fallback) => {
+    const [type, , ...reason] = rules.find(rule => rule[1]) || [fallback];
+    return { type, reason };
+  };
+
   function padelType(data, id) {
     const matches = ownMatches(data, id);
-    const rules = [
-      ['favoritenschreck', matches.some(match => match.won && match.chances[match.own] <= 0.45)],
-      ['elo-rakete', eloDelta(data, id) >= 100],
-      ['dampfwalze', matches.length >= 5 && sum(matches, match => match.diff) / matches.length >= 3],
-      ['nervenbuendel', matches.filter(match => match.tiebreak).length >= 2],
-      ['trainingsweltmeister', data.trainings.filter(training => training.players.has(id)).length >= 4],
-      ['frischling', matches.length < 3],
-      ['frueher-vogel', matches.length > 0 && averageStart(matches) < 630]
-    ];
-    return rules.find(rule => rule[1])?.[0] || 'kaempferherz';
+    const upset = Math.min(...matches.filter(match => match.won).map(match => match.chances[match.own]));
+    const delta = eloDelta(data, id);
+    const lead = sum(matches, match => match.diff) / matches.length;
+    const tiebreaks = matches.filter(match => match.tiebreak).length;
+    const trainings = data.trainings.filter(training => training.players.has(id)).length;
+    return firstType([
+      ['favoritenschreck', upset <= 0.45, percent(upset)],
+      ['elo-rakete', delta >= 100, Math.round(delta)],
+      ['dampfwalze', matches.length >= 5 && lead >= 3, lead],
+      ['nervenbuendel', tiebreaks >= 2, tiebreaks],
+      ['trainingsweltmeister', trainings >= 4, trainings],
+      ['frischling', matches.length < 3, matches.length],
+      ['frueher-vogel', averageStart(matches) < 630, averageStart(matches)]
+    ], 'kaempferherz');
   }
 
   function relationships(data, id) {
@@ -145,7 +168,7 @@
     return numberQuiz('games', sum(ownMatches(data, id), match => match.games[match.own]));
   }
 
-  function buildPlayer(data, id) {
+  function buildPlayer(data, id, titles) {
     const matches = ownMatches(data, id);
     const trainings = data.trainings.filter(training => training.players.has(id));
     if (!matches.length && !trainings.length) return null;
@@ -160,9 +183,10 @@
         peak: Math.max(elo[0].oldElo, ...elo.map(event => event.elo))
       } : null,
       wins: wins.slice(0, 3),
-      partners: people.partners.length, opponents: people.opponents.length,
+      colleagues: new Set([...people.partners, ...people.opponents].map(entry => entry.id)).size,
+      titles: yearTitles(data, titles).filter(title => title.id === id).map(title => ({ kind: title.kind, season: title.final[0].season })),
       topPartners: mostPlayed(people.partners), topOpponents: mostPlayed(people.opponents),
-      quiz: playerQuiz(data, id, people), type: padelType(data, id)
+      quiz: playerQuiz(data, id, people), ...padelType(data, id)
     };
   }
 
@@ -181,16 +205,19 @@
     });
     const crowd = new Map();
     tips.filter(tip => tip.user !== auto).forEach(tip => add(crowd, tip.match.id, 1, tip.correct ? 1 : 0));
-    return { tips, accounts, auto, crowd, submitted: user => own.filter(tip => tip.user_id === user).length };
+    return { tips, accounts, auto, crowd, forecast: forecast(data), submitted: user => own.filter(tip => tip.user_id === user).length };
   }
 
   function tipperType(tips, autoPoints, crowd) {
     const correct = tips.filter(tip => tip.correct);
     const exact = correct.filter(tip => tip.exact).length;
-    if (sum(tips, tip => tip.points) > autoPoints) return 'orakel';
-    if (correct.some(tip => rate(crowd.get(tip.match.id)) <= 0.25)) return 'querdenker';
-    if (exact > correct.length - exact) return 'punktlandung';
-    return correct.length / tips.length >= 0.8 ? 'siegerriecher' : 'bauchgefuehl';
+    const [rare] = correct.map(tip => crowd.get(tip.match.id)).sort((a, b) => rate(a) - rate(b));
+    return firstType([
+      ['orakel', sum(tips, tip => tip.points) > autoPoints],
+      ['querdenker', rare && rate(rare) <= 0.25, rare?.won, rare?.played],
+      ['punktlandung', exact > correct.length - exact, exact, correct.length],
+      ['siegerriecher', correct.length / tips.length >= 0.8, correct.length, tips.length]
+    ], 'bauchgefuehl');
   }
 
   function buildTipper(tipData, user, playerId) {
@@ -219,18 +246,15 @@
       points: matchPoints(accounts.get(user)), charms: [charm, ...others].slice(0, 3).map(entry => entry.id),
       quiz: wrong.length === 2 ? { kind: 'charm', answer: charm.id, wrong: wrong.map(entry => entry.id), points: charm.won } : numberQuiz('matchday', Math.max(...days.values())),
       twin: twin ? { name: accounts.get(twin.id).display_name, shared: twin.played, same: twin.won } : null,
-      auto: autoTips.length ? {
-        own: sum(comparable, tip => tip.points), points: autoPoints,
-        better: comparable.filter(tip => tip.points > autoTips.find(other => other.match.id === tip.match.id).points)
-      } : null,
-      type: tipperType(own, autoTips.length ? autoPoints : Infinity, crowd)
+      auto: autoTips.length ? { own: sum(comparable, tip => tip.points), points: autoPoints, forecast: tipData.forecast } : null,
+      ...tipperType(own, autoTips.length ? autoPoints : Infinity, crowd)
     };
   }
 
-  function buildPersonal({ stats, overview = [], board = [], playerId = null, userId = null }) {
+  function buildPersonal({ stats, overview = [], board = [], titles = [], playerId = null, userId = null }) {
     const data = prepare(stats);
     return {
-      player: playerId ? buildPlayer(data, playerId) : null,
+      player: playerId ? buildPlayer(data, playerId, titles) : null,
       tipper: userId ? buildTipper(prepareTips(data, overview, board), userId, playerId) : null
     };
   }
@@ -249,7 +273,17 @@
     return duo ? { players: duo.id.split('|'), played: duo.played, won: duo.won, diff: duo.diff || 0 } : null;
   }
 
-  function buildLeague({ stats, overview = [], board = [], companies = {} }) {
+  function buildChampion(data, titles) {
+    const title = yearTitles(data, titles).find(entry => entry.kind === 'winner');
+    if (!title) return null;
+    const wins = ownMatches(data, title.id).filter(match => match.seasonId === title.seasonId && match.won);
+    return {
+      id: title.id, season: title.final[0].season, date: title.final[0].date,
+      leagueWins: wins.filter(match => match.league).length, finalWins: wins.filter(match => !match.league).length
+    };
+  }
+
+  function buildLeague({ stats, overview = [], board = [], titles = [], companies = {} }) {
     const data = prepare(stats);
     const league = data.matches.filter(match => match.league);
     const players = [...new Set(data.matches.flatMap(match => match.teams.flat()))];
@@ -258,14 +292,11 @@
     const closest = league.filter(match => match.tiebreak)
       .sort((a, b) => Math.abs(a.tiebreak[0] - a.tiebreak[1]) - Math.abs(b.tiebreak[0] - b.tiebreak[1]) || a.margin - b.margin || b.date.localeCompare(a.date)).slice(0, 3);
 
-    const starts = players.map(id => ({ id, matches: ownMatches(data, id) })).filter(entry => entry.matches.length >= 3)
-      .map(entry => ({ id: entry.id, minute: averageStart(entry.matches) })).sort((a, b) => a.minute - b.minute);
-
     const current = new Map(players.map(id => [id, data.eloEvents.get(id)?.[0]?.oldElo]).filter(entry => Number.isFinite(entry[1])));
     const events = players.flatMap(id => (data.eloEvents.get(id) || []).map(event => ({ id, elo: event.elo, date: berlin.format(new Date(event.matchAt)).slice(0, 10) })));
     const race = [...new Set(events.map(event => event.date))].sort().map(date => {
       events.filter(event => event.date === date).forEach(event => current.set(event.id, event.elo));
-      return { date, top: [...current].map(([id, elo]) => ({ id, elo })).sort(by(entry => entry.elo)).slice(0, 8) };
+      return { date, elos: Object.fromEntries(current) };
     });
 
     const firms = new Map();
@@ -285,8 +316,9 @@
     const ranking = board.filter(account => !account.is_benchmark && tipped.has(account.user_id)).sort(by(matchPoints, account => account.exact_count));
     const benchmark = board.find(account => account.is_benchmark);
     return {
-      totals: { ...totals(data.matches, data.trainings), players: players.length }, ...countMonths(data.matches, data.trainings),
-      early: starts[0] || null, late: starts.at(-1) || null, closest, duo: buildDuo(data), race,
+      totals: totals(data.matches, data.trainings), ...countMonths(data.matches, data.trainings),
+      crew: [...new Set([...players, ...data.trainings.flatMap(training => [...training.players])])],
+      champion: buildChampion(data, titles), closest, duo: buildDuo(data), race,
       climbers: players.map(id => ({ id, delta: eloDelta(data, id) })).filter(entry => entry.delta > 0).sort(by(entry => entry.delta)).slice(0, 3),
       firms: [...firms.values()].filter(firm => firm.players).map(firm => ({ ...firm, average: firm.points / firm.players })).sort(by(firm => firm.average, firm => firm.diff)),
       tips: human.length ? {

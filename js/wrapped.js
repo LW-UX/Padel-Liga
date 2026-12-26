@@ -16,8 +16,9 @@
     state.data ||= Promise.all([
       state.client.rpc('get_public_all_time_statistics').then(fail),
       state.client.rpc('get_prediction_overview', { p_season_id: 'winter-2026' }).then(fail),
-      state.client.rpc('get_prediction_leaderboard', { p_season_id: 'winter-2026' }).then(fail)
-    ]).then(([stats, overview, board]) => ({ stats, overview, board }));
+      state.client.rpc('get_prediction_leaderboard', { p_season_id: 'winter-2026' }).then(fail),
+      state.client.from('player_achievements').select('player_id, season_id, kind').in('kind', ['winner', 'final_four']).then(fail)
+    ]).then(([stats, overview, board, titles]) => ({ stats, overview, board, titles }));
     state.data.catch(() => { state.data = null; });
     return state.data;
   }

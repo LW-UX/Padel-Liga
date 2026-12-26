@@ -10,6 +10,7 @@
   const plainName = id => players.get(id)?.name || 'Gast';
   const nameOf = id => escapeHtml(plainName(id));
   const namesOf = ids => ids.map(nameOf).join(' &amp; ');
+  const monthsOf = best => new Intl.ListFormat('de').format(best.map(({ month }) => MONTHS[month - 1])).replace(' und ', ' & ');
   const number = value => value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
   const decimal = value => value.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const at = ms => `--at:${Math.round(ms)}ms`;
@@ -38,7 +39,8 @@
 
   const STICKERS = {
     racket: '<g stroke="#fff" stroke-width="16" stroke-linejoin="round"><path d="M50 8c26 0 40 18 40 42 0 26-18 38-30 46v42H40V96C28 88 10 76 10 50 10 26 24 8 50 8z"/></g><path fill="#07080C" d="M50 8c26 0 40 18 40 42 0 26-18 38-30 46v42H40V96C28 88 10 76 10 50 10 26 24 8 50 8z"/><g fill="#d4f53a"><circle cx="34" cy="38" r="5"/><circle cx="50" cy="32" r="5"/><circle cx="66" cy="38" r="5"/><circle cx="34" cy="56" r="5"/><circle cx="50" cy="50" r="5"/><circle cx="66" cy="56" r="5"/><circle cx="50" cy="68" r="5"/></g><path fill="#FF7A45" d="M40 112h20v26H40z"/>',
-    ball: '<circle cx="50" cy="50" r="42" fill="#d4f53a" stroke="#fff" stroke-width="8"/><path d="M20 22c18 16 18 40 0 56M80 22c-18 16-18 40 0 56" fill="none" stroke="#07080C" stroke-width="5"/>'
+    ball: '<circle cx="50" cy="50" r="42" fill="#d4f53a" stroke="#fff" stroke-width="8"/><path d="M20 22c18 16 18 40 0 56M80 22c-18 16-18 40 0 56" fill="none" stroke="#07080C" stroke-width="5"/>',
+    trophy: '<g stroke="#fff" stroke-width="14" stroke-linejoin="round"><path d="M26 12h48v28c0 20-10 30-24 30S26 60 26 40z"/><path d="M44 68h12v14H44zM30 80h40v12H30z"/></g><path d="M26 22H12c0 18 6 26 18 27M74 22h14c0 18-6 26-18 27" fill="none" stroke="#fff" stroke-width="18"/><path d="M26 22H12c0 18 6 26 18 27M74 22h14c0 18-6 26-18 27" fill="none" stroke="#FFD000" stroke-width="7"/><path fill="#FFD000" d="M26 12h48v28c0 20-10 30-24 30S26 60 26 40z"/><path fill="#C97B2E" d="M44 68h12v14H44zM30 80h40v12H30z"/>'
   };
   const stickerSvg = name => `<svg viewBox="0 0 100 ${name === 'racket' ? 146 : 100}">${STICKERS[name]}</svg>`;
   const sticker = (name, style) => `<span class="sticker" aria-hidden="true" style="${style}">${stickerSvg(name)}</span>`;
@@ -99,20 +101,29 @@
       <div class="facts">${facts.map(([value, label], index) => `<p class="note rise" style="${at(4500 + index * 160)}"><strong>${value}</strong>${label}</p>`).join('')}</div>`);
   }
 
-  function month(best, question, extraPanel) {
-    const target = 24 + best.month - 1;
-    const name = MONTHS[best.month - 1];
-    const facts = [[best.matches, best.matches === 1 ? 'Partie' : 'Partien'], [best.trainings, best.trainings === 1 ? 'Training' : 'Trainings']].filter(([value]) => value);
+  // Bei Gleichstand sind alle Monate hervorgehoben. Die Walze zeigt sieben Zeilen und hält so, dass der Block mittig steht.
+  function month(best) {
+    const after = (from, { month }) => (month - from.month + 12) % 12;
+    const [first, span] = best.map(entry => [entry, Math.max(...best.map(other => after(entry, other)))]).sort((one, two) => one[1] - two[1])[0];
+    const top = Math.max(0, 3 - Math.floor(span / 2));
+    const target = 24 + first.month - 1;
+    const hits = best.map(entry => after(first, entry));
+    const mask = range(7).map(row => `rgb(0 0 0 / ${hits.includes(row - top) ? 1 : 0.28}) ${(row / 7 * 100).toFixed(3)}% ${((row + 1) / 7 * 100).toFixed(3)}%`).join(',');
+    const names = best.map(entry => MONTHS[entry.month - 1]);
+    const [matches, trainings] = ['matches', 'trainings'].map(key => best.reduce((total, entry) => total + entry[key], 0));
+    const each = best[0].matches + best[0].trainings;
+    const facts = best.length > 1
+      ? `<p class="lead"><strong>je ${each}</strong> ${each === 1 ? 'Termin' : 'Termine'}</p><p class="note">${[matches && 'Partien', trainings && 'Trainings'].filter(Boolean).join(' und ')}</p>`
+      : [[matches, matches === 1 ? 'Partie' : 'Partien'], [trainings, trainings === 1 ? 'Training' : 'Trainings']].filter(([value]) => value).map(([value, label]) => `<p class="lead"><strong>${value}</strong> ${label}</p>`).join('');
     // Auf dem Desktop läuft der Monatsname neben der Karte weiter: lead Wörter davor, der Rest danach.
-    const rows = (words, lead) => `<div class="month-rows" style="--words:${words};--lead:${lead}" aria-hidden="true">${range(3).map(index => `<p style="${at(5300 + index * 90)}"><span>${`${name}&nbsp;`.repeat(words)}</span></p>`).join('')}</div>`;
+    const rows = (words, lead) => `<div class="month-rows" style="--words:${words};--lead:${lead}" aria-hidden="true">${range(3).map(index => `<p style="${at(5300 + index * 90)}"><span>${`${names[index % names.length]}&nbsp;`.repeat(words)}</span></p>`).join('')}</div>`;
     const scene = single(12, 6900, `
-      <h2 class="headline beat center" style="--until:1900ms"><span class="block rise">${question}</span></h2>
-      <div class="reel beat" style="--until:5300ms" aria-hidden="true"><div style="--to:${3 - target}">${range(target + 5).map(index => `<span${index === target ? ' class="hit"' : ''}>${MONTHS[index % 12]}</span>`).join('')}</div></div>
+      <h2 class="headline beat center" style="--until:1900ms"><span class="block rise">${best.length > 1 ? `${['', '', 'Zwei', 'Drei', 'Vier'][best.length] || 'Einige'} Monate stachen heraus …` : 'Ein Monat stach heraus …'}</span></h2>
+      <div class="reel beat" style="--until:5300ms;--rows:${mask}" aria-hidden="true"><div style="--to:${top - target}">${range(target + 8).map(index => `<span${hits.includes(index - target) ? ' class="hit"' : ''}>${MONTHS[index % 12]}</span>`).join('')}</div></div>
       ${rows(5, 0)}
-      <div class="ticket stamp" style="${at(5700)}"><p class="note">Aktivster Monat</p><h3 class="headline">${name}</h3>${facts.map(([value, label]) => `<p class="lead"><strong>${value}</strong> ${label}</p>`).join('')}</div>`);
+      <div class="ticket stamp" style="${at(5700)}"><p class="note">${best.length > 1 ? 'Aktivste Monate' : 'Aktivster Monat'}</p><h3 class="headline${monthsOf(best).length > 12 ? ' small' : ''}">${escapeHtml(monthsOf(best)).replaceAll(' &amp;', '&nbsp;&amp;')}</h3>${facts}</div>`);
     scene.panels[0].beyond = rows(14, 5);
-    if (!extraPanel) return scene;
-    return { seconds: 20, stops: [...scene.stops, 11500 + COVER + 1500], panels: [...scene.panels, { at: 11500, html: extraPanel }] };
+    return scene;
   }
 
   const STEP = 4000;
@@ -154,15 +165,41 @@
   const typeName = type => { const [first, second] = ICONS[type]; return /^(Das|Früher)$/.test(first) ? `${first} ${second}`.replace('Das ', '') : first === 'Elo' ? 'Elo-Rakete' : first + second; };
   const shield = (icon, border, fill) => `<svg viewBox="0 0 100 126" aria-hidden="true"><path d="M50 4 92 16v76L50 122 8 92V16z" fill="${fill}" stroke="${border}" stroke-width="6" stroke-linejoin="round"/>${icon}</svg>`;
 
+  // Der belegbare Grund unter dem Spruch. Beim Orakel ist es der Vergleich selbst, Kämpferherz und Bauchgefühl haben keinen.
+  const REASONS = {
+    'favoritenschreck': chance => `Sieg bei nur ${chance}&nbsp;% Siegchance`,
+    'elo-rakete': delta => `+${delta} Elo im Jahr 2026`,
+    'dampfwalze': lead => `Im Schnitt ${decimal(lead)} Spiele Vorsprung`,
+    'nervenbuendel': count => `${count} Partien im Match-Tiebreak`,
+    'trainingsweltmeister': count => `${count} Trainings im Jahr 2026`,
+    'frischling': count => count ? `${count} ${count === 1 ? 'Partie' : 'Partien'} im ersten Jahr` : '',
+    'frueher-vogel': minute => `Ø-Beginn ${formatTime(minute)}`,
+    'querdenker': (right, all) => `Richtiger Sieger mit nur ${right} von ${all} Tipps`,
+    'punktlandung': (exact, correct) => `${exact} von ${correct} richtigen Tipps ganz exakt`,
+    'siegerriecher': (correct, all) => `${correct} von ${all} Siegern richtig getippt`
+  };
+
   const REVEAL = 2700;
-  function badge(type, question) {
+  function badge({ type, reason }, question, auto) {
     const [first, second, text, icon] = ICONS[type];
-    return single(11, REVEAL + 1900, `
-      <div class="badge"><div style="${at(REVEAL)}">${shield('<text x="50" y="84" text-anchor="middle" font-family="Bebas Neue" font-size="62" fill="#7E828B">?</text>', '#343C4E', '#131620')}${shield(icon, 'var(--pop)', '#1A1F2C')}</div></div>
+    const proof = REASONS[type]?.(...reason);
+    return single(auto ? 15 : 11, REVEAL + (auto ? 4300 : 2100), `
+      <div class="badge${auto ? ' compact' : ''}"><div style="${at(REVEAL)}">${shield('<text x="50" y="84" text-anchor="middle" font-family="Bebas Neue" font-size="62" fill="#7E828B">?</text>', '#343C4E', '#131620')}${shield(icon, 'var(--pop)', '#1A1F2C')}</div></div>
       <div class="swap"><h2 class="headline small beat" style="--until:${REVEAL}ms"><span class="block rise" style="${at(250)}">${question}</span></h2>
         <div class="stack"><p class="lead rise" style="${at(REVEAL + 500)}">Dein Abzeichen</p>
           <h2 class="headline"><span class="block stamp" style="${at(REVEAL + 700)}">${first}</span><span class="block stamp pop" style="--tilt:6deg;${at(REVEAL + 900)}">${second}</span></h2>
-          <p class="lead rise" style="${at(REVEAL + 1300)}">${text}</p></div></div>`);
+          <p class="lead rise" style="${at(REVEAL + 1300)}">${text}</p>
+          ${proof ? `<p class="proof rise" style="${at(REVEAL + 1500)}">${proof}</p>` : ''}${auto ? duel(auto) : ''}</div></div>`);
+  }
+
+  // Der Vergleich mit dem Auto-Tipp zeigt zugleich, wie oft das Elo dahinter richtig lag.
+  function duel({ own, points, forecast }) {
+    const most = Math.max(own, points, 1);
+    return `<div class="duel">
+      <p class="note rise" style="${at(REVEAL + 1900)}">Punkte aus deinen eigenen Tipps</p>
+      ${[['Du', own, 'mine'], ['Auto-Tipp', points, '']].map(([label, value, name], index) => `<div class="rise ${name}" style="${at(REVEAL + 2000 + index * 200)}"><i style="--share:${(value / most).toFixed(3)};${at(REVEAL + 2100 + index * 200)}"></i><span class="lead">${label}</span><b>${value}</b></div>`).join('')}
+      <p class="lead rise" style="${at(REVEAL + 3000)}">Der Auto-Tipp folgt dem Elo. Das lag richtig in</p>
+      <p class="proof stamp" style="--tilt:0deg;${at(REVEAL + 3500)}">${forecast.hits} von ${forecast.total} Partien</p></div>`;
   }
 
   const QUESTIONS = {
@@ -184,13 +221,14 @@
   }
 
   // --- Persönlich
-  function greeting(profile) {
+  function greeting(profile, titles = []) {
     const first = (players.get(profile.player_id)?.name || profile.display_name || '').split(' ')[0];
     return single(7.5, 2000, `
       ${sticker('racket', `--turn:-18deg;--size:24cqw;--out:19cqw;top:12cqh;right:5cqw;${at(1100)}`)}${sticker('ball', `--turn:12deg;--size:19cqw;--out:-17cqw;bottom:13cqh;left:6cqw;${at(1300)}`)}
       <div class="rise">${portrait(profile.player_id, '🎟️')}</div>
       <p class="lead rise" style="${at(350)}">Hey ${escapeHtml(first)},</p>
       <h1 class="headline rise" style="${at(550)}">was für ein Padel-Jahr</h1>
+      ${titles.map(({ kind, season }) => `<p class="proof rise" style="${at(1000)}">${kind === 'winner' ? 'Champion' : 'Final Four'} ${escapeHtml(season)}</p>`).join('')}
       <p class="note foot rise" style="${at(1500)}">Alles aus dem Jahr 2026</p>`);
   }
 
@@ -220,16 +258,17 @@
     }));
   }
 
-  function people(partners, opponents) {
-    const ring = (count, radius, start, name) => range(count).map(index => {
-      const angle = 2 * Math.PI * index / count + radius;
+  function colleagues(count) {
+    const spokes = range(count).map(index => {
+      const [angle, radius] = [2 * Math.PI * index / count - Math.PI / 2, index % 2 ? 58 : 90];
       const [x, y] = [100 + Math.cos(angle) * radius, 100 + Math.sin(angle) * radius].map(value => value.toFixed(1));
-      return `<path pathLength="1" d="M100 100L${x} ${y}" style="${at(start + index * 90)}"/><circle class="${name}" cx="${x}" cy="${y}" r="6" style="${at(start + index * 90 + 250)}"/>`;
+      return `<path pathLength="1" d="M100 100L${x} ${y}" style="${at(200 + index * 90)}"/><circle cx="${x}" cy="${y}" r="6.5" style="${at(450 + index * 90)}"/>`;
     }).join('');
-    return single(9.5, 4300, `
-      <div class="network"><svg viewBox="0 0 200 200" aria-hidden="true">${ring(opponents, 88, 1700, 'far')}${ring(partners, 50, 200, 'near')}<circle class="self" cx="100" cy="100" r="12"/></svg></div>
-      <div class="pair"><p class="lead"><span class="huge mid-size pop">${roll(partners, 200, 1500)}</span><span class="block rise" style="${at(1500)}">verschiedene Partner</span></p>
-        <p class="lead"><span class="huge mid-size">${roll(opponents, 1700, 1700)}</span><span class="block rise" style="${at(3300)}">verschiedene Gegner</span></p></div>`);
+    return single(9, 3400, `
+      <div class="network"><svg viewBox="0 0 200 200" aria-hidden="true">${spokes}<circle class="self" cx="100" cy="100" r="13"/></svg></div>
+      <h2 class="huge mid-size pop">${roll(count, 200, 2200)}</h2>
+      <p class="headline small rise" style="${at(2400)}">Kollegen</p>
+      <p class="lead rise" style="${at(2700)}">standen 2026 mit dir auf dem Court</p>`);
   }
 
   function tipSlip(tipper) {
@@ -247,35 +286,27 @@
     <h2 class="headline stamp pop" style="${at(3000)}">${escapeHtml(name)}</h2>
     <p class="lead rise" style="${at(3500)}">${same} von ${shared} gemeinsamen Tipps waren genau gleich.</p>`);
 
-  function versusAuto({ own, points, better }) {
-    const most = Math.max(own, points, 1);
-    const [headline, text] = own > points ? ['Mensch schlägt Maschine', 'Der Auto-Tipp rechnet. Du weißt es einfach.']
-      : own === points ? ['Gleichstand', 'Du tippst wie ein Computer. Das ist ein Kompliment.']
-        : ['Die Maschine hatte Glück', better.length ? `Aber hier lagst du besser: ${better.slice(0, 2).map(tip => namesOf(tip.match.teams[tip.match.winner])).join(' und ')}` : 'Nächstes Jahr drehst du das um.'];
-    return single(10, 4300, `
-      <div class="rise"><p class="lead">Du gegen den Auto-Tipp</p><p class="note">Punkte aus deinen selbst getippten Partien</p></div>
-      <div class="columns two">${[['Du', own, 'mine'], ['Auto-Tipp', points, '']].map(([label, value, name]) => `<div><span class="headline">${roll(value, 500, 2400)}</span><i class="${name}" style="--share:${(value / most).toFixed(3)};${at(500)}"></i><span class="lead">${label}</span></div>`).join('')}</div>
-      <h2 class="headline small rise" style="${at(3200)}">${headline}</h2><p class="lead rise" style="${at(3500)}">${text}</p>`);
-  }
-
   function personalScenes(profile, { player, tipper }) {
     return finish([
-      greeting(profile),
+      greeting(profile, player?.titles),
       ...(player ? [
-        minutes(player.totals, 'Du standest 2026 rund'), month(player.best, 'Ein Monat stach heraus …'), player.elo && eloJourney(player.elo),
-        player.wins.length && topWins(player.wins, profile.player_id), people(player.partners, player.opponents), quizScene(player.quiz),
-        badge(player.type, 'Welcher <span class="nowrap">Padel-Typ</span> bist du?')
+        minutes(player.totals, 'Du standest 2026 rund'), month(player.best), player.elo && eloJourney(player.elo),
+        player.wins.length && topWins(player.wins, profile.player_id), colleagues(player.colleagues), quizScene(player.quiz),
+        badge(player, 'Welcher <span class="nowrap">Padel-Typ</span> bist du?')
       ] : []),
       ...(tipper ? [
         tipSlip(tipper), quizScene(tipper.quiz), tipper.twin && twin(tipper.twin),
-        tipper.auto && versusAuto(tipper.auto), badge(tipper.type, 'Welcher <span class="nowrap">Tipper-Typ</span> bist du?')
+        badge(tipper, 'Welcher <span class="nowrap">Tipper-Typ</span> bist du?', tipper.auto)
       ] : []),
       endScene('Danke für dein Padel-Jahr', personalCard(profile, player, tipper))
     ]);
   }
 
   // --- Liga
-  const earlyLate = (early, late) => `<div class="sides">${[['Früher Vogel', early], ['Langschläfer', late]].map(([label, entry], index) => `<div class="rise" style="${at(150 + index * 500)}">${portrait(entry.id)}<h2 class="headline small">${label}</h2><p class="lead">${nameOf(entry.id)}</p><p class="note">Ø-Beginn ${formatTime(entry.minute)}</p></div>`).join('')}</div>`;
+  const everyone = crew => single(9.5, 2600 + crew.length * 60, `
+    <h2 class="huge mid-size pop">${roll(crew.length, 100, 1800)}</h2>
+    <p class="headline small rise" style="${at(1900)}">Kollegen haben mitgespielt</p>
+    <div class="crew" aria-hidden="true">${crew.map((id, index) => `<span class="stamp" style="${at(2100 + index * 60)}">${portrait(id)}</span>`).join('')}</div>`);
 
   const closest = matches => countdown(matches.length === 1 ? 'Die knappste Partie' : 'Die knappsten Partien', matches.map(match => {
     const winners = match.teams[match.winner];
@@ -291,33 +322,52 @@
     <h2 class="headline"><span class="block stamp" style="${at(1200)}">${nameOf(pair[0])}</span><span class="block stamp pop" style="--tilt:6deg;${at(1450)}">${nameOf(pair[1])}</span></h2>
     <p class="lead rise" style="${at(2100)}">${number(won)} ${won === 1 ? 'Sieg' : 'Siege'} aus ${number(played)} gemeinsamen Partien</p>`);
 
+  // Das Elo-Rennen läuft in 101 Schritten: Die Werte gleiten ohne Halt von Spieltag zu Spieltag. Der Platz ergibt sich aus diesen
+  // Werten, so tauschen zwei Zeilen genau dann, wenn eine die andere überholt.
+  const RACE = 10000;
+  const TICK = RACE / 100;
+  const GLIDE = 3200;
+  const SWAP = 500;
+  // changes: [Beginn, Differenz]; überlappende Wechsel addieren sich und bremsen gemeinsam ab.
+  const ease = (first, changes, width) => range(101).map(tick => changes.reduce((total, [begin, step]) => {
+    const progress = Math.min(1, Math.max(0, (tick * TICK - begin) / width));
+    return total + step * progress * progress * (3 - 2 * progress);
+  }, first));
+  const differences = (values, begin) => values.slice(1).map((value, index) => [begin(index), value - values[index]]).filter(([, step]) => step);
+  const keyframes = (name, steps) => `@keyframes ${name}{${steps.map((css, tick) => css === steps[tick - 1] && css === steps[tick + 1] ? '' : `${tick}%{${css}}`).join('')}}`;
+
   // Jede Person erhält eigene Keyframes für Platz, Balken und Wert; so pausiert das Rennen mit der Story.
   function race(frames) {
-    const all = [...new Set(frames.flatMap(frame => frame.top.map(entry => entry.id)))];
-    const max = Math.max(...frames.flatMap(frame => frame.top.map(entry => entry.elo)));
-    const percent = index => (index / Math.max(1, frames.length - 1) * 100).toFixed(2);
-    const styles = all.map((id, row) => {
-      let elo = frames.find(frame => frame.top.some(entry => entry.id === id)).top.find(entry => entry.id === id).elo;
-      const steps = frames.map((frame, index) => {
-        const rank = frame.top.findIndex(entry => entry.id === id);
-        if (rank >= 0) elo = frame.top[rank].elo;
-        return { at: percent(index), rank: rank < 0 ? 8 : rank, elo };
-      });
-      const frame = (name, css) => `@keyframes ${name}${row}{${steps.map(step => `${step.at}%{${css(step)}}`).join('')}}`;
-      // Platzwechsel laufen nur im letzten Drittel eines Abschnitts, damit die Zeilen dazwischen lesbar stehen.
-      const place = step => `transform:translateY(${step.rank * 100}%);opacity:${step.rank > 7 ? 0 : 1}`;
-      const rows = steps.map((step, index) => `${index ? `${(step.at - (step.at - steps[index - 1].at) / 3).toFixed(2)}%{${place(steps[index - 1])}}` : ''}${step.at}%{${place(step)}}`).join('');
-      return `@keyframes race-row${row}{${rows}}`
-        + frame('race-bar', step => `transform:scaleX(${((step.elo - 500) / (max - 500)).toFixed(3)})`) + frame('race-value', step => `--n:${Math.round(step.elo)}`);
+    const day = index => index / Math.max(1, frames.length - 2) * (RACE - SWAP - GLIDE);
+    const runs = Object.keys(frames[0].elos).map(id => {
+      const values = frames.map(frame => frame.elos[id]);
+      return { id, elos: ease(values[0], differences(values, day), GLIDE) };
+    });
+    const orders = range(101).map(tick => [...runs].sort((one, two) => two.elos[tick] - one.elos[tick]));
+    const all = runs.filter(run => orders.some(order => order.indexOf(run) < 8));
+    const max = Math.max(...all.flatMap(run => run.elos));
+    const styles = all.map((run, row) => {
+      const ranks = orders.map(order => Math.min(8, order.indexOf(run)));
+      return keyframes(`race-row${row}`, ease(ranks[0], differences(ranks, tick => tick * TICK), SWAP).map(rank => `transform:translateY(${(rank * 100).toFixed(1)}%);opacity:${Math.min(1, Math.max(0, 8 - rank)).toFixed(2)}`))
+        + keyframes(`race-bar${row}`, run.elos.map(elo => `transform:scaleX(${((elo - 500) / (max - 500)).toFixed(4)})`))
+        + keyframes(`race-value${row}`, run.elos.map(elo => `--n:${Math.round(elo)}`));
     }).join('');
     const labels = [...new Set(frames.map(frame => frame.date.slice(5, 7)))];
-    const month = `@keyframes race-month{${frames.map((frame, index) => `${percent(index)}%{transform:translateY(${-100 * labels.indexOf(frame.date.slice(5, 7)) / labels.length}%)}`).join('')}}`;
-    const winner = frames.at(-1).top[0];
+    const months = frames.map(frame => labels.indexOf(frame.date.slice(5, 7)));
+    const month = keyframes('race-month', ease(months[0], differences(months, index => day(index) + (GLIDE - SWAP) / 2), SWAP).map(index => `transform:translateY(${(-100 * index / labels.length).toFixed(2)}%)`));
+    const winner = orders[100][0];
     return single(16, 12600, `<style>${styles}${month}</style>
       <div class="race-head rise"><h2 class="headline small">Das Elo-Rennen</h2><p class="headline small pop race-month" aria-hidden="true"><span>${labels.map(label => `<i>${MONTHS[Number(label) - 1]}</i>`).join('')}</span></p></div>
-      <div class="race" aria-hidden="true">${all.map((id, row) => `<div style="animation-name:race-row${row}"><i style="animation-name:race-bar${row}"></i>${portrait(id)}<span class="note">${nameOf(id)}</span><b style="--value:race-value${row}"></b></div>`).join('')}</div>
-      <p class="lead rise" style="${at(11600)}">${nameOf(winner.id)} geht mit ${Math.round(winner.elo)} Elo als Nummer 1 aus dem Jahr.</p>`);
+      <div class="race" aria-hidden="true">${all.map(({ id }, row) => `<div style="animation-name:race-row${row}"><i style="animation-name:race-bar${row}"></i>${portrait(id)}<span class="note">${nameOf(id)}</span><b style="--value:race-value${row}"></b></div>`).join('')}</div>
+      <p class="lead rise" style="${at(11600)}">${nameOf(winner.id)} geht mit ${Math.round(winner.elos[100])} Elo als Nummer 1 aus dem Jahr.</p>`);
   }
+
+  const champion = ({ id, season, date, leagueWins, finalWins }) => single(10.5, 3600, `
+    <p class="lead rise">Unser Champion ${escapeHtml(season)}</p>
+    <div class="winner stamp" style="--tilt:0deg;${at(400)}">${portrait(id)}${sticker('trophy', `--turn:12deg;--size:22cqw;right:-9cqw;bottom:-2cqh;${at(1700)}`)}</div>
+    <h2 class="headline stamp pop" style="${at(1100)}">${nameOf(id)}</h2>
+    <p class="lead rise" style="${at(2200)}">Sieger des Final&nbsp;Four am ${formatDate(date).replace(' ', '&nbsp;')}</p>
+    <div class="facts">${[[leagueWins, leagueWins === 1 ? 'Sieg in der Ligaphase' : 'Siege in der Ligaphase'], [finalWins, finalWins === 1 ? 'Sieg im Final Four' : 'Siege im Final Four']].map(([value, label], index) => `<p class="note rise" style="${at(2600 + index * 160)}"><strong>${value}</strong>${label}</p>`).join('')}</div>`);
 
   const climbers = list => countdown('Aufsteiger des Jahres', list.map(({ id, delta }) => ({ faces: [id], result: `<span class="score"><span>+${Math.round(delta)}</span></span>`, date: 'Elo in 2026', text: nameOf(id), short: nameOf(id) })));
 
@@ -361,9 +411,9 @@
   function leagueScenes(league) {
     return finish([
       minutes(league.totals, 'Die Liga stand 2026 rund'),
-      month(league.best, 'Ein Monat stach heraus …', league.early && league.late && league.early.id !== league.late.id ? earlyLate(league.early, league.late) : ''),
+      everyone(league.crew), month(league.best),
       league.closest.length && closest(league.closest), league.duo && duo(league.duo), league.race.length && race(league.race),
-      league.climbers.length && climbers(league.climbers), league.firms.length > 1 && firms(league.firms),
+      league.climbers.length && climbers(league.climbers), league.firms.length > 1 && firms(league.firms), league.champion && champion(league.champion),
       ...(league.tips ? [tipYear(league.tips), league.tips.surprise && surprise(league.tips.surprise), league.tips.podium.length && podium(league.tips)] : []),
       endScene('Danke für dieses Padel-Jahr', leagueCard(league))
     ]);
@@ -376,6 +426,7 @@
     <div class="designs rise" role="group" aria-label="Design der Karte" style="${at(750)}"><div>${window.PadelBrandingPreview.brandings.map(({ name, label, colors }) => `<button type="button" data-action="design" data-design="${name}" aria-label="${label}"><canvas width="144" height="255" style="background:${colors.bg}"></canvas></button>`).join('')}</div><p class="note" role="status"></p></div>
     <div class="card-actions rise" style="${at(900)}"><button type="button" class="button" data-action="share" disabled>Als Bild teilen</button><button type="button" class="button ghost" data-action="again">Zur Auswahl</button></div>`, { card });
 
+  const monthStat = best => [best.length > 1 ? 'Aktivste Monate' : 'Aktivster Monat', monthsOf(best)];
   function personalCard(profile, player, tipper) {
     const stats = [];
     const columns = [];
@@ -390,13 +441,13 @@
       if (columns.length < 2) columns.push({ title: 'Glücksbringer', items: tipper.charms.map(plainName) });
       if (columns.length < 2) columns.push({ title: 'Tippbilanz', items: [`${tipper.scored} ${tipper.scored === 1 ? 'Wertung' : 'Wertungen'}`, `${tipper.correct} ${tipper.correct === 1 ? 'richtiger' : 'richtige'} Sieger`, `${tipper.exact} ${tipper.exact === 1 ? 'exakter' : 'exakte'} Treffer`], plain: true });
       stats.push(['Tipppunkte', String(tipper.points)], ['Tipper-Typ', typeName(tipper.type)]);
-    } else if (player) stats.push(['Partien', String(player.totals.matches)], ['Aktivster Monat', MONTHS[player.best.month - 1]]);
+    } else if (player) stats.push(['Partien', String(player.totals.matches)], monthStat(player.best));
     return { name: plainName(profile.player_id) === 'Gast' ? profile.display_name : plainName(profile.player_id), faces: profile.player_id ? [profile.player_id] : [], columns: columns.filter(column => column.items.length), stats };
   }
   const leagueCard = league => ({
     name: 'Die Liga', faces: league.duo?.players || [],
     columns: [{ title: 'Aufsteiger', items: league.climbers.map(entry => plainName(entry.id)) }, ...(league.tips ? [{ title: 'Top-Tipper', items: league.tips.podium.map(entry => entry.name) }] : [])],
-    stats: [['Minuten auf dem Court', String(league.totals.minutes)], ['Partien', String(league.totals.matches)], ...(league.duo ? [['Duo des Jahres', league.duo.players.map(id => plainName(id).split(' ')[0]).join(' & ')]] : []), ['Aktivster Monat', MONTHS[league.best.month - 1]]]
+    stats: [['Minuten auf dem Court', String(league.totals.minutes)], ['Partien', String(league.totals.matches)], ...(league.duo ? [['Duo des Jahres', league.duo.players.map(id => plainName(id).split(' ')[0]).join(' & ')]] : []), monthStat(league.best)]
   });
 
   window.PadelWrappedScenes = Object.freeze({ COVER, leagueScenes, personalScenes });
