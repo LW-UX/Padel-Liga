@@ -224,15 +224,16 @@
     }
     .training-message { margin: 0; }
     .training-message:empty { display: none; }
+    /* Name und E-Mail stehen eng untereinander, die Aktionen mittig rechts daneben. */
     .account-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 20px;
     }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-    .account-header > h3 { overflow-wrap: anywhere; }
+    .account-header > h3 { margin: 0; overflow-wrap: anywhere; }
+    .account-header > .auth-account-email { grid-column: 1; overflow-wrap: anywhere; text-wrap: wrap; }
+    .account-header > .account-header-actions { grid-area: 1 / 2 / span 2; }
     .account-section-nav,
     .account-sidebar-actions,
     .account-title-heading { display: none; }
@@ -575,20 +576,28 @@
     .account-settings-message:empty { display: none; }
     .account-settings-actions { display: flex; align-items: center; gap: 8px; }
     .account-settings-footer { justify-content: center; flex-wrap: wrap; }
-    /* Ladebalken im Ausloggen-Button: läuft hinter der Beschriftung von links nach rechts. */
-    [data-auth-logout].is-logging-out { position: relative; isolation: isolate; }
-    [data-auth-logout].is-logging-out::after {
+    /* Ladebalken im Ausloggen-Button: läuft beim Gedrückthalten hinter der Beschriftung von links nach rechts und beim Loslassen zurück.
+       Das erste Drittel füllt sich sofort, damit schon ein kurzes Tippen den Countdown zeigt. */
+    [data-auth-logout] {
+      position: relative;
+      isolation: isolate;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    [data-auth-logout]::after {
       content: '';
       position: absolute;
       inset: 0;
       z-index: -1;
       border-radius: inherit;
       background: color-mix(in srgb, var(--accent) 35%, transparent);
-      animation: logout-progress var(--logout-delay) linear both;
+      clip-path: inset(0 100% 0 0);
+      transition: clip-path 300ms ease-out;
     }
-    @keyframes logout-progress {
-      from { clip-path: inset(0 100% 0 0); }
-      to { clip-path: inset(0); }
+    [data-auth-logout].is-holding::after {
+      clip-path: inset(0);
+      transition: clip-path var(--logout-hold) linear(0, 0.35 10%, 1);
     }
     .account-profile-image-preview {
       display: grid;

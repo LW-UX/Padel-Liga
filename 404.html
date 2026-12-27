@@ -34,12 +34,15 @@
         var brandings = ['og-design', 'hanako-leben', 'centre-court', 'envidual', 'hanako', 'headsquare'];
         var name = window.localStorage.getItem('padel-branding-preview');
         var randomMode = window.localStorage.getItem('padel-branding-mode') === 'random';
+        var pool = (window.localStorage.getItem('padel-branding-pool') || '').split(',')
+          .filter(function (branding) { return brandings.includes(branding); });
+        if (!pool.length) pool = brandings;
         var navigation = window.performance && window.performance.getEntriesByType
           ? window.performance.getEntriesByType('navigation')[0]
           : null;
-        if (randomMode && (navigation && navigation.type === 'reload' || !brandings.includes(name))) {
-          var choices = brandings.filter(function (branding) { return branding !== name; });
-          name = choices[Math.floor(Math.random() * choices.length)];
+        if (randomMode && (navigation && navigation.type === 'reload' || !pool.includes(name))) {
+          var choices = pool.filter(function (branding) { return branding !== name; });
+          name = choices[Math.floor(Math.random() * choices.length)] || name;
           window.localStorage.setItem('padel-branding-preview', name);
         }
         var link = document.querySelector('link[rel="stylesheet"][href*="branding/"]');

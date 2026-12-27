@@ -5,6 +5,7 @@
 (function () {
   var STORAGE_KEY = 'padel-branding-preview';
   var MODE_KEY = 'padel-branding-mode';
+  var POOL_KEY = 'padel-branding-pool';
   var BRANDINGS = [
     {
       name: 'og-design',
@@ -66,21 +67,38 @@
     try { return window.localStorage.getItem(MODE_KEY) === 'random'; } catch (error) { return false; }
   }
 
+  // Ohne gespeicherte Teilauswahl wechselt der Random-Modus zwischen allen Designs, auch künftigen.
+  function readPool() {
+    var stored = '';
+    try { stored = window.localStorage.getItem(POOL_KEY) || ''; } catch (error) { /* Dann gelten alle Designs. */ }
+    var pool = stored.split(',').filter(isKnown);
+    return pool.length ? pool : allNames();
+  }
+
   function writeRandomMode(name) {
     try {
       // Im Random-Modus wird auch das veröffentlichte Design gespeichert, damit es beim Navigieren erhalten bleibt.
       window.localStorage.setItem(STORAGE_KEY, name);
+      if (selection.length === BRANDINGS.length) window.localStorage.removeItem(POOL_KEY);
+      else window.localStorage.setItem(POOL_KEY, selection.join(','));
       window.localStorage.setItem(MODE_KEY, 'random');
     } catch (error) { /* Ohne Speicher gilt der Modus nur bis zum Neuladen. */ }
   }
 
   function clearRandomMode() {
-    try { window.localStorage.removeItem(MODE_KEY); } catch (error) { /* Der lokale Zustand gilt trotzdem. */ }
+    try {
+      window.localStorage.removeItem(MODE_KEY);
+      window.localStorage.removeItem(POOL_KEY);
+    } catch (error) { /* Der lokale Zustand gilt trotzdem. */ }
+  }
+
+  function allNames() {
+    return BRANDINGS.map(function (branding) { return branding.name; });
   }
 
   function pickDifferent(name) {
-    var choices = BRANDINGS.filter(function (branding) { return branding.name !== name; });
-    return choices[Math.floor(Math.random() * choices.length)].name;
+    var choices = selection.filter(function (choice) { return choice !== name; });
+    return choices[Math.floor(Math.random() * choices.length)];
   }
 
   function apply(name) {
@@ -108,14 +126,18 @@
 
   // Andere Tabs und die eingebettete Detailansicht der Tippseite folgen der Auswahl ohne Neuladen.
   window.addEventListener('storage', function (event) {
-    if (event.key !== STORAGE_KEY && event.key !== MODE_KEY && event.key !== null) return;
-    randomMode = readRandomMode();
-    current = readCurrent();
+    if (event.key !== STORAGE_KEY && event.key !== MODE_KEY && event.key !== POOL_KEY && event.key !== null) return;
+    readState();
     apply(current);
   });
 
-  var current = readCurrent();
-  var randomMode = readRandomMode();
+  var current, randomMode, selection;
+  function readState() {
+    current = readCurrent();
+    randomMode = readRandomMode();
+    selection = randomMode ? readPool() : [current];
+  }
+  readState();
   apply(current);
 
   window.PadelBrandingPreview = {
@@ -123,14 +145,34 @@
     publishedName: publishedName,
     current: function () { return current; },
     isRandom: function () { return randomMode; },
+    isSelected: function (name) { return selection.includes(name); },
     select: function (name) {
       current = isKnown(name) ? name : publishedName;
       randomMode = false;
+      selection = [current];
       clearRandomMode();
       writeStored(current);
       apply(current);
     },
+    // Ab zwei gewählten Designs gilt der Random-Modus, bei einem ist es fest. Das letzte lässt sich nicht abwählen.
+    toggle: function (name, selected) {
+      if (!isKnown(name) || selected === selection.includes(name)) return;
+      if (!selected && selection.length === 1) return;
+      selection = allNames().filter(function (choice) {
+        return choice === name ? selected : selection.includes(choice);
+      });
+      if (selection.length === 1) {
+        this.select(selection[0]);
+        return;
+      }
+      if (selected) current = name;
+      else if (current === name) current = pickDifferent(name);
+      randomMode = true;
+      writeRandomMode(current);
+      apply(current);
+    },
     selectRandom: function () {
+      selection = allNames();
       current = pickDifferent(current);
       randomMode = true;
       writeRandomMode(current);

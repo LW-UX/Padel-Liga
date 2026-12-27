@@ -247,9 +247,47 @@
     if (query.kind === 'artikel') return query.number > 0 && Number(article.spieltag) === query.number;
     if (query.kind !== 'text') return false;
     if (normalize(article.title).includes(query.query)) return true;
-    // Partie-Links im Fließtext zählen nur mit ihrem Linktext.
-    const searchableText = text => String(text ?? '').replace(/\[([^\]]+)\]\(partie:[^)]+\)/g, '$1');
-    return includeText && article.body.some(block => normalize(searchableText(block.text)).includes(query.query));
+    return includeText && article.body.some(block => normalize(articleText(block.text)).includes(query.query));
+  }
+
+  // Partie-Links im Fließtext zählen nur mit ihrem Linktext.
+  function articleText(text) {
+    return String(text ?? '').replace(/\[([^\]]+)\]\(partie:[^)]+\)/g, '$1');
+  }
+
+  // Teilt den Originaltext an der ersten Fundstelle; gesucht wird wie überall ohne Groß-/Kleinschreibung und Akzente.
+  function splitAtMatch(value, needle) {
+    const text = String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ');
+    if (!needle) return null;
+    let normalized = '';
+    const positions = [];
+    let offset = 0;
+    for (const char of text) {
+      const part = char === ' ' ? ' ' : normalize(char);
+      normalized += part;
+      for (let i = 0; i < part.length; i++) positions.push([offset, offset + char.length]);
+      offset += char.length;
+    }
+    const start = normalized.indexOf(needle);
+    if (start < 0) return null;
+    const from = positions[start][0];
+    const to = positions[start + needle.length - 1][1];
+    return { before: text.slice(0, from), match: text.slice(from, to), after: text.slice(to) };
+  }
+
+  // Kurzer Vorlauf, damit die Fundstelle auch in einer schmalen Zeile sichtbar bleibt; das Zeilenende kürzt CSS.
+  function articleExcerpt(article, query, lead = 24) {
+    if (query.kind !== 'text') return null;
+    for (const block of article.body || []) {
+      const parts = splitAtMatch(articleText(block.text), query.query);
+      if (!parts) continue;
+      if (parts.before.length > lead) {
+        const tail = parts.before.slice(-lead);
+        parts.before = `… ${tail.slice(tail.indexOf(' ') + 1)}`;
+      }
+      return parts;
+    }
+    return null;
   }
 
   function playerSummaryStats(summary = {}) {
@@ -310,7 +348,7 @@
     </figure>`;
   }
 
-  const api = { normalize, parseQuery, resolveNames, matchesQuery, matchNumber, summarizePair, quoteAuthorQuery, articleQuotes, articleMatches, normalizeTraining, trainingMatches, trainingSearchNames, groupPlayerAchievements, playerSummaryStats, infoGroupAnchor, renderQualificationFlow };
+  const api = { normalize, parseQuery, resolveNames, matchesQuery, matchNumber, summarizePair, quoteAuthorQuery, articleQuotes, articleMatches, articleExcerpt, splitAtMatch, normalizeTraining, trainingMatches, trainingSearchNames, groupPlayerAchievements, playerSummaryStats, infoGroupAnchor, renderQualificationFlow };
   if (typeof module !== 'undefined') module.exports = api;
   if (typeof window !== 'undefined') window.PadelSearchCore = api;
 })();

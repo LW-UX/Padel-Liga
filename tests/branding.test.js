@@ -138,15 +138,36 @@ test('the design preview announces a switch once the stylesheet applies and foll
   assert.equal(window.PadelBrandingPreview.isRandom(), false);
   assert.equal(stored.has('padel-branding-mode'), false);
   assert.equal(stored.get('padel-branding-preview'), 'envidual');
+
+  // Ein zweites Design schaltet Random ein, bei nur einem übrigen Design gilt dieses wieder fest.
+  const preview = window.PadelBrandingPreview;
+  preview.toggle('hanako', true);
+  assert.equal(preview.isRandom(), true);
+  assert.equal(preview.current(), 'hanako');
+  assert.equal(stored.get('padel-branding-pool'), 'envidual,hanako');
+  preview.toggle('hanako', false);
+  assert.equal(preview.isRandom(), false);
+  assert.equal(preview.current(), 'envidual');
+  assert.equal(stored.has('padel-branding-pool'), false);
+  preview.toggle('envidual', false);
+  assert.equal(preview.isSelected('envidual'), true);
+
+  preview.selectRandom();
+  assert.ok(preview.brandings.every(branding => preview.isSelected(branding.name)));
+  const visible = preview.current();
+  preview.toggle(visible, false);
+  assert.notEqual(preview.current(), visible);
+  assert.equal(preview.isRandom(), true);
 });
 
 test('random design changes only on a real reload and never repeats the visible design', () => {
-  const runBootstrap = (file, navigationType, current) => {
+  const runBootstrap = (file, navigationType, current, pool) => {
     const html = read(file);
     const source = html.match(/<script>\s*(\/\/ Die gespeicherte Designauswahl[\s\S]*?)<\/script>/)[1];
     const stored = new Map([
       ['padel-branding-mode', 'random'],
-      ['padel-branding-preview', current]
+      ['padel-branding-preview', current],
+      ...(pool ? [['padel-branding-pool', pool]] : [])
     ]);
     const attributes = { href: file === 'index.html' ? 'branding/og-design.css?v=abc' : '../branding/og-design.css?v=abc' };
     const link = {
@@ -168,7 +189,10 @@ test('random design changes only on a real reload and never repeats the visible 
     return { stored, attributes };
   };
 
-  for (const file of ['index.html', 'tipp/index.html']) {
+  for (const file of ['index.html', 'tipp/index.html', '404.html', 'status/index.html', 'wrapped/index.html']) {
+    const limited = runBootstrap(file, 'reload', 'hanako', 'envidual,hanako');
+    assert.equal(limited.stored.get('padel-branding-preview'), 'envidual', file);
+
     const reloaded = runBootstrap(file, 'reload', 'og-design');
     assert.equal(reloaded.stored.get('padel-branding-preview'), 'hanako-leben', file);
     assert.match(reloaded.attributes.href, /branding\/hanako-leben\.css$/, file);

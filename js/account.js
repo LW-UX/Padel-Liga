@@ -1286,12 +1286,10 @@
     if (!section || !options) return;
     section.hidden = !preview;
     if (section.hidden) return;
-    const current = preview.current();
-    const isRandom = preview.isRandom();
-    if (randomChoice) randomChoice.checked = isRandom;
+    if (randomChoice) randomChoice.checked = preview.isRandom();
     if (options.childElementCount) {
       options.querySelectorAll('[data-account-branding-choice]').forEach(input => {
-        input.checked = !isRandom && input.value === current;
+        input.checked = preview.isSelected(input.value);
       });
       return;
     }
@@ -1309,7 +1307,7 @@
         </span>
         <span class="account-branding-caption">
           <span><strong>${escapeHtml(branding.label)}</strong></span>
-          <input class="account-branding-check" type="radio" name="account-branding" value="${escapeHtml(branding.name)}" data-account-branding-choice${!isRandom && branding.name === current ? ' checked' : ''}>
+          <input class="account-branding-check" type="checkbox" value="${escapeHtml(branding.name)}" data-account-branding-choice${preview.isSelected(branding.name) ? ' checked' : ''}>
         </span>
       </label>`;
     }).join('');
@@ -3145,33 +3143,59 @@
     document.getElementById('auth-dialog')?.close();
   }
 
-  // Ausgeloggt wird erst, wenn der Ladebalken im Button voll ist. Ein zweiter Klick oder das Schließen des Kontos bricht ab.
-  const LOGOUT_DELAY = 3000;
-  let logoutCountdown = null;
+  // Ausgeloggt wird erst, wenn der Button bis zum vollen Ladebalken gedrückt bleibt. Loslassen oder das Schließen des Kontos bricht ab.
+  const LOGOUT_HOLD = 2000;
+  // So lange läuft der Balken auch nach einem kurzen Tippen, damit der Countdown erkennbar ist.
+  const LOGOUT_MIN_FEEDBACK = 250;
+  let logoutHold = null;
 
-  function cancelLogoutCountdown() {
-    if (!logoutCountdown) return;
-    window.clearTimeout(logoutCountdown.timer);
-    logoutCountdown.button.classList.remove('is-logging-out');
-    logoutCountdown.button.textContent = 'Ausloggen';
-    logoutCountdown = null;
+  async function logout() {
+    cancelLogoutHold();
+    await state.client.auth.signOut();
+    state.accountTab = null;
+    closeAuthDialog();
   }
 
-  function toggleLogoutCountdown(button) {
-    if (logoutCountdown) {
-      cancelLogoutCountdown();
-      return;
-    }
-    button.style.setProperty('--logout-delay', `${LOGOUT_DELAY}ms`);
-    button.classList.add('is-logging-out');
-    button.textContent = 'Abbrechen';
-    const timer = window.setTimeout(async () => {
-      cancelLogoutCountdown();
-      await state.client.auth.signOut();
-      state.accountTab = null;
-      closeAuthDialog();
-    }, LOGOUT_DELAY);
-    logoutCountdown = { button, timer };
+  function cancelLogoutHold() {
+    if (!logoutHold) return;
+    const { button, timer, startedAt } = logoutHold;
+    logoutHold = null;
+    window.clearTimeout(timer);
+    window.setTimeout(() => {
+      if (logoutHold?.button !== button) button.classList.remove('is-holding');
+    }, Math.max(0, LOGOUT_MIN_FEEDBACK - (performance.now() - startedAt)));
+  }
+
+  function startLogoutHold(button) {
+    if (logoutHold) return;
+    button.classList.add('is-holding');
+    logoutHold = { button, startedAt: performance.now(), timer: window.setTimeout(logout, LOGOUT_HOLD) };
+  }
+
+  function bindLogoutButton(button) {
+    const isActivationKey = event => event.key === 'Enter' || event.key === ' ';
+    button.style.setProperty('--logout-hold', `${LOGOUT_HOLD}ms`);
+    button.setAttribute('aria-description', 'Zum Ausloggen zwei Sekunden gedrückt halten');
+    button.addEventListener('pointerdown', event => {
+      if (event.button === 0) startLogoutHold(button);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(type => button.addEventListener(type, cancelLogoutHold));
+    // Langes Drücken öffnet mobil sonst ein Kontextmenü und bricht das Halten ab.
+    button.addEventListener('contextmenu', event => event.preventDefault());
+    button.addEventListener('keydown', event => {
+      if (!isActivationKey(event)) return;
+      event.preventDefault();
+      if (!event.repeat) startLogoutHold(button);
+    });
+    button.addEventListener('keyup', event => {
+      if (!isActivationKey(event)) return;
+      event.preventDefault();
+      cancelLogoutHold();
+    });
+    // Hilfstechnik kann nicht gedrückt halten und löst nur einen Klick ohne Zeiger aus.
+    button.addEventListener('click', event => {
+      if (event.detail === 0) void logout();
+    });
   }
 
   function consumeRequestedAccountOpen() {
@@ -4783,6 +4807,7 @@ Dein Hanako-Leben-Squad`;
   }
 
   function bindEvents() {
+    document.querySelectorAll('[data-auth-logout]').forEach(bindLogoutButton);
     const accountScroll = document.querySelector('#auth-dialog .dialog-card');
     accountScroll?.addEventListener('scroll', syncAccountSectionNav, { passive: true });
     ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(type => accountScroll?.addEventListener(type, event => {
@@ -5033,10 +5058,6 @@ Dein Hanako-Leben-Squad`;
         await openOwnPlayerProfile(playerProfileButton.dataset.playerId || state.profile?.player_id);
         return;
       }
-      if (event.target.closest('[data-auth-logout]')) {
-        toggleLogoutCountdown(event.target.closest('[data-auth-logout]'));
-        return;
-      }
       const confirmResultButton = event.target.closest('[data-result-confirm]');
       if (confirmResultButton) {
         await confirmResult(confirmResultButton.dataset.resultConfirm, confirmResultButton);
@@ -5280,11 +5301,15 @@ Dein Hanako-Leben-Squad`;
         return;
       }
       if (event.target.matches('[data-account-branding-random]')) {
-        window.PadelBrandingPreview?.selectRandom();
+        const preview = window.PadelBrandingPreview;
+        if (event.target.checked) preview?.selectRandom();
+        else preview?.select(preview.current());
+        renderBrandingPreview();
         return;
       }
       if (event.target.matches('[data-account-branding-choice]')) {
-        window.PadelBrandingPreview?.select(event.target.value);
+        window.PadelBrandingPreview?.toggle(event.target.value, event.target.checked);
+        renderBrandingPreview();
         return;
       }
       if (event.target.matches('.match-schedule-form :is(input[type="date"], input[type="time"], [data-schedule-time-field])')) {
@@ -5398,7 +5423,7 @@ Dein Hanako-Leben-Squad`;
         accountPresentationSwitches--;
         return;
       }
-      cancelLogoutCountdown();
+      cancelLogoutHold();
       event.currentTarget.querySelectorAll('.account-booking-help-panel:popover-open').forEach(panel => {
         panel.hidePopover();
       });

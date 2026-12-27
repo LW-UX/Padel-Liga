@@ -383,7 +383,11 @@
         const url = routing.getSectionUrl(season.id, 'infos');
         url.searchParams.set('artikelLesen', '1');
         url.hash = `artikel-${article.spieltag}`;
-        return titleLink(article.title, url, `${articleIssueLabel(article)} · ${season.label}`);
+        return {
+          ...titleLink(article.title, url, `${articleIssueLabel(article)} · ${season.label}`),
+          titleMatch: query.kind === 'text' ? core.splitAtMatch(article.title, query.query) : null,
+          excerpt: core.articleExcerpt(article, query)
+        };
       }));
   }
 
@@ -491,6 +495,7 @@
       row.className = 'site-search-result';
       const label = document.createElement('strong');
       label.textContent = item.title;
+      if (item.titleMatch) label.replaceChildren(...renderTextMatch(item.titleMatch));
       if (key === 'players') highlightPlayerName(label, item.playerId, selectedPlayerId);
       if (key === 'matches' || key === 'trainings') {
         const topLine = document.createElement('div');
@@ -540,6 +545,12 @@
         }
         row.append(description);
       }
+      if (item.excerpt) {
+        const excerpt = document.createElement('span');
+        excerpt.className = 'site-search-excerpt';
+        excerpt.append(...renderTextMatch(item.excerpt));
+        row.append(excerpt);
+      }
       if (item.inlineDiagram) {
         const diagram = document.createElement('div');
         diagram.className = 'site-search-inline-diagram';
@@ -567,6 +578,13 @@
       more.setAttribute('aria-label', `Weitere ${title} laden (${items.length - limit} übrig)`);
       results.append(more);
     }
+  }
+
+  function renderTextMatch({ before, match, after }) {
+    const mark = document.createElement('mark');
+    mark.className = 'site-search-text-match';
+    mark.textContent = match;
+    return [before, mark, after];
   }
 
   function renderMatchPairing(item, selectedPlayerId, searchedPlayerIds) {

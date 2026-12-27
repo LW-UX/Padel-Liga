@@ -16,12 +16,15 @@
         var brandings = ['og-design', 'hanako-leben', 'centre-court', 'envidual', 'hanako', 'headsquare'];
         var name = window.localStorage.getItem('padel-branding-preview');
         var randomMode = window.localStorage.getItem('padel-branding-mode') === 'random';
+        var pool = (window.localStorage.getItem('padel-branding-pool') || '').split(',')
+          .filter(function (branding) { return brandings.includes(branding); });
+        if (!pool.length) pool = brandings;
         var navigation = window.performance && window.performance.getEntriesByType
           ? window.performance.getEntriesByType('navigation')[0]
           : null;
-        if (randomMode && (navigation && navigation.type === 'reload' || !brandings.includes(name))) {
-          var choices = brandings.filter(function (branding) { return branding !== name; });
-          name = choices[Math.floor(Math.random() * choices.length)];
+        if (randomMode && (navigation && navigation.type === 'reload' || !pool.includes(name))) {
+          var choices = pool.filter(function (branding) { return branding !== name; });
+          name = choices[Math.floor(Math.random() * choices.length)] || name;
           window.localStorage.setItem('padel-branding-preview', name);
         }
         var link = document.querySelector('link[rel="stylesheet"][href*="branding/"]');
@@ -43,9 +46,9 @@
   <link rel="stylesheet" href="../achievements.css?v=2026-10-31">
   <link rel="stylesheet" href="../style.css?v=2026-12-27-kopfzeile">
   <link rel="stylesheet" href="../tipp.css?v=2026-12-18-aufraeumen">
-  <link rel="stylesheet" href="../site-search.css?v=2026-12-18-search-enter">
+  <link rel="stylesheet" href="../site-search.css?v=2026-12-27-artikel-textstelle">
   <link rel="stylesheet" href="../match-statistics.css?v=2026-12-18-aufraeumen">
-  <link rel="stylesheet" href="../account.css?v=2026-12-27-konto-profilbild">
+  <link rel="stylesheet" href="../account.css?v=2026-12-27-kontokopf">
   <link rel="stylesheet" href="../court-availability.css?v=2026-12-21-datumszeile">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="../js/web-analytics.js?v=2026-12-18-ohne-admins"></script>
@@ -60,18 +63,18 @@
   <script defer src="../js/global-actions.js?v=2026-12-27-websitewechsel"></script>
   <script defer src="../js/score-input.js?v=2026-09-22-unified-score-counters"></script>
   <script defer src="../js/mobile-dialog-pages.js?v=2026-12-27-menue-seiten"></script>
-  <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
+  <script defer src="../js/branding-preview.js?v=2026-12-27-designauswahl"></script>
   <script defer src="../js/court-availability.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="../js/account.js?v=2026-12-27-konto-profilbild"></script>
+  <script defer src="../js/account.js?v=2026-12-27-ausloggen-halten"></script>
   <script defer src="../js/preview-window.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="../js/swipe-gesture.js?v=2026-12-18-zurueck-wischen"></script>
   <script defer src="../js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
   <script defer src="../js/headline-split.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="../js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="../js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
-  <script defer src="../js/site-search-core.js?v=2026-12-18-search-team-layout"></script>
+  <script defer src="../js/site-search-core.js?v=2026-12-27-artikel-textstelle"></script>
   <script defer src="../js/selection-motion.js?v=2026-12-27-logo"></script>
-  <script defer src="../js/site-search.js?v=2026-12-27-artikel-spieltag"></script>
+  <script defer src="../js/site-search.js?v=2026-12-27-artikel-textstelle"></script>
   <script defer src="../js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="../js/match-court.js?v=2026-11-18-court-separator"></script>
   <script defer src="../js/tipp-page.js?v=2026-12-27-menue-seiten"></script>
@@ -654,13 +657,13 @@
                   <input type="checkbox" role="switch" data-email-notification="hallCodeMail">
                 </label>
               </div>
-              <div class="account-settings-design match-group" data-account-branding role="radiogroup" aria-labelledby="account-branding-title" hidden>
+              <div class="account-settings-design match-group" data-account-branding role="group" aria-labelledby="account-branding-title" hidden>
                 <div class="account-branding-heading">
                   <h3 id="account-branding-title">Design</h3>
                   <label class="account-branding-random">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21"/><path d="m18 14 3 3-3 3"/><path d="M3 17h3.5c1.7 0 3.1-1.5 4.4-3.3M13.1 9.9C14.4 8.3 15.8 7 17.5 7H21"/><path d="m18 4 3 3-3 3"/></svg>
                     <span>Random</span>
-                    <input class="account-branding-check" type="radio" name="account-branding" value="random" data-account-branding-random>
+                    <input class="account-branding-check" type="checkbox" data-account-branding-random>
                   </label>
                 </div>
                 <div class="account-branding-options" data-account-branding-options></div>

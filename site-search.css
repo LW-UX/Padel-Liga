@@ -388,6 +388,17 @@ span.site-search-pairing-separator,
   font-weight: normal;
 }
 
+.site-search-text-match {
+  background: none;
+  color: var(--player-3);
+}
+
+.site-search-excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .site-search-results .site-search-player-selected {
   color: var(--player-17);
   font-weight: normal;

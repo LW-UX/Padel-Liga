@@ -149,6 +149,16 @@ test('part number, final four number and article number search different kinds',
   assert.ok(search.articleMatches(article, search.parseQuery('A7'), { includeText: true }));
 });
 
+test('article excerpts show the original text around the first match', () => {
+  const excerpt = (text, input) => search.articleExcerpt({ body: [{ text: 'Einleitung' }, { text }] }, search.parseQuery(input));
+  assert.deepEqual(excerpt('Die größte Überraschung kam', 'grosste uberr'), { before: 'Die ', match: 'größte Überr', after: 'aschung kam' });
+  assert.deepEqual(excerpt('Gestern gewann [Partie 6](partie:P6) klar', 'partie 6 klar'), { before: 'Gestern gewann ', match: 'Partie 6 klar', after: '' });
+  const long = excerpt('Für Martin war es der erste Ligasieg überhaupt', 'ligasieg');
+  assert.equal(long.before, '… war es der erste ');
+  assert.equal(excerpt('Endspurt', 'A7'), null);
+  assert.equal(excerpt('Endspurt', 'Auftakt'), null);
+});
+
 test('search reads editorial seasons without replacing the currently rendered season', () => {
   const current = { id: 'current' };
   const window = { PADEL_SEASON: current };
