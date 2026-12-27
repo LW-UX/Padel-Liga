@@ -212,7 +212,7 @@
   const QUESTIONS = {
     partner: ['Wer ist dein Erfolgspartner?', quiz => `Zusammen habt ihr ${share(quiz)} gewonnen.`],
     opponent: ['Gegen wen gewinnst du am liebsten?', quiz => `Du hast ${share(quiz)} gewonnen.`],
-    frequent: ['Mit wem standest du am häufigsten auf dem Court?', () => 'So oft wie mit niemandem sonst.'],
+    frequent: ['Mit wem hast du am häufigsten im Team gespielt?', () => 'So oft wie mit niemandem sonst.'],
     games: ['Wie viele Spiele hast du gewonnen?', quiz => `${quiz.answer} Spiele gingen auf dein Konto.`],
     charm: ['Wer ist dein Glücksbringer beim Tippen?', quiz => `${quiz.points} Tipppunkte aus Partien mit ${nameOf(quiz.answer)}`],
     matchday: ['Wie viele Punkte brachte dein bester Spieltag?', quiz => `${quiz.answer} Tipppunkte an einem einzigen Spieltag.`]

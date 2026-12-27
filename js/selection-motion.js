@@ -25,6 +25,24 @@
     return [option.offsetLeft + width / 2, option.offsetTop + height / 2, width, height];
   }
 
+  // Auf dem Desktop fehlt „Start“ in der Navigation; dort steht die Wortmarke für die Startseite.
+  function getHomeLogo(group) {
+    const start = group.querySelector(':scope > .site-nav-start');
+    if (!start || start.getClientRects().length) return null;
+    const logo = document.getElementById('app-bar-logo');
+    return logo?.getClientRects().length ? logo : null;
+  }
+
+  function logoBox(logo, group, height) {
+    const logoRect = logo.getBoundingClientRect();
+    const groupRect = group.getBoundingClientRect();
+    return [
+      logoRect.left + logoRect.width / 2 - groupRect.left - group.clientLeft,
+      logoRect.top + logoRect.height / 2 - groupRect.top - group.clientTop,
+      logoRect.width, height
+    ];
+  }
+
   function spring(from, target, initialVelocity, seconds) {
     const displacement = from - target;
     const amplitude = (initialVelocity + decayRate * displacement) / dampedFrequency;
@@ -35,7 +53,7 @@
     return { value: target + decay * wave, velocity: decay * (slope - decayRate * wave) };
   }
 
-  function moveHighlight(layer, moving, start, target) {
+  function moveHighlight(layer, moving, start, target, home) {
     const [x, y, width, height] = target;
     Object.assign(layer.style, {
       left: `${x - width / 2}px`, top: `${y - height / 2}px`,
@@ -46,6 +64,10 @@
     // trajectory so a new click inherits both the position and the speed.
     const sample = time => target.map((value, index) =>
       spring(start[index].value, value, start[index].velocity, time / 1000));
+    // Hinter der Wortmarke ist die Fläche unsichtbar und taucht erst neben ihr auf.
+    const opacityAt = centerX => home
+      ? Math.min(1, Math.max(0, (centerX - home[0]) / (home[2] / 2 + 20)))
+      : 1;
     const frames = Array.from({ length: 72 }, (_, index) => {
       const [centerX, centerY, sizeX, sizeY] = sample(index * duration / 72);
       // Stretch along the direction of travel and relax as the capsule settles.
@@ -53,9 +75,12 @@
       const stretchY = 1 + 0.22 * Math.tanh(centerY.velocity / 1100) ** 2;
       const scaleX = Math.max(1, sizeX.value) / width * stretchX / Math.sqrt(stretchY);
       const scaleY = Math.max(1, sizeY.value) / height * stretchY / Math.sqrt(stretchX);
-      return { transform: `translate(${centerX.value - x}px, ${centerY.value - y}px) scale(${scaleX}, ${scaleY})` };
+      return {
+        opacity: opacityAt(centerX.value),
+        transform: `translate(${centerX.value - x}px, ${centerY.value - y}px) scale(${scaleX}, ${scaleY})`
+      };
     });
-    frames.push({ transform: 'translate(0px, 0px) scale(1, 1)' });
+    frames.push({ opacity: opacityAt(x), transform: 'translate(0px, 0px) scale(1, 1)' });
     const animation = moving.animate(frames, { duration });
     return { animation, current: () => sample(Number(animation.currentTime) || 0) };
   }
@@ -73,11 +98,14 @@
     if (previous) finish(previous);
 
     const lastOption = previous?.option;
-    if (!option || !lastOption || reducedMotion.matches || !option.getClientRects().length) return;
+    const logo = getHomeLogo(group);
+    const isHome = button => Boolean(logo && button?.matches('.site-nav-start'));
+    const isVisible = button => isHome(button) || Boolean(button?.getClientRects().length);
+    if (!option || !lastOption || reducedMotion.matches || !isVisible(option)) return;
     // The live switcher redraws its buttons when fresh scores arrive.
     const fromOption = group.contains(lastOption) ? lastOption
       : buttons.find(button => button.textContent.trim() === lastOption.textContent.trim());
-    if (!current && (!fromOption || fromOption === option || !fromOption.getClientRects().length)) return;
+    if (!current && (!fromOption || fromOption === option || !isVisible(fromOption))) return;
 
     const { backgroundColor, borderRadius, boxShadow } = getComputedStyle(option);
     const keepOutline = hover.matches && group.matches(menus) && option.matches(':hover');
@@ -88,8 +116,11 @@
     layer.style.borderRadius = borderRadius;
     group.prepend(layer);
 
-    const from = current || optionBox(fromOption).map(value => ({ value, velocity: 0 }));
-    const to = optionBox(option);
+    const visibleOption = isHome(option) ? fromOption : option;
+    const home = logo && logoBox(logo, group, visibleOption.offsetHeight);
+    const boxOf = button => isHome(button) ? home : optionBox(button);
+    const from = current || boxOf(fromOption).map(value => ({ value, velocity: 0 }));
+    const to = boxOf(option);
     if (to[2] === 0 || to[3] === 0 || from.every(({ value, velocity }, index) => value === to[index] && velocity === 0)) {
       layer.remove();
       return;
@@ -103,7 +134,7 @@
     layer.append(moving);
     selection.layer = layer;
     option.setAttribute('data-moving-selection', '');
-    selection.motion = moveHighlight(layer, moving, from, to);
+    selection.motion = moveHighlight(layer, moving, from, to, home);
     selection.motion.animation.onfinish = () => finish(selection);
   }
 

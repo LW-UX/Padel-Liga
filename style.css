@@ -641,6 +641,8 @@
       z-index: 0;
       pointer-events: none;
     }
+    /* Zur Startseite gleitet die Fläche hinter die Wortmarke. */
+    .app-bar-context:has(+ .site-nav > .selection-highlight) { z-index: 1; }
     .selection-highlight > span,
     .selection-highlight--outlined::after {
       position: absolute;
