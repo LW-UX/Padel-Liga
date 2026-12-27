@@ -708,7 +708,7 @@ test('all search loads article full text after other sources and ignores superse
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(calls, ['matches', 'trainings']);
 
-  const articles = source.slice(source.indexOf('  function getArticleLinks('), source.indexOf('  const trainingDateLabel'));
+  const articles = source.slice(source.indexOf('  function articleIssueLabel('), source.indexOf('  const trainingDateLabel'));
   Object.assign(context, {
     core: search, query: search.parseQuery('Endspurt'), articlesReady: true,
     cache: { articles: new Map([['winter', { data: [{ title: 'Die Liga ruft', spieltag: 1, body: [{ text: 'Endspurt' }] }] }]]) },

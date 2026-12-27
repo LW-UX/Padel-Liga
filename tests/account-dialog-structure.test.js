@@ -62,7 +62,7 @@ test('pages keep their intended context links and account dialogs group private 
   pages.forEach(source => {
     assert.doesNotMatch(source, /<span>Saison<\/span>/);
     assert.doesNotMatch(source, /name="displayName"/);
-    assert.match(source, /<div class="site-nav" role="tablist"[\s\S]*class="account-content">\s*<div class="sh account-title-heading"><h2 id="account-title">Konto<\/h2><\/div>\s*<div class="account-header">[\s\S]*data-account-player-profile/);
+    assert.match(source, /<div class="site-nav" role="tablist"[\s\S]*class="account-content">\s*<div class="sh account-title-heading"><h2 id="account-title">Konto<\/h2><\/div>\s*<section class="account-header match-group" aria-labelledby="account-display-name">\s*<h3 id="account-display-name"><\/h3>[\s\S]*data-account-player-profile/);
     assert.doesNotMatch(source, /data-account-settings\s+aria-expanded/);
     assert.match(source, /<aside class="account-sidebar">\s*<nav class="account-section-nav site-nav" aria-label="Kontoabschnitte"><\/nav>\s*<div class="account-sidebar-actions">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/aside>\s*<div class="account-content">/);
     assert.match(source, /role="tablist"[^>]*>\s*<button[^>]*role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht<\/button>\s*<button[^>]*role="tab" aria-selected="false" aria-controls="account-settings-panel"[^>]*>Einstellungen<\/button>/);

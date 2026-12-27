@@ -33,18 +33,24 @@
       } catch (error) { /* Ohne Speicher bleibt das veröffentlichte Branding. */ }
     })();
   </script>
+  <script>
+    // js/site-navigation.js richtet zuerst die Kopfzeile und danach den Inhalt für Saison und Seite ein; bis dahin bleiben beide verdeckt.
+    document.documentElement.classList.add('is-header-pending', 'is-content-pending');
+    document.addEventListener('DOMContentLoaded', function () {
+      document.documentElement.classList.remove('is-header-pending', 'is-content-pending');
+    });
+  </script>
   <link rel="stylesheet" href="../achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="../style.css?v=2026-12-27-menue-seiten">
+  <link rel="stylesheet" href="../style.css?v=2026-12-27-kopfzeile">
   <link rel="stylesheet" href="../tipp.css?v=2026-12-18-aufraeumen">
   <link rel="stylesheet" href="../site-search.css?v=2026-12-18-search-enter">
   <link rel="stylesheet" href="../match-statistics.css?v=2026-12-18-aufraeumen">
-  <link rel="stylesheet" href="../account.css?v=2026-12-27-menue-seiten">
+  <link rel="stylesheet" href="../account.css?v=2026-12-27-konto-profilbild">
   <link rel="stylesheet" href="../court-availability.css?v=2026-12-21-datumszeile">
   <link rel="preconnect" href="https://ufpaeluwcqynzudhmrro.supabase.co" crossorigin>
   <script defer src="../js/web-analytics.js?v=2026-12-18-ohne-admins"></script>
-  <script defer src="../data/seasons.js?v=2026-11-18-search-editorial"></script>
-  <script defer src="../js/season-routing.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="../js/site-navigation.js?v=2026-12-27-menue-seiten"></script>
+  <script src="../data/seasons.js?v=2026-11-18-search-editorial"></script>
+  <script src="../js/season-routing.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="../data/players.js?v=2026-12-17-racket-shapes"></script>
   <script defer src="../data/info.js?v=2026-12-18-booking-forwarding"></script>
@@ -56,7 +62,7 @@
   <script defer src="../js/mobile-dialog-pages.js?v=2026-12-27-menue-seiten"></script>
   <script defer src="../js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="../js/court-availability.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="../js/account.js?v=2026-12-27-menue-seiten"></script>
+  <script defer src="../js/account.js?v=2026-12-27-konto-profilbild"></script>
   <script defer src="../js/preview-window.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="../js/swipe-gesture.js?v=2026-12-18-zurueck-wischen"></script>
   <script defer src="../js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -65,7 +71,7 @@
   <script defer src="../js/profile-comparison.js?v=2026-11-19-search-comparison"></script>
   <script defer src="../js/site-search-core.js?v=2026-12-18-search-team-layout"></script>
   <script defer src="../js/selection-motion.js?v=2026-12-27-logo"></script>
-  <script defer src="../js/site-search.js?v=2026-12-18-search-comparison-names"></script>
+  <script defer src="../js/site-search.js?v=2026-12-27-artikel-spieltag"></script>
   <script defer src="../js/panel-layout.js?v=2026-11-03-split-left-sync"></script>
   <script defer src="../js/match-court.js?v=2026-11-18-court-separator"></script>
   <script defer src="../js/tipp-page.js?v=2026-12-27-menue-seiten"></script>
@@ -149,6 +155,9 @@
   </div>
 </div>
 
+<!-- Ohne defer: Die Kopfzeile erscheint so fertig sortiert, bevor der Inhalt geladen ist. -->
+<script src="../js/site-navigation.js?v=2026-12-27-kopfzeile"></script>
+
 <main aria-busy="true">
   <section id="tippstart" class="section active">
     <div class="home-hero">
@@ -158,7 +167,7 @@
     <div id="prediction-overview" class="prediction-overview" aria-live="polite">
       <div class="hint prediction-overview-loading" role="status">Deine Tippzentrale wird geladen …</div>
     </div>
-    <div class="site-section-skeleton loading-skeleton" data-skeleton-kind="cards" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div class="site-section-skeleton loading-skeleton" data-skeleton-kind="split" aria-hidden="true"><span></span><span></span><span></span></div>
   </section>
 
   <section id="tippuebersicht" class="section">
@@ -480,13 +489,9 @@
         </aside>
         <div class="account-content">
           <div class="sh account-title-heading"><h2 id="account-title">Konto</h2></div>
-          <div class="account-header">
-            <div>
-              <div class="eyebrow">Profil</div>
-              <h2 id="account-display-name"></h2>
-              <p class="auth-account-email" id="account-email"></p>
-              <div class="auth-message account-auth-message" id="account-auth-message" role="status" aria-live="polite"></div>
-            </div>
+          <section class="account-header match-group" aria-labelledby="account-display-name">
+            <h3 id="account-display-name"></h3>
+            <p class="auth-account-email" id="account-email"></p>
             <div class="account-header-actions">
               <button class="secondary-button secondary-button--with-icon" type="button" data-account-player-profile hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g transform="rotate(45 12 12)"><path d="M12 1.8c3.2 0 5.4 2.3 5.4 5.5 0 2.9-1.7 5.2-3.9 6l-.4 1.6h-2.2l-.4-1.6c-2.2-.8-3.9-3.1-3.9-6 0-3.2 2.2-5.5 5.4-5.5Z"/><path d="M10.9 14.9h2.2v6.4a1.1 1.1 0 0 1-2.2 0Z"/><g fill="currentColor" stroke="none"><circle cx="10.1" cy="5.4" r=".75"/><circle cx="13.9" cy="5.4" r=".75"/><circle cx="12" cy="7.6" r=".75"/><circle cx="10.1" cy="9.8" r=".75"/><circle cx="13.9" cy="9.8" r=".75"/></g></g><circle cx="5.2" cy="5.2" r="2"/></svg>
@@ -497,7 +502,7 @@
                 <span>E-Mails</span>
               </button>
             </div>
-          </div>
+          </section>
           <div class="court-access-health" data-court-access-health role="status" aria-live="polite" hidden></div>
           <div id="account-games-panel" role="tabpanel" aria-labelledby="account-games-tab" tabindex="0">
             <div class="sh sh-with-control">
@@ -672,6 +677,10 @@
     </div>
     <div class="auth-message" id="auth-message" role="status" aria-live="polite"></div>
   </div>
+  <div class="auth-message account-auth-message" id="account-auth-message" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span data-account-auth-message-text></span>
+    <button class="account-auth-message-dismiss" type="button" data-account-auth-message-dismiss aria-label="Meldung ausblenden">×</button>
+  </div>
 </dialog>
 
 <dialog class="dialog" id="player-invite-dialog" aria-labelledby="player-invite-title">
@@ -714,5 +723,6 @@
     </section>
   </div>
 </dialog>
+<script>window.PadelSiteNavigation.prepareContent();</script>
 </body>
 </html>

@@ -228,13 +228,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 20px;
-      padding-right: 2rem;
-      margin-bottom: 1.35rem;
+      flex-wrap: wrap;
+      gap: 0 20px;
     }
-    .account-header > div { min-width: 0; }
     .account-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-    .account-header h2 { margin-bottom: 0.1rem; }
+    .account-header > h3 { overflow-wrap: anywhere; }
     .account-section-nav,
     .account-sidebar-actions,
     .account-title-heading { display: none; }
@@ -310,7 +308,9 @@
       /* Profil, Partienübersicht und Einstellungen sind Seitenabschnitte: Sie stehen weiter auseinander als Überschrift und erster Unterabschnitt. */
       .account-content #account-settings-panel { margin-block-start: calc(var(--section-gap) + 2rem); }
       /* Profil, Partienübersicht und Einstellungen sind eigene Seitenabschnitte und stehen gleich weit auseinander. */
-      .account-content > .account-header { margin-bottom: calc(var(--section-gap) + 2rem); }
+      .account-content > :is(.account-header, .account-profile-image) { margin-bottom: calc(var(--section-gap) + 2rem); }
+      .account-content > .account-header { padding-top: 2rem; }
+      .account-content > .account-header:has(+ .account-profile-image:not([hidden])) { margin-bottom: 2rem; }
       .account-content .account-settings-actions { flex-wrap: wrap; }
     }
     #auth-account-view > .site-nav {
@@ -575,6 +575,21 @@
     .account-settings-message:empty { display: none; }
     .account-settings-actions { display: flex; align-items: center; gap: 8px; }
     .account-settings-footer { justify-content: center; flex-wrap: wrap; }
+    /* Ladebalken im Ausloggen-Button: läuft hinter der Beschriftung von links nach rechts. */
+    [data-auth-logout].is-logging-out { position: relative; isolation: isolate; }
+    [data-auth-logout].is-logging-out::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: color-mix(in srgb, var(--accent) 35%, transparent);
+      animation: logout-progress var(--logout-delay) linear both;
+    }
+    @keyframes logout-progress {
+      from { clip-path: inset(0 100% 0 0); }
+      to { clip-path: inset(0); }
+    }
     .account-profile-image-preview {
       display: grid;
       place-items: center;

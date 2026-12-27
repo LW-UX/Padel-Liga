@@ -369,6 +369,12 @@
     });
   }
 
+  // „SPIELTAG 3  ·  30. NOVEMBER - …“ wird zu „Spieltag 3“; Sonderausgaben heißen „Final Four“ oder „Saisonabschluss“.
+  function articleIssueLabel(article) {
+    return (article.meta || `Spieltag ${article.spieltag}`).split('·')[0].trim()
+      .replace(/\p{L}+/gu, word => word[0].toUpperCase() + word.slice(1).toLowerCase());
+  }
+
   function getArticleLinks(availableSeasons) {
     if (!articlesReady || core.quoteAuthorQuery(query) !== null) return [];
     return availableSeasons.flatMap(season => (cache.articles.get(season.id)?.data || [])
@@ -377,7 +383,7 @@
         const url = routing.getSectionUrl(season.id, 'infos');
         url.searchParams.set('artikelLesen', '1');
         url.hash = `artikel-${article.spieltag}`;
-        return titleLink(article.title, url, season.label);
+        return titleLink(article.title, url, `${articleIssueLabel(article)} · ${season.label}`);
       }));
   }
 

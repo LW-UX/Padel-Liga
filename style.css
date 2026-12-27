@@ -343,6 +343,11 @@
     }
 
     /* ── INITIAL LOADING SKELETONS ── */
+    .is-header-pending .site-app-bar,
+    .is-content-pending :is(main, .site-footer, .site-header--mobile) { visibility: hidden; }
+    @media (width <= 768px) {
+      .is-content-pending .site-app-bar { visibility: hidden; }
+    }
     .loading-skeleton {
       --skeleton-base: color-mix(in srgb, var(--surface2) 78%, var(--border));
     }
@@ -6542,20 +6547,44 @@
       }
       .home-hero h1 { margin: 0; }
       main[aria-busy="true"] .initial-section-skeleton,
-      #prediction-overview:has(.prediction-overview-loading) + .site-section-skeleton {
-        display: grid;
-        gap: 10px;
-      }
-      main[aria-busy="true"] .initial-section-skeleton ~ * { display: none; }
+      #prediction-overview:has(.prediction-overview-loading) + .site-section-skeleton { display: grid; }
+      main[aria-busy="true"] .initial-section-skeleton ~ *,
+      main[aria-busy="true"] .widget-group:has(> .initial-section-skeleton) ~ * { display: none; }
+      .site-section-skeleton { gap: 10px; }
       .site-section-skeleton > span { min-height: 4.5rem; border-radius: var(--container-radius-sm); }
-      .site-section-skeleton[data-skeleton-kind="table"] { gap: 0.4rem; }
       .site-section-skeleton[data-skeleton-kind="table"] > span { min-height: 2rem; }
       .site-section-skeleton[data-skeleton-kind="chart"] {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       .site-section-skeleton[data-skeleton-kind="chart"] > span { min-height: 8rem; }
-      .site-section-skeleton[data-skeleton-kind="text"] > span { min-height: 0.8rem; width: 88%; }
-      .site-section-skeleton[data-skeleton-kind="text"] > span:nth-child(2) { width: 72%; }
+      .site-section-skeleton[data-skeleton-kind="chart"] > span:last-child { grid-column: 1 / -1; min-height: 14rem; }
+      /* Links die Karten, rechts eine durchgehende Spalte: Rechner und PadelTipp-Startseite. */
+      .site-section-skeleton[data-skeleton-kind="split"] {
+        grid-template-columns: minmax(0, 1fr) minmax(300px, 0.7fr);
+        column-gap: var(--section-gap);
+      }
+      .site-section-skeleton[data-skeleton-kind="split"] > span { min-height: 7rem; }
+      .site-section-skeleton[data-skeleton-kind="split"] > span:last-child { grid-area: 1 / 2 / span 3; }
+      /* Finale über den beiden Halbfinals. */
+      .site-section-skeleton[data-skeleton-kind="bracket"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: min(100%, 780px);
+        margin-inline: auto;
+      }
+      .site-section-skeleton[data-skeleton-kind="bracket"] > span { min-height: 9rem; }
+      .site-section-skeleton[data-skeleton-kind="bracket"] > span:first-child {
+        grid-column: 1 / -1;
+        justify-self: center;
+        width: 46%;
+      }
+      /* Links das Inhaltsverzeichnis, rechts der Text. */
+      .site-section-skeleton[data-skeleton-kind="text"] {
+        grid-template-columns: 14.5rem minmax(0, 1fr);
+        gap: 1rem 1.75rem;
+      }
+      .site-section-skeleton[data-skeleton-kind="text"] > span { grid-column: 2; min-height: 0.8rem; width: 88%; }
+      .site-section-skeleton[data-skeleton-kind="text"] > span:nth-child(3n) { width: 72%; }
+      .site-section-skeleton[data-skeleton-kind="text"] > span:first-child { grid-area: 1 / 1 / span 6; width: 12.75rem; min-height: 14rem; }
       .prediction-overview-loading { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
       :is(.info-anchor, .info-group, #all-time-ranking-profile-layout, [id^="artikel-"]) {
         scroll-margin-top: max(82px, calc(var(--site-app-bar-height, 0px) + 12px));

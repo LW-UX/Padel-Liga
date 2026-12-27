@@ -140,7 +140,10 @@ test('chart library loads once on demand and allows a retry after a failed downl
   for (const filename of ['index.html', 'tipp/index.html']) {
     const html = fs.readFileSync(path.join(root, filename), 'utf8');
     assert.doesNotMatch(html, /<script[^>]+src="[^"]*chart\.js/);
-    assert.ok([...html.matchAll(/<script([^>]+)src=/g)].every(match => match[1].includes('defer')));
+    // Nur was die Kopfzeile sofort fertig sortiert, darf das Zeichnen aufhalten.
+    const blocking = [...html.matchAll(/<script([^>]+)src="([^"?]+)/g)].filter(match => !match[1].includes('defer'))
+      .map(match => path.basename(match[2]));
+    assert.deepEqual(blocking, ['seasons.js', 'season-routing.js', 'site-navigation.js']);
   }
 });
 

@@ -3,7 +3,8 @@
   const desktop = window.matchMedia('(width > 768px)');
   const seasons = window.PADEL_SEASONS || [];
   const area = document.body.classList.contains('tip-page') ? 'tipp' : 'league';
-  const main = document.querySelector('main');
+  // Das Skript läuft direkt nach der Kopfzeile; Inhalt und Dialoge gibt es erst in prepareContent().
+  let main = null;
   const seasonMenu = document.getElementById('season-menu');
   const seasonPicker = document.getElementById('season-picker');
   const seasonLabel = document.getElementById('season-picker-label');
@@ -254,10 +255,10 @@
   }
 
   // Konto und E-Mails sind mobil Seiten des Menüs; solange eine davon offen ist, markiert die Leiste „Menü“ statt des Bereichs darunter.
-  const pageDialogs = ['auth-dialog', 'player-invite-dialog'].map(id => document.getElementById(id)).filter(Boolean);
+  let pageDialogs = [];
   let accountPageMarked = false;
   function syncMenuTab() {
-    if (!menuTab) return;
+    if (!menuTab || !main) return;
     const activeId = main.querySelector(':scope > .section.active')?.id;
     const activeLink = links.find(link => link.dataset.section === activeId);
     const accountPage = !desktop.matches && (document.documentElement.classList.contains('account-page-pending')
@@ -299,11 +300,6 @@
     hasOpenSelection: () => viewPickers.some(({ picker }) => picker.classList.contains('open'))
   });
 
-  main.querySelectorAll(':scope > .section').forEach(section => new MutationObserver(syncMenuTab)
-    .observe(section, { attributes: true, attributeFilter: ['class'] }));
-  pageDialogs.forEach(dialog => new MutationObserver(syncMenuTab)
-    .observe(dialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] }));
-  new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   const moreSelectionObserver = new MutationObserver(syncMoreSelection);
   [startLink, ...moreLinks].filter(Boolean).forEach(link => moreSelectionObserver.observe(link, {
     attributes: true, attributeFilter: ['aria-current', 'hidden']
@@ -322,42 +318,41 @@
   });
   logo.href = routing.getSectionUrl(selected?.id, area === 'tipp' ? 'tippstart' : 'start', { area }).href;
 
-  // Mobil steht der Seitenkopf nur über der Startseite; der angeforderte Bereich ist deshalb schon vor dem Laden aktiv.
-  function prepareMobileLoading() {
-    const requested = routing.getRequestedSection(area);
-    const sectionId = cup && !['infos', 'menu'].includes(requested) ? 'partien' : requested;
-    if (cup) document.body.classList.add('is-cup-season');
-    if (!document.getElementById(sectionId)) return;
-    main.querySelectorAll(':scope > .section').forEach(section => {
-      section.classList.toggle('active', section.id === sectionId);
+  const requestedSection = routing.getRequestedSection(area);
+  const initialSection = cup && !['infos', 'menu'].includes(requestedSection) ? 'partien' : requestedSection;
+
+  // Im Cup entfallen Ligabereiche und Spielerauswahl von Anfang an.
+  function prepareHeader() {
+    if (cup) {
+      document.body.classList.add('is-cup-season');
+      links.forEach(link => { link.hidden = !['partien', 'infos', 'menu'].includes(link.dataset.section); });
+      document.querySelector('#partien-nav-button .site-nav-label').textContent = 'Turnierbaum';
+      viewerPicker.hidden = true;
+    }
+    links.forEach(link => {
+      const active = link.dataset.section === initialSection;
+      link.classList.toggle('active', active);
+      if (active && desktop.matches) link.setAttribute('aria-current', 'page');
     });
-    links.forEach(link => link.classList.toggle('active', link.dataset.section === sectionId));
+    if (desktop.matches) syncDesktopMenus();
   }
 
-  function prepareDesktopLoading() {
-    if (!desktop.matches) return prepareMobileLoading();
-    const requested = routing.getRequestedSection(area);
-    const sectionId = cup && requested !== 'infos' ? 'partien' : requested;
-    if (cup) {
-      links.forEach(link => { link.hidden = !['partien', 'infos'].includes(link.dataset.section); });
-      document.body.classList.add('is-cup-season');
-      document.querySelector('#partien-nav-button .site-nav-label').textContent = 'Turnierbaum';
-      document.getElementById('partien-title').textContent = 'Turnierbaum';
-      document.getElementById('viewer-picker').hidden = true;
-    }
-
-    links.forEach(link => {
-      const active = link.dataset.section === sectionId;
-      link.classList.toggle('active', active);
-      if (active) link.setAttribute('aria-current', 'page');
+  // Die Schriften der Leiste bestimmen ihre Breiten; das kurze Warten verhindert, dass die Punkte nach dem Einblenden verrutschen.
+  function revealHeader() {
+    const fonts = [logo, links[1]].map(element => {
+      const { fontWeight, fontSize, fontFamily } = getComputedStyle(element);
+      return document.fonts.load(`${fontWeight} ${fontSize} ${fontFamily}`);
     });
+    const reveal = () => document.documentElement.classList.remove('is-header-pending');
+    return Promise.race([Promise.all(fonts), new Promise(resolve => setTimeout(resolve, 200))]).then(reveal, reveal);
+  }
 
+  function prepareSkeletons() {
     const skeletonKinds = {
-      rangliste: 'table', partien: 'cards', rechner: 'cards', verlauf: 'chart', infos: 'text',
+      rangliste: 'table', partien: cup ? 'bracket' : 'cards', rechner: 'split', verlauf: 'chart', infos: 'text',
       tippuebersicht: 'table', tipptabelle: 'table', tippen: 'cards'
     };
     main.querySelectorAll(':scope > .section').forEach(section => {
-      section.classList.toggle('active', section.id === sectionId);
       const heading = section.querySelector('.sh');
       const kind = skeletonKinds[section.id];
       if (!heading || !kind) return;
@@ -365,15 +360,37 @@
       skeleton.className = 'site-section-skeleton initial-section-skeleton loading-skeleton';
       skeleton.dataset.skeletonKind = kind;
       skeleton.setAttribute('aria-hidden', 'true');
-      const rows = kind === 'table' ? 8 : 3;
+      const rows = { table: 8, chart: 7, split: 4, text: 6 }[kind] || 3;
       for (let i = 0; i < rows; i++) skeleton.append(document.createElement('span'));
       heading.after(skeleton);
     });
   }
 
+  // Läuft am Ende des Dokuments. Der angeforderte Bereich ist so schon vor dem Laden der Daten aktiv.
+  function prepareContent() {
+    main = document.querySelector('main');
+    pageDialogs = ['auth-dialog', 'player-invite-dialog'].map(id => document.getElementById(id)).filter(Boolean);
+    if (cup) {
+      document.getElementById('partien-title').textContent = 'Turnierbaum';
+      ['match-sort-toggle', 'match-scope-toggle'].forEach(id => { document.getElementById(id).hidden = true; });
+    }
+    const sections = main.querySelectorAll(':scope > .section');
+    if (document.getElementById(initialSection)) {
+      sections.forEach(section => section.classList.toggle('active', section.id === initialSection));
+    }
+    if (desktop.matches) prepareSkeletons();
+    syncDesktopMenus();
+    sections.forEach(section => new MutationObserver(syncMenuTab)
+      .observe(section, { attributes: true, attributeFilter: ['class'] }));
+    pageDialogs.forEach(dialog => new MutationObserver(syncMenuTab)
+      .observe(dialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] }));
+    new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    // Der Inhalt erscheint nie vor der Kopfzeile.
+    headerReady.then(() => document.documentElement.classList.remove('is-content-pending'));
+  }
+
   setSeasonOptions(publicSeasons, selected);
-  prepareDesktopLoading();
-  syncDesktopMenus();
+  prepareHeader();
   desktop.addEventListener('change', renderSeasonOptions);
   desktop.addEventListener('change', syncDesktopMenus);
   const barObserver = new ResizeObserver(() => {
@@ -408,5 +425,6 @@
     updateMobileHeader();
   }
 
-  window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions };
+  const headerReady = revealHeader();
+  window.PadelSiteNavigation = { prepareContent, setLeagueLogo, setSeasonOptions };
 })();

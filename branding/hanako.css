@@ -162,8 +162,9 @@ html:root #whats-new-title em {
   color: var(--hanako);
 }
 
-/* Schwebende Karten wie auf der Vorlage */
-.widget {
+/* Schwebende Karten wie auf der Vorlage. Die Ankündigung auf der Startseite ist selbst schon eine Karte, ihr Artikel darin bleibt flach. */
+.widget,
+html:root .article-card:not(.home-announcement .article-card) {
   box-shadow: 0 4px 18px var(--shadow-color);
 }
 

@@ -641,7 +641,19 @@
     return state.accountTab ?? (state.profile?.app_role === 'tipper' ? 'settings' : 'games');
   }
 
+  // Auf dem Desktop steht das Profilbild direkt unter dem Konto; mobil entfällt der Kontokopf, dort eröffnet es die Einstellungen.
+  function placeProfileImageSettings() {
+    const section = document.querySelector('[data-account-profile-image]');
+    const header = document.querySelector('.account-header');
+    const settings = document.querySelector('.account-settings');
+    if (!section || !header || !settings) return;
+    if (accountDesktop.matches) {
+      if (header.nextElementSibling !== section) header.after(section);
+    } else if (settings.firstElementChild !== section) settings.prepend(section);
+  }
+
   function renderAccountTabs() {
+    placeProfileImageSettings();
     const activeTab = getAccountTab();
     for (const button of document.querySelectorAll('[data-account-tab]')) {
       const selected = button.dataset.accountTab === activeTab;
@@ -663,7 +675,7 @@
     }
   }
 
-  // Desktop-Konto: links unter „Konto“ der Menüpunkt „Profil“, darunter Partienübersicht und Einstellungen als kleine Zwischenüberschriften mit ihren Abschnitten.
+  // Desktop-Konto: links unter „Konto“ die Menüpunkte „Profil“ und „Profilbild“, darunter Partienübersicht und Einstellungen als kleine Zwischenüberschriften mit ihren Abschnitten.
   function renderAccountSectionNav() {
     const nav = document.querySelector('.account-section-nav');
     if (!nav || !accountDesktop.matches) return;
@@ -682,10 +694,11 @@
     };
     const group = (title, headings, anchor) => `<h3>${escapeHtml(title)}</h3>${headings.map((heading, index) => item(heading, index ? '' : anchor)).join('')}`;
     const profile = document.getElementById('account-display-name');
+    const profileImage = document.getElementById('account-profile-image-title');
     const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
     const settings = Array.from(document.querySelectorAll('.account-settings > .match-group h3')).filter(visible);
     const markup = [
-      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-title">Profil</button>` : '',
+      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-title">Profil</button>${visible(profileImage) ? item(profileImage) : ''}` : '',
       group('Partienübersicht', games, 'account-games-title'),
       visible(document.getElementById('account-settings-title')) ? group('Einstellungen', settings, 'account-settings-title') : ''
     ].join('');
@@ -3132,6 +3145,35 @@
     document.getElementById('auth-dialog')?.close();
   }
 
+  // Ausgeloggt wird erst, wenn der Ladebalken im Button voll ist. Ein zweiter Klick oder das Schließen des Kontos bricht ab.
+  const LOGOUT_DELAY = 3000;
+  let logoutCountdown = null;
+
+  function cancelLogoutCountdown() {
+    if (!logoutCountdown) return;
+    window.clearTimeout(logoutCountdown.timer);
+    logoutCountdown.button.classList.remove('is-logging-out');
+    logoutCountdown.button.textContent = 'Ausloggen';
+    logoutCountdown = null;
+  }
+
+  function toggleLogoutCountdown(button) {
+    if (logoutCountdown) {
+      cancelLogoutCountdown();
+      return;
+    }
+    button.style.setProperty('--logout-delay', `${LOGOUT_DELAY}ms`);
+    button.classList.add('is-logging-out');
+    button.textContent = 'Abbrechen';
+    const timer = window.setTimeout(async () => {
+      cancelLogoutCountdown();
+      await state.client.auth.signOut();
+      state.accountTab = null;
+      closeAuthDialog();
+    }, LOGOUT_DELAY);
+    logoutCountdown = { button, timer };
+  }
+
   function consumeRequestedAccountOpen() {
     if (!shouldOpenAccountFromLink || !state.session?.user) return;
     shouldOpenAccountFromLink = false;
@@ -3388,7 +3430,7 @@
     const playerId = state.profile?.player_id;
     if (!file || !playerId || state.profileImageBusy) return;
     if (!file.type.startsWith('image/')) {
-      setAccountSettingsMessage('Bitte wähle eine Bilddatei aus.', 'error');
+      setAuthMessage('Bitte wähle eine Bilddatei aus.', 'error');
       return;
     }
     state.profileImageDeleteArmed = false;
@@ -3397,14 +3439,14 @@
       images = await window.PadelProfileImageEditor.open(file);
     } catch (error) {
       console.error('Profilbild konnte nicht geöffnet werden:', error);
-      setAccountSettingsMessage('Das Bild konnte nicht geöffnet werden. Bitte versuche ein anderes Bild.', 'error');
+      setAuthMessage('Das Bild konnte nicht geöffnet werden. Bitte versuche ein anderes Bild.', 'error');
       return;
     }
     if (!images) return;
 
     state.profileImageBusy = true;
     renderProfileImageSettings();
-    setAccountSettingsMessage('Profilbild wird gespeichert …');
+    setAuthMessage('Profilbild wird gespeichert …');
     try {
       const bucket = state.client.storage.from(PROFILE_IMAGE_BUCKET);
       for (const [name, blob] of [['profile.webp', images.profile], ['thumb.jpg', images.thumb]]) {
@@ -3418,10 +3460,10 @@
       const { data: version, error } = await state.client.rpc('set_my_profile_image');
       if (error) throw error;
       window.PadelPlayerImages.setVersion(playerId, version);
-      setAccountSettingsMessage('Profilbild gespeichert.', 'success');
+      setAuthMessage('Profilbild gespeichert.', 'success');
     } catch (error) {
       console.error('Profilbild konnte nicht gespeichert werden:', error);
-      setAccountSettingsMessage('Das Profilbild konnte nicht gespeichert werden. Bitte versuche es erneut.', 'error');
+      setAuthMessage('Das Profilbild konnte nicht gespeichert werden. Bitte versuche es erneut.', 'error');
     } finally {
       state.profileImageBusy = false;
       renderProfileImageSettings();
@@ -3439,7 +3481,7 @@
     state.profileImageDeleteArmed = false;
     state.profileImageBusy = true;
     renderProfileImageSettings();
-    setAccountSettingsMessage('Profilbild wird gelöscht …');
+    setAuthMessage('Profilbild wird gelöscht …');
     try {
       const { error: removeError } = await state.client.rpc('remove_my_profile_image');
       if (removeError) throw removeError;
@@ -3448,10 +3490,10 @@
         .from(PROFILE_IMAGE_BUCKET)
         .remove(PROFILE_IMAGE_FILES.map(name => `${playerId}/${name}`));
       if (error) console.error('Profilbild-Dateien konnten nicht entfernt werden:', error);
-      setAccountSettingsMessage('Profilbild gelöscht.', 'success');
+      setAuthMessage('Profilbild gelöscht.', 'success');
     } catch (error) {
       console.error('Profilbild konnte nicht gelöscht werden:', error);
-      setAccountSettingsMessage('Das Profilbild konnte nicht gelöscht werden. Bitte versuche es erneut.', 'error');
+      setAuthMessage('Das Profilbild konnte nicht gelöscht werden. Bitte versuche es erneut.', 'error');
     } finally {
       state.profileImageBusy = false;
       renderProfileImageSettings();
@@ -4930,7 +4972,7 @@ Dein Hanako-Leben-Squad`;
       const accountSection = event.target.closest('[data-account-section]');
       if (accountSection) {
         const id = accountSection.dataset.accountSection;
-        if (id !== 'account-display-name') state.accountTab = id.startsWith('account-games-') ? 'games' : 'settings';
+        if (document.getElementById(id)?.closest('#account-games-panel, #account-settings-panel')) state.accountTab = id.startsWith('account-games-') ? 'games' : 'settings';
         pinnedAccountSection = id;
         syncAccountSectionNav();
         scrollToAccountHeading(id, { focus: true, anchor: accountSection.dataset.accountAnchor });
@@ -4992,9 +5034,7 @@ Dein Hanako-Leben-Squad`;
         return;
       }
       if (event.target.closest('[data-auth-logout]')) {
-        await state.client.auth.signOut();
-        state.accountTab = null;
-        closeAuthDialog();
+        toggleLogoutCountdown(event.target.closest('[data-auth-logout]'));
         return;
       }
       const confirmResultButton = event.target.closest('[data-result-confirm]');
@@ -5358,6 +5398,7 @@ Dein Hanako-Leben-Squad`;
         accountPresentationSwitches--;
         return;
       }
+      cancelLogoutCountdown();
       event.currentTarget.querySelectorAll('.account-booking-help-panel:popover-open').forEach(panel => {
         panel.hidePopover();
       });
