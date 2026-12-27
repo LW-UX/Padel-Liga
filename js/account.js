@@ -3148,12 +3148,23 @@
   // So lange läuft der Balken auch nach einem kurzen Tippen, damit der Countdown erkennbar ist.
   const LOGOUT_MIN_FEEDBACK = 250;
   let logoutHold = null;
+  let isLoggingOut = false;
 
-  async function logout() {
-    cancelLogoutHold();
-    await state.client.auth.signOut();
-    state.accountTab = null;
-    closeAuthDialog();
+  async function logout(button) {
+    if (isLoggingOut) return;
+    isLoggingOut = true;
+    // Ab hier bricht Loslassen nicht mehr ab; der volle Balken bleibt stehen, bis das Konto geschlossen und ausgeblendet ist.
+    logoutHold = null;
+    try {
+      await state.client.auth.signOut();
+      state.accountTab = null;
+      closeAuthDialog();
+    } finally {
+      window.setTimeout(() => {
+        button.classList.remove('is-holding');
+        isLoggingOut = false;
+      }, 500);
+    }
   }
 
   function cancelLogoutHold() {
@@ -3167,9 +3178,9 @@
   }
 
   function startLogoutHold(button) {
-    if (logoutHold) return;
+    if (logoutHold || isLoggingOut) return;
     button.classList.add('is-holding');
-    logoutHold = { button, startedAt: performance.now(), timer: window.setTimeout(logout, LOGOUT_HOLD) };
+    logoutHold = { button, startedAt: performance.now(), timer: window.setTimeout(() => logout(button), LOGOUT_HOLD) };
   }
 
   function bindLogoutButton(button) {
@@ -3194,7 +3205,7 @@
     });
     // Hilfstechnik kann nicht gedrückt halten und löst nur einen Klick ohne Zeiger aus.
     button.addEventListener('click', event => {
-      if (event.detail === 0) void logout();
+      if (event.detail === 0) void logout(button);
     });
   }
 
