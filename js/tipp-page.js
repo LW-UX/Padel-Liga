@@ -36,6 +36,15 @@
     return data;
   }
 
+  // Ob ein Cup aktiv ist, weiß nur die Datenbank; erst damit steht fest, ob die Leiste ihn wie auf der Ligaseite als Schildchen nennt.
+  async function syncCupSeasonReset(selected) {
+    if (selected.visualTheme !== 'cup') return;
+    const { data, error } = await window.PadelKonto.getClient().rpc('get_public_seasons');
+    if (error || !Array.isArray(data)) return;
+    selected.active = data.some(season => season.is_active && season.id === (selected.databaseId || selected.id));
+    window.PadelSiteNavigation?.setSeasonOptions(getSeasonOptions(), selected);
+  }
+
   // Die Saisondatei liefert nur noch redaktionelle Inhalte wie Artikel und Infotexte.
   function mergeEditorialSeason(selected, databaseSeason, editorialSeason) {
     return {
@@ -259,6 +268,10 @@
         window.history.pushState(current === 'tippmenu' ? { menuReturn: true } : null, '', url.href);
       }
       showSection(id);
+      // Seiten unter „Menü“ gleiten beim Öffnen von rechts herein; der Rückweg läuft umgekehrt.
+      if (current === 'tippmenu' && mobileViewportQuery.matches && document.querySelector(`#tippmenu a[data-section="${id}"]`)) {
+        window.PadelSwipeGesture?.animateIn(document.getElementById(id), 1);
+      }
     }
 
     document.addEventListener('click', event => {
@@ -287,16 +300,22 @@
         requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'instant' }));
       }
     });
+    // Aus dem Menü geöffnete Bereiche führen per Zurück-Button und Wischen nach rechts dorthin zurück.
+    function backToMenu() {
+      if (window.history.state?.menuReturn) window.history.back();
+      else navigate('tippmenu');
+      window.PadelSwipeGesture?.animateIn(document.getElementById('tippmenu'), -1);
+    }
+    document.addEventListener('click', event => {
+      if (event.target.closest('[data-menu-back]')) backToMenu();
+    });
     // Mobil per horizontalem Wischen zwischen den Bereichen der unteren Leiste einschließlich Menü wechseln.
     window.PadelSwipeGesture?.attach(document.querySelector('main'), {
       enabled: () => mobileViewportQuery.matches,
       onSwipe: (step, { fromEdge } = {}) => {
         const activeId = document.querySelector('main > .section.active')?.id;
-        // Aus dem Menü geöffnete Bereiche führt Wischen nach rechts wie die Zurück-Geste ins Menü zurück.
         if (step < 0 && activeId && document.querySelector(`#tippmenu a[data-section="${activeId}"]`)) {
-          if (window.history.state?.menuReturn) window.history.back();
-          else navigate('tippmenu');
-          window.PadelSwipeGesture.animateIn(document.getElementById('tippmenu'), -1);
+          backToMenu();
           return;
         }
         if (fromEdge) return;
@@ -562,6 +581,7 @@
       showSection(window.PadelSeasonRouting.getRequestedSection('tipp'));
       window.PADEL_SEASON = null;
       const accountReady = window.PadelKonto.init();
+      void syncCupSeasonReset(selected).catch(() => {});
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),

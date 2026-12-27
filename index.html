@@ -13,7 +13,7 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="mask-icon" href="data/safari-pinned-tab.svg" color="#d4f53a">
   <link rel="manifest" href="manifest.webmanifest?v=2026-11-03-timeless">
-  <link rel="stylesheet" href="branding/og-design.css?v=4e25d5ca7b">
+  <link rel="stylesheet" href="branding/og-design.css?v=8748744b7d">
   <script>
     // Browser laden CSS-Masken von file:// nicht; lokal geöffnet werden die Firmenlogos daher ohne Maske gezeigt.
     if (location.protocol === 'file:') document.documentElement.classList.add('is-file-protocol');
@@ -43,9 +43,9 @@
     })();
   </script>
   <link rel="stylesheet" href="achievements.css?v=2026-10-31">
-  <link rel="stylesheet" href="style.css?v=2026-12-27-logo-motion">
+  <link rel="stylesheet" href="style.css?v=2026-12-27-menue-seiten">
   <link rel="stylesheet" href="site-search.css?v=2026-12-18-search-enter">
-  <link rel="stylesheet" href="account.css?v=2026-12-18-aufraeumen">
+  <link rel="stylesheet" href="account.css?v=2026-12-27-menue-seiten">
   <link rel="stylesheet" href="court-availability.css?v=2026-12-21-datumszeile">
   <link rel="stylesheet" href="whats-new.css?v=2026-11-05-cursors-11">
   <script>
@@ -66,7 +66,7 @@
   <script defer src="js/web-analytics.js?v=2026-12-18-ohne-admins"></script>
   <script defer src="data/seasons.js?v=2026-11-18-search-editorial"></script>
   <script defer src="js/season-routing.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="js/site-navigation.js?v=2026-12-27-websitewechsel"></script>
+  <script defer src="js/site-navigation.js?v=2026-12-27-menue-seiten"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="data/players.js?v=2026-12-17-racket-shapes"></script>
   <script defer src="data/training-matches.js"></script>
@@ -83,11 +83,11 @@
   <script defer src="js/table-core.js?v=2026-11-30-visible-ranking-sort"></script>
   <script defer src="js/number-motion.js?v=2026-12-17-number-motion"></script>
   <script defer src="js/live-ticker.js?v=2026-12-18-aufraeumen"></script>
-  <script defer src="js/mobile-dialog-pages.js?v=2026-12-18-zurueck-wischen"></script>
+  <script defer src="js/mobile-dialog-pages.js?v=2026-12-27-menue-seiten"></script>
   <script defer src="js/branding-preview.js?v=2026-11-06-og-outer-border"></script>
   <script defer src="js/court-availability.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="js/home-matchday.js?v=2026-12-16-account-tabs"></script>
-  <script defer src="js/account.js?v=2026-12-18-aufraeumen"></script>
+  <script defer src="js/account.js?v=2026-12-27-menue-seiten"></script>
   <script defer src="js/preview-window.js?v=2026-12-18-aufraeumen"></script>
   <script defer src="js/swipe-gesture.js?v=2026-12-18-zurueck-wischen"></script>
   <script defer src="js/name-nowrap.js?v=2026-11-12-name-nowrap"></script>
@@ -103,7 +103,7 @@
   <script defer src="js/site-search-core.js?v=2026-12-18-search-team-layout"></script>
   <script defer src="js/selection-motion.js?v=2026-12-27-logo"></script>
   <script defer src="js/site-search.js?v=2026-12-18-search-comparison-names"></script>
-  <script defer src="js/app.js?v=2026-12-27-websitewechsel"></script>
+  <script defer src="js/app.js?v=2026-12-27-menue-seiten"></script>
   <script defer src="js/press-feedback.js?v=2026-12-18-tab-press"></script>
 </head>
 <body>
@@ -121,10 +121,6 @@
       <span class="app-bar-wordmark">Padel<em>Liga</em></span>
       <span class="sr-only">– Startseite</span>
     </a>
-    <button class="app-bar-view-reset" id="app-bar-view-reset" type="button" hidden>
-      <span data-view-reset-label></span>
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
-    </button>
   </div>
   <nav class="site-nav" aria-label="Hauptnavigation">
     <a class="site-nav-start" data-section="start" href="./"><svg class="site-nav-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="site-nav-icon-fill" stroke="none" d="M12 5.2 6.5 10V19.5h4v-5h3v5h4V10Z"/><path d="M4 11.5 12 4.5l8 7"/><path d="M6.5 9.8V19.5h4v-5h3v5h4V9.8"/></svg><span class="site-nav-label">Start</span></a>
@@ -167,6 +163,10 @@
     </div>
   </nav>
   <div class="context-actions global-actions" id="global-actions" data-global-actions>
+    <button class="app-bar-season-reset" id="app-bar-season-reset" type="button" hidden>
+      <span data-season-reset-label></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
     <div class="global-actions-list" id="global-actions-list" data-global-actions-list>
       <a class="secondary-button secondary-button--icon global-action" id="external-game-link" href="https://lw-ux.github.io/PadelPong/" target="_blank" rel="noopener" aria-label="PadelPong in neuem Tab öffnen" title="PadelPong" data-global-action data-global-action-close>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10l3 3 1 8-3 1-4-4h-4l-4 4-3-1 1-8z"/><path d="M7 9v5m-2.5-2.5h5M16 10h.01M18 13h.01"/></svg>
@@ -656,6 +656,7 @@
   <section id="rechner" class="section">
     <div id="league-calculator">
       <div class="sh">
+        <button class="secondary-button menu-back-button" type="button" data-menu-back aria-label="Zurück zum Menü"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div class="heading-row">
           <h2 class="sh-title-with-help">Ligarechner
             <span class="th-help-wrap">
@@ -711,6 +712,7 @@
     </div>
     <div id="final-four-calculator" hidden>
       <div class="sh sh-with-control section-subheading">
+        <button class="secondary-button menu-back-button" type="button" data-menu-back aria-label="Zurück zum Menü"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
         <h2 class="sh-title-with-help">Final4-Rechner
           <span class="th-help-wrap">
             <span class="help-icon" tabindex="0" aria-label="Final4-Rechner erklären">?</span>
@@ -752,6 +754,7 @@
   <!-- INFOS -->
   <section id="infos" class="section">
     <div class="sh">
+      <button class="secondary-button menu-back-button" type="button" data-menu-back aria-label="Zurück zum Menü"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
       <h2>Infos</h2>
       <div class="sh-meta">Regeln & Informationen</div>
     </div>
@@ -759,7 +762,7 @@
       <aside class="widget info-menu-card">
         <h3 class="info-menu-desktop-label">Inhalte</h3>
         <button type="button" class="info-menu-toggle" data-info-menu-toggle aria-expanded="false" aria-controls="info-menu">
-          <span>Inhalte</span>
+          <span><span class="sr-only">Abschnitt: </span><span data-info-menu-current>Kurzinfo</span></span>
           <span class="info-menu-chevron" aria-hidden="true"></span>
         </button>
         <nav id="info-menu" class="info-menu"></nav>
@@ -1181,6 +1184,7 @@
           <div class="court-access-health" data-court-access-health role="status" aria-live="polite" hidden></div>
           <div id="account-games-panel" role="tabpanel" aria-labelledby="account-games-tab" tabindex="0">
             <div class="sh sh-with-control">
+              <button class="secondary-button menu-back-button" type="button" data-page-back aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button>
               <h2 class="sh-title-with-help" id="account-games-title">Partienübersicht
                 <span class="th-help-wrap account-booking-help" data-account-games-help hidden>
                   <button class="help-icon" type="button" aria-label="Partienübersicht erklären" popovertarget="account-games-help">?</button>
@@ -1251,7 +1255,7 @@
             </div>
           </div>
           <section id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab" tabindex="0" hidden>
-            <div class="sh"><h2 id="account-settings-title">Einstellungen</h2></div>
+            <div class="sh"><button class="secondary-button menu-back-button" type="button" data-page-back aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="account-settings-title">Einstellungen</h2></div>
             <div class="account-settings">
               <section class="account-profile-image match-group" data-account-profile-image aria-labelledby="account-profile-image-title" hidden>
                 <h3 id="account-profile-image-title">Profilbild</h3>
@@ -1374,6 +1378,7 @@
 <dialog class="dialog" id="player-invite-dialog" aria-labelledby="player-invite-title">
   <button class="secondary-button modal-close-button" type="button" data-player-invite-close aria-label="Einladung schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
   <div class="dialog-card">
+    <div class="sh mobile-page-heading"><button class="secondary-button menu-back-button" type="button" data-page-back aria-label="Zurück"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7"/></svg></button><h2>E-Mails</h2></div>
     <div class="eyebrow">Kontoverwaltung</div>
     <h2 id="player-invite-title">Spielerzugänge</h2>
     <p class="dialog-copy">Ordne die Arbeits-E-Mail zu und erstelle bei Bedarf eine persönliche Einladung für den manuellen Versand. Bereits zugeordnete Spieler können erneut eingeladen werden.</p>

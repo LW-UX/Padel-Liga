@@ -882,6 +882,7 @@
       .dialog-card { padding: 1.1rem 0.5rem; }
       /* .dialog--page wirkt auf dem Handy wie eine eigene Seite; das Konto nur im eingeloggten Zustand. */
       .dialog--page:not([data-presentation="panel"]),
+      .dialog[data-mobile-page],
       #auth-dialog:has(#auth-account-view:not([hidden]), #auth-password-view:not([hidden])) {
         width: 100vw;
         height: 100vh;
@@ -894,25 +895,31 @@
       .dialog--page:not([data-presentation="panel"])::backdrop,
       #auth-dialog:has(#auth-account-view:not([hidden]), #auth-password-view:not([hidden]))::backdrop { background: var(--bg); backdrop-filter: none; }
       .dialog--page .dialog-card,
+      .dialog[data-mobile-page] .dialog-card,
       #auth-dialog:has(#auth-account-view:not([hidden]), #auth-password-view:not([hidden])) .dialog-card {
         height: 100%;
         max-height: none;
         padding: 1.1rem 1rem;
       }
-      /* Eingeloggt ist das Konto eine Seite im Menü: nicht modal, unter der unteren Leiste und ohne Schließen-Kreuz. */
+      /* Eingeloggtes Konto und E-Mails sind Seiten im Menü: nicht modal, unter der unteren Leiste und ohne Schließen-Kreuz. */
+      #player-invite-dialog[data-mobile-page],
       #auth-dialog[data-mobile-page] {
         position: fixed;
         z-index: 1100;
         inset: 0;
       }
+      #player-invite-dialog[data-mobile-page] :is(.dialog-card > .eyebrow, #player-invite-title),
+      #player-invite-dialog[data-mobile-page] .modal-close-button,
       #auth-dialog[data-mobile-page] .modal-close-button { display: none; }
+      .dialog[data-mobile-page] .dialog-copy { margin-top: 0; }
       html.account-page-pending :is(main, .site-footer, .site-header--mobile) { visibility: hidden; }
+      #player-invite-dialog[data-mobile-page] .dialog-card,
       #auth-dialog[data-mobile-page]:has(#auth-account-view) .dialog-card {
         padding: calc(1.75rem + env(safe-area-inset-top)) 1rem calc(80px + var(--tab-bar-offset) + env(safe-area-inset-bottom));
       }
     }
-    html:has(#auth-dialog[data-mobile-page][open]),
-    body:has(#auth-dialog[data-mobile-page][open]) {
+    html:has(.dialog[data-mobile-page][open]),
+    body:has(.dialog[data-mobile-page][open]) {
       overflow: hidden;
       overscroll-behavior: none;
     }
@@ -987,6 +994,7 @@
       box-shadow: 0 0 32px 16px var(--shadow-color);
     }
     .modal-close-button svg,
+    .menu-back-button svg,
     .training-round-remove svg {
       display: block;
       width: 18px;
@@ -2151,6 +2159,9 @@
       margin-bottom: max(0.75rem, calc(var(--section-gap) * 0.25));
     }
     .sh-with-control { align-items: center; justify-content: space-between; }
+    /* Nur mobil: Zurück-Button der Seiten unter „Menü“ und die Überschrift der E-Mail-Seite. */
+    .menu-back-button,
+    .mobile-page-heading { display: none; }
     #ranking-profile-main > .widget-group > .sh-with-control,
     #match-statistics-list-pane > .sh-with-control,
     #prediction-statistics-list-pane > .sh-with-control {
@@ -5529,49 +5540,117 @@
         max-width: 100%;
         min-width: 0;
       }
+      /* Unter der haftenden Überschrift „Infos“ haftet das Inhaltsmenü. Es sieht aus wie eine Gruppe im Menü-Bereich:
+         Die geschlossene Zeile nennt den Abschnitt, aufgeklappt folgen die übrigen Zeilen direkt darunter über dem Inhalt. */
+      #infos {
+        --info-bar-height: 56px;
+        --info-bar-top: calc(1.75rem + env(safe-area-inset-top) + 40px + 0.5rem);
+      }
+      .info-layout { display: block; }
       .info-layout > .info-menu-card {
-        position: static;
+        position: sticky;
+        z-index: 39;
+        top: var(--info-bar-top);
+        margin-bottom: 1.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: var(--bg);
+      }
+      /* Verdeckt den Inhalt in der Lücke zur Überschrift und neben den runden Ecken. */
+      .info-menu-card::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: -0.5rem -1rem;
+        background: var(--bg);
+        pointer-events: none;
       }
       .info-menu-desktop-label { display: none; }
       .info-menu-toggle {
         display: flex;
-        width: 100%;
         align-items: center;
         justify-content: space-between;
+        gap: 16px;
+        height: var(--info-bar-height);
+        padding: 0 1.3rem 0 1.1rem;
         border: 0;
-        background: transparent;
+        border-radius: var(--container-radius-sm);
+        background: var(--surface);
         color: var(--text);
         cursor: var(--cursor-pointer);
         font-family: var(--font-body);
-        font-size: var(--text-sm);
-        font-weight: 600;
-        letter-spacing: 0.1rem;
+        font-size: var(--text-base);
+        font-weight: 500;
         text-align: left;
-        text-transform: uppercase;
+        transition: border-radius 0.15s ease;
       }
-      .info-menu-toggle { padding: 0.85rem 0.15rem 0.85rem 0; justify-content: center; gap: 16px; }
+      .info-menu-card.is-expanded > .info-menu-toggle {
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
+      }
+      .info-menu-toggle .info-menu-chevron {
+        flex-basis: 0.5rem;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-color: var(--dim);
+      }
       .info-menu-toggle:focus-visible {
         outline: 2px solid var(--accent2);
         outline-offset: 2px;
       }
       .info-menu {
-        grid-template-rows: 0fr;
+        position: absolute;
+        top: 100%;
+        max-height: calc(100dvh - var(--info-bar-top) - var(--info-bar-height) - 90px - var(--tab-bar-offset));
+        padding-top: 2px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 0 0 var(--container-radius-sm) var(--container-radius-sm);
+        background: var(--bg);
+        box-shadow: 0 18px 30px var(--shadow-color);
         visibility: hidden;
         opacity: 0;
-        transition: grid-template-rows 0.25s ease, opacity 0.2s ease, visibility 0s linear 0.25s;
+        transform: translateY(-6px);
+        transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
       }
       .info-menu-card.is-expanded .info-menu {
-        grid-template-rows: 1fr;
         visibility: visible;
         opacity: 1;
+        transform: none;
         transition-delay: 0s;
       }
       .info-menu-card.is-expanded > .info-menu-toggle .info-menu-chevron {
         transform: rotate(225deg);
       }
-      .info-menu-list {
-        min-height: 0;
+      .info-menu a {
+        display: flex;
+        align-items: center;
+        min-height: 56px;
+        padding: 0.75rem 1.1rem;
+        border-radius: 0;
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 500;
+        line-height: 1.2;
+        text-align: left;
+      }
+      .info-menu a.active {
+        color: var(--menu-active-text, var(--accent));
+        background: linear-gradient(var(--menu-selection-bg), var(--menu-selection-bg)) var(--surface);
+      }
+      /* Beim Sprung liegt die Abschnittsüberschrift genau hinter der Leiste, die sie dann nennt. */
+      .info-sections > .info-anchor { scroll-margin-top: calc(var(--info-bar-top) + 22px); }
+      .info-sections > #kurzinfo,
+      .info-sections :is(.info-group, [id^="artikel-"]) { scroll-margin-top: calc(var(--info-bar-top) + var(--info-bar-height) + 1.5rem); }
+      /* Den ersten Abschnitt nennt bereits die Leiste direkt darüber. */
+      #kurzinfo > .sh {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
         overflow: hidden;
+        clip-path: inset(50%);
       }
       .info-menu-subitems {
         display: none;
@@ -6201,8 +6280,8 @@
       .site-header--mobile { display: none; }
       .site-app-bar {
         display: grid;
-        /* Gleich breite Außenspalten halten die Hauptbereiche mittig, unabhängig von Logo und Aktionen. */
-        grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+        /* Die Hauptbereiche schließen links an die Wortmarke an. */
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
         margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
       }
       .app-bar-context {
@@ -6211,12 +6290,11 @@
         align-items: center;
         gap: clamp(0.35rem, 0.8vw, 0.9rem);
       }
-      .app-bar-view-reset {
+      .app-bar-season-reset {
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
         min-width: 0;
-        max-width: clamp(7rem, 30vw - 8rem, 14rem);
         min-height: 28px;
         padding: 0 0.6rem;
         border: 0;
@@ -6229,8 +6307,7 @@
         font-weight: 500;
         white-space: nowrap;
       }
-      .app-bar-view-reset > span { overflow: hidden; text-overflow: ellipsis; }
-      .app-bar-view-reset > svg {
+      .app-bar-season-reset > svg {
         flex: none;
         width: 14px;
         height: 14px;
@@ -6239,8 +6316,10 @@
         stroke-width: 2;
         stroke-linecap: round;
       }
-      .app-bar-view-reset:is(:hover, :focus-visible) { color: var(--accent); }
-      .app-bar-view-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      /* Neben der Saison bleibt von „Was ist neu?“ nur das Symbol, damit die Leiste einzeilig bleibt. */
+      .app-bar-season-reset:not([hidden]) + .global-actions-list .whats-new-button-label { display: none; }
+      .app-bar-season-reset:is(:hover, :focus-visible) { color: var(--accent); }
+      .app-bar-season-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .site-nav-more-pages,
       .site-nav-more-view .picker-menu {
         border: var(--picker-menu-border-width) solid var(--border);
@@ -6252,10 +6331,10 @@
         z-index: auto;
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: flex-start;
         gap: 0.25rem;
         min-width: 0;
-        margin: 0;
+        margin: 0 0 0 clamp(0px, 1.5vw - 0.7rem, 0.75rem);
         padding: 0;
       }
       /* Zur Startseite führt auf dem Desktop die Wortmarke. */
@@ -6498,7 +6577,6 @@
         to { opacity: 1; }
       }
     }
-    }
 
     @media (768px < width <= 1220px) {
       .site-app-bar :is(.secondary-button, .auth-button) { padding-inline: 0.55rem; }
@@ -6568,13 +6646,46 @@
       /* Seitenköpfe ohne Unterzeile; der Umschalter steht mittig neben der Überschrift. */
       main > .section :is(.sh > .sh-meta, .sh > .heading-row > .sh-meta) { display: none; }
 
+      /* Seiten unter „Menü“: Zurück-Button links, die Überschrift rückt dafür ein. Im Cup liegt Infos in der Leiste. */
+      .mobile-page-heading { display: flex; }
+      .mobile-page-heading h2 { margin: 0; }
+      .sh:has(> .menu-back-button) {
+        position: relative;
+        align-items: center;
+        min-height: 40px;
+      }
+      body:not(.is-cup-season) .sh:has(> .menu-back-button),
+      dialog .sh:has(> .menu-back-button) { padding-left: 44px; }
+      /* Rutscht der Button unter die Überschrift, steht er bündig mit dem Inhalt. */
+      .sh:has(> .menu-back-button) > [data-training-toggle] { margin-left: -44px; }
+      /* Sieht aus wie .modal-close-button; die Tippfläche reicht unsichtbar darüber hinaus. */
+      .menu-back-button {
+        position: absolute;
+        /* Schriften sitzen verschieden hoch in ihrer Zeile; das Branding gleicht den Button auf die Mitte der Großbuchstaben an. */
+        top: calc(4px + var(--heading-cap-offset));
+        left: 0;
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        min-height: 0;
+        padding: 0;
+      }
+      .menu-back-button::after {
+        content: '';
+        position: absolute;
+        inset: -6px;
+      }
+      .menu-back-button svg { stroke-linejoin: round; }
+      .is-cup-season main .menu-back-button { display: none; }
+
       /* So weit über das Abschnittsende hinaus bleibt eine haftende Überschrift stehen: Abstand zum nächsten Abschnitt plus eine Überschrift.
          Steht an der Wurzel, weil auch der Inhalt nach der Überschrift den Wert zum Ausgleich braucht. */
       :root { --sticky-heading-handoff: 9rem; }
       /* Die Überschrift eines Bereichs haftet samt Umschaltern genau dort, wo sie steht. Eine folgende Abschnittsüberschrift
          schiebt sich darüber und deckt sie ganz ab; die vorige bleibt so lange darunter stehen, damit nichts durchscheint. */
-      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh),
-      #auth-account-view .sh:has(> h2) {
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh, .info-sections .sh),
+      :is(#auth-account-view, #player-invite-dialog) .sh:has(> h2) {
         --sticky-heading-top: calc(1.75rem + env(safe-area-inset-top));
         --sticky-heading-gap: max(0.75rem, calc(var(--section-gap) * 0.25));
         position: sticky;
@@ -6583,23 +6694,25 @@
         background: var(--bg);
       }
       /* Im Konto scrollt der Dialog selbst; die Haftlinie beginnt dort schon an seinem Innenabstand. Die Fläche deckt diesen Abstand ab. */
-      #auth-account-view .sh:has(> h2) {
+      :is(#auth-account-view, #player-invite-dialog) .sh:has(> h2) {
         top: 0;
         --sticky-heading-cover: calc(1.75rem + env(safe-area-inset-top));
       }
       :is(#ranking-profile-main > .widget-group, #match-statistics-list-pane, #prediction-statistics-list-pane) > .sh-with-control {
         --sticky-heading-gap: 1.5rem;
       }
+      /* Das Inhaltsmenü steht dicht unter „Infos“; dieser Abstand steckt auch in --info-bar-top. */
+      main > #infos.section:not(#start, #tippstart) > .sh:has(> h2) { --sticky-heading-gap: 0.5rem; }
       /* Ein negativer Außenabstand verlängert die Haftstrecke; der nächste Inhalt gleicht ihn aus, sodass nichts verrutscht. */
-      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh):has(+ :not([hidden])) {
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh, .info-sections .sh):has(+ :not([hidden])) {
         margin-bottom: calc(var(--sticky-heading-gap) - var(--sticky-heading-handoff));
       }
-      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh) + :not([hidden]) {
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh, .info-sections .sh) + :not([hidden]) {
         margin-top: var(--sticky-heading-handoff);
       }
       /* Die Fläche reicht bis zum oberen Rand und etwas unter die Überschrift, damit der Inhalt sauber darunter verschwindet. */
-      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh)::before,
-      #auth-account-view .sh:has(> h2)::before {
+      main > .section:not(#start, #tippstart, .is-cup-season #partien) .sh:has(> h2, > .heading-row > h2):not(.widget .sh, .info-sections .sh)::before,
+      :is(#auth-account-view, #player-invite-dialog) .sh:has(> h2)::before {
         content: '';
         position: absolute;
         z-index: -1;

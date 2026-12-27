@@ -213,16 +213,17 @@
     partner: ['Wer ist dein Erfolgspartner?', quiz => `Zusammen habt ihr ${share(quiz)} gewonnen.`],
     opponent: ['Gegen wen gewinnst du am liebsten?', quiz => `Du hast ${share(quiz)} gewonnen.`],
     frequent: ['Mit wem hast du am häufigsten im Team gespielt?', () => 'So oft wie mit niemandem sonst.'],
-    games: ['Wie viele Spiele hast du gewonnen?', quiz => `${quiz.answer} Spiele gingen auf dein Konto.`],
+    games: ['Wie viele Spiele hast du gewonnen?', quiz => `${quiz.answer} Spiele gingen auf dein Konto.`, 'Nicht Partien: Ein Satz mit 6:4 bringt dir 6 Spiele.'],
     charm: ['Wer ist dein Glücksbringer beim Tippen?', quiz => `${quiz.points} Tipppunkte aus Partien mit ${nameOf(quiz.answer)}`],
     matchday: ['Wie viele Punkte brachte dein bester Spieltag?', quiz => `${quiz.answer} Tipppunkte an einem einzigen Spieltag.`]
   };
   const share = ({ won, played }) => Number.isInteger(won) && Number.isInteger(played) ? `${won} von ${played} Partien` : `${Math.round(won / played * 100)} % der Partien`;
   function quizScene(quiz) {
-    const [question, solution] = QUESTIONS[quiz.kind];
+    const [question, solution, hint] = QUESTIONS[quiz.kind];
     const options = [quiz.answer, ...quiz.wrong].map(value => ({ value, order: Math.random() })).sort((a, b) => a.order - b.order);
     return single(6, 0, `
       <p class="lead rise">Kleine Quizfrage</p><h2 class="headline small rise" style="${at(150)}">${question}</h2>
+      ${hint ? `<p class="note rise" style="${at(300)}">${hint}</p>` : ''}
       <div class="answers">${options.map(({ value }, index) => `<button type="button" class="rise" style="${at(700 + index * 130)}" data-answer="${value === quiz.answer ? 'right' : 'wrong'}">${typeof value === 'number' ? `<span class="headline small">${value}</span>` : `${portrait(value)}<span class="lead">${nameOf(value)}</span>`}</button>`).join('')}</div>
       <p class="lead solution" role="status" data-solution="${escapeHtml(solution(quiz))}"></p>`, { quiz: true });
   }

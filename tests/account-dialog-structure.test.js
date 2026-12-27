@@ -66,7 +66,7 @@ test('pages keep their intended context links and account dialogs group private 
     assert.doesNotMatch(source, /data-account-settings\s+aria-expanded/);
     assert.match(source, /<aside class="account-sidebar">\s*<nav class="account-section-nav site-nav" aria-label="Kontoabschnitte"><\/nav>\s*<div class="account-sidebar-actions">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/aside>\s*<div class="account-content">/);
     assert.match(source, /role="tablist"[^>]*>\s*<button[^>]*role="tab" aria-selected="true" aria-controls="account-games-panel">Partienübersicht<\/button>\s*<button[^>]*role="tab" aria-selected="false" aria-controls="account-settings-panel"[^>]*>Einstellungen<\/button>/);
-    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><h2 id="account-settings-title">Einstellungen<\/h2><\/div>\s*<div class="account-settings">\s*<section class="account-profile-image match-group"[^>]*>\s*<h3[^>]*>Profilbild<\/h3>[\s\S]*data-account-play-time-row[\s\S]*data-account-absences[\s\S]*data-account-settings-message[^>]*><\/div>\s*<div class="auth-form-actions account-settings-footer">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/div>\s*<\/section>/);
+    assert.match(source, /id="account-settings-panel" role="tabpanel" aria-labelledby="account-settings-tab"[^>]*hidden>\s*<div class="sh"><button class="secondary-button menu-back-button"[^>]*data-page-back[\s\S]*?<\/button><h2 id="account-settings-title">Einstellungen<\/h2><\/div>\s*<div class="account-settings">\s*<section class="account-profile-image match-group"[^>]*>\s*<h3[^>]*>Profilbild<\/h3>[\s\S]*data-account-play-time-row[\s\S]*data-account-absences[\s\S]*data-account-settings-message[^>]*><\/div>\s*<div class="auth-form-actions account-settings-footer">\s*<button[^>]*data-password-change>Passwort ändern<\/button>\s*<button[^>]*data-auth-logout>Ausloggen<\/button>\s*<\/div>\s*<\/div>\s*<\/section>/);
     assert.match(source, /<dialog class="dialog"[^>]*>\s*<button class="secondary-button modal-close-button"/);
   });
   assert.match(style, /\.modal-close-button \{[\s\S]*position: absolute;[\s\S]*top: \d+px;[\s\S]*right: \d+px;/);
@@ -96,7 +96,7 @@ test('both account dialogs expose one four-group game overview', () => {
     assert.doesNotMatch(source, /Gespielte Spiele/);
     assert.doesNotMatch(source, /id="admin-all-matches"/);
     assert.doesNotMatch(source, /id="training-history"/);
-    assert.match(source, /id="account-games-panel" role="tabpanel"[^>]*>\s*<div class="sh sh-with-control">\s*<h2 class="sh-title-with-help" id="account-games-title">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
+    assert.match(source, /id="account-games-panel" role="tabpanel"[^>]*>\s*<div class="sh sh-with-control">\s*<button class="secondary-button menu-back-button"[^>]*data-page-back[\s\S]*?<\/button>\s*<h2 class="sh-title-with-help" id="account-games-title">Partienübersicht[\s\S]*?id="account-games-help"[\s\S]*?<\/h2>/);
     assert.match(source, /class="toggle"[^>]*data-account-result-scope-toggle hidden/);
     assert.match(source, /data-account-result-scope="relevant"[^>]*>Relevant<\/button>/);
     assert.match(source, /data-account-result-scope="all"[^>]*>Alle<\/button>/);

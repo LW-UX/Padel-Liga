@@ -10,7 +10,6 @@ const LEGACY_DATABASE_SEASON_IDS = Object.freeze({
 let PADEL_DATA = null;
 let selectedSeason = null;
 let selectedViewerId = 'sb';
-let authenticatedViewerId = null;
 let matchScope = 'all';
 let matchSortMode = 'matchday';
 let matchSortDescending = false;
@@ -263,6 +262,13 @@ function resolveSeasonReference(seasonReference) {
   return { publicId, databaseId };
 }
 
+// Neben der Ligasaison kann ein Cup aktiv sein. Voreinstellung ist immer genau ein Wettbewerb, die Liga hat Vorrang.
+function markDefaultSeason(seasons) {
+  const active = seasons.filter(season => season.active && !season.hidden);
+  const standard = active.find(season => season.visualTheme !== 'cup') || active[0];
+  return seasons.map(season => ({ ...season, default: season === standard }));
+}
+
 async function loadDatabaseSeasonOptions() {
   const client = getSupabaseClient();
   if (!client) return;
@@ -285,14 +291,14 @@ async function loadDatabaseSeasonOptions() {
       startDate: season.starts_on,
       completedAt: season.completed_at,
       visualTheme: season.visual_theme || staticOption?.visualTheme || 'neutral',
-      default: Boolean(season.is_active)
+      active: Boolean(season.is_active)
     };
   });
   const databaseIds = new Set(databaseOptions.map(season => season.id));
   const staticFallbacks = [...staticOptions.values()]
     .filter(season => !databaseIds.has(season.id))
-    .map(season => ({ ...season, default: false }));
-  window.PADEL_SEASONS = orderSeasonOptions([...databaseOptions, ...staticFallbacks]);
+    .map(season => ({ ...season, active: false }));
+  window.PADEL_SEASONS = orderSeasonOptions(markDefaultSeason([...databaseOptions, ...staticFallbacks]));
 }
 
 async function loadDatabaseSeasonPayload(seasonReference) {
@@ -1477,26 +1483,12 @@ function updateViewerPicker() {
     </button>
   `).join('') + '<div class="picker-search-empty" data-viewer-search-empty hidden>Kein Spieler gefunden.</div>';
   updatePlayerProfileRankingHighlights();
-  updateViewerDeviation();
 }
-
-// Als Standard gilt der Spieler des angemeldeten Kontos; ohne ihn gibt es keine Abweichung.
-function updateViewerDeviation() {
-  const deviates = isParticipantView() && authenticatedViewerId && authenticatedViewerId !== selectedViewerId
-    && PADEL_DATA?.players.some(player => player.id === authenticatedViewerId);
-  window.PadelSiteNavigation?.setViewerDeviation(deviates ? getSelectedViewer().name : '');
-}
-
-window.PadelLigaResetViewer = () => {
-  if (authenticatedViewerId) selectViewer(authenticatedViewerId);
-};
 
 function setAuthenticatedPlayer(playerId = null) {
-  authenticatedViewerId = playerId;
   if (!isParticipantView() && PADEL_DATA?.players.some(player => player.id === playerId)) {
     selectViewer(playerId);
   }
-  if (PADEL_DATA) updateViewerDeviation();
 }
 
 window.PadelLigaSetAuthenticatedPlayer = setAuthenticatedPlayer;
@@ -1733,7 +1725,7 @@ function getLocalPlayerProfile(playerId) {
   const participation = rankedPlayer ? [{
     seasonId: selectedSeason.id,
     seasonLabel: PADEL_DATA.label || selectedSeason.label,
-    isActive: Boolean(selectedSeason.default && !(PADEL_DATA?.completedAt || selectedSeason.completedAt)),
+    isActive: Boolean((selectedSeason.active ?? selectedSeason.default) && !(PADEL_DATA?.completedAt || selectedSeason.completedAt)),
     rank: rankedPlayer.rank,
     matches: rankedPlayer.stats.partien,
     wins: rankedPlayer.stats.siege,
@@ -3892,57 +3884,35 @@ document.addEventListener('click', event => {
     return;
   }
 
+  if (event.target.closest('[data-menu-back]')) {
+    swipeBackToMenu(document.querySelector('main > .section.active')?.id);
+    return;
+  }
+
   const infoMenuControl = event.target.closest('[data-info-menu-toggle]');
   if (infoMenuControl) {
-    const expanded = infoMenuControl.getAttribute('aria-expanded') === 'true';
-    infoMenuControl.setAttribute('aria-expanded', String(!expanded));
-    infoMenuControl.closest('.info-menu-card')?.classList.toggle('is-expanded', !expanded);
+    setInfoMenuExpanded(infoMenuControl.getAttribute('aria-expanded') !== 'true');
     return;
   }
 
   const infoMenuLink = event.target.closest('#info-menu a');
   if (infoMenuLink) {
     event.preventDefault();
-    const infoMenuCard = infoMenuLink.closest('.info-menu-card');
-    const infoMenu = infoMenuCard?.querySelector('.info-menu');
     const targetId = decodeURIComponent(infoMenuLink.hash.slice(1));
     const target = targetId ? document.getElementById(targetId) : null;
-
+    setInfoMenuExpanded(false);
     if (target) {
-      const pinned = infoMenuLink.classList.contains('info-menu-padelpost-link')
-        ? infoMenuCard?.querySelector('#info-menu a.is-sub') : infoMenuLink;
+      const pinned = infoMenuLink.classList.contains('info-menu-padelpost-link') && !isMobileViewport()
+        ? document.querySelector('#info-menu a.is-sub') : infoMenuLink;
       pinnedInfoMenuHash = pinned?.hash || null;
       syncInfoMenu();
-      let didNavigate = false;
-      const navigateToTarget = () => {
-        if (didNavigate) return;
-        didNavigate = true;
-        const url = new URL(window.location.href);
-        url.hash = infoMenuLink.hash;
-        window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-        target.scrollIntoView();
-      };
-
-      if (!mobileViewportQuery.matches) {
-        navigateToTarget();
-      } else if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        window.requestAnimationFrame(navigateToTarget);
-      } else {
-        const handleMenuTransitionEnd = transitionEvent => {
-          if (transitionEvent.propertyName !== 'grid-template-rows') return;
-          infoMenu?.removeEventListener('transitionend', handleMenuTransitionEnd);
-          navigateToTarget();
-        };
-        infoMenu?.addEventListener('transitionend', handleMenuTransitionEnd);
-        window.setTimeout(() => {
-          infoMenu?.removeEventListener('transitionend', handleMenuTransitionEnd);
-          navigateToTarget();
-        }, 300);
-      }
-    }
-    if (mobileViewportQuery.matches) {
-      infoMenuCard?.classList.remove('is-expanded');
-      infoMenuCard?.querySelector('[data-info-menu-toggle]')?.setAttribute('aria-expanded', 'false');
+      const url = new URL(window.location.href);
+      url.hash = infoMenuLink.hash;
+      const address = `${url.pathname}${url.search}${url.hash}`;
+      // Mobil bleibt die Infoseite ein einziger Zurück-Schritt, damit Zurück direkt ins Menü führt.
+      if (isMobileViewport()) window.history.replaceState(window.history.state, '', address);
+      else window.history.pushState(null, '', address);
+      target.scrollIntoView();
     }
     return;
   }
@@ -4357,6 +4327,10 @@ function nav(id, el, { updateUrl = true, replaceHistory = false, hash = '' } = {
     window.history[method]({ leagueSection: id, ...(menuReturn ? { menuReturn } : {}) }, '', url);
   }
   renderActiveSection();
+  // Seiten unter „Menü“ gleiten beim Öffnen von rechts herein; der Rückweg läuft umgekehrt.
+  if (updateUrl && previousSection === 'menu' && isMobileViewport() && document.querySelector(`#menu a[data-section="${id}"]`)) {
+    window.PadelSwipeGesture?.animateIn(target, 1);
+  }
   if (id === 'start' && previousSection !== id) window.PadelHomeMatchday?.refreshHallCodes();
   if (hash) revealSearchTarget();
   else if (navigationPinned || id === 'detail-view') scrollToTopInstantly();
@@ -7255,16 +7229,22 @@ function renderInfos() {
 // Desktop-Inhaltsmenü der Infoseite wie das Kontomenü: Aktuell ist der letzte Abschnitt, dessen Überschrift das obere
 // Drittel erreicht hat; „PadelPost“ ist Zwischenüberschrift, ihr erster Artikel zählt ab deren Überschrift.
 // Ein angeklickter Punkt bleibt markiert, bis wieder selbst gescrollt wird.
+// Mobil haftet das Menü als Leiste unter „Infos“ und nennt den Abschnitt, dessen Überschrift hinter ihr verschwunden ist;
+// einzelne Ausgaben zählen dort zu „PadelPost“.
 let pinnedInfoMenuHash = null;
 function syncInfoMenu() {
   const menu = document.getElementById('info-menu');
   if (!menu) return;
-  const items = [...menu.querySelectorAll('a[href^="#"]:not(.info-menu-padelpost-link)')];
+  const mobile = isMobileViewport();
+  const toggle = document.querySelector('[data-info-menu-toggle]');
+  const links = [...menu.querySelectorAll('a[href^="#"]')];
+  const items = links.filter(link => !link.classList.contains(mobile ? 'is-sub' : 'info-menu-padelpost-link'));
   let current = null;
-  if (!isMobileViewport() && document.getElementById('infos')?.classList.contains('active')) {
+  if (document.getElementById('infos')?.classList.contains('active')) {
     current = items.find(link => link.hash === pinnedInfoMenuHash) || null;
     if (!current) {
-      const line = window.innerHeight / 3;
+      const bar = toggle.getBoundingClientRect();
+      const line = mobile ? bar.top + bar.height / 2 : window.innerHeight / 3;
       const firstArticle = items.find(link => link.classList.contains('is-sub'));
       current = items[0] || null;
       items.forEach(link => {
@@ -7275,13 +7255,29 @@ function syncInfoMenu() {
         && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = items.at(-1);
     }
   }
-  items.forEach(link => {
+  if (mobile && current) toggle.querySelector('[data-info-menu-current]').textContent = current.textContent;
+  links.forEach(link => {
     const active = link === current;
     if (link.classList.contains('active') !== active) link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'location');
     else link.removeAttribute('aria-current');
   });
 }
+
+function setInfoMenuExpanded(expanded) {
+  const toggle = document.querySelector('[data-info-menu-toggle]');
+  toggle.setAttribute('aria-expanded', String(expanded));
+  toggle.closest('.info-menu-card').classList.toggle('is-expanded', expanded);
+}
+document.addEventListener('click', event => {
+  if (!event.target.closest('.info-menu-card')) setInfoMenuExpanded(false);
+});
+document.addEventListener('keydown', event => {
+  const toggle = document.querySelector('[data-info-menu-toggle][aria-expanded="true"]');
+  if (event.key !== 'Escape' || !toggle) return;
+  setInfoMenuExpanded(false);
+  toggle.focus({ preventScroll: true });
+});
 let infoMenuFrame = 0;
 window.addEventListener('scroll', () => {
   cancelAnimationFrame(infoMenuFrame);
@@ -9980,12 +9976,12 @@ function getSwipeableSections() {
     .map(link => link.dataset.section);
 }
 
-// Infos und Rechner liegen im Menü: Wischen nach rechts führt wie die Zurück-Geste dorthin zurück.
+// Infos und Rechner liegen im Menü: Zurück-Button und Wischen nach rechts führen wie die Zurück-Geste dorthin zurück.
 function swipeBackToMenu(sectionId) {
   if (!sectionId || !document.querySelector(`#menu a[data-section="${sectionId}"]`)) return false;
   if (window.history.state?.menuReturn) window.history.back();
   else nav('menu', null, { replaceHistory: true });
-  window.PadelSwipeGesture.animateIn(document.getElementById('menu'), -1);
+  window.PadelSwipeGesture?.animateIn(document.getElementById('menu'), -1);
   return true;
 }
 

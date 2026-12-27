@@ -8,7 +8,7 @@
   const seasonPicker = document.getElementById('season-picker');
   const seasonLabel = document.getElementById('season-picker-label');
   const logo = document.getElementById('app-bar-logo');
-  const viewReset = document.getElementById('app-bar-view-reset');
+  const seasonReset = document.getElementById('app-bar-season-reset');
   const bar = document.querySelector('.site-app-bar');
   const nav = bar.querySelector('.site-nav');
   const moreToggle = nav.querySelector('.site-nav-more-toggle');
@@ -36,7 +36,6 @@
     </g>`;
   let seasonOptions = [];
   let selectedSeason;
-  let viewerDeviation = '';
 
   function renderSeasonOptions() {
     routing.setSeasonPickerLabel(selectedSeason);
@@ -69,39 +68,28 @@
     seasonOptions = options;
     selectedSeason = selected;
     renderSeasonOptions();
-    renderViewReset();
+    renderSeasonReset();
   }
 
-  function getDeviatingFromSeason() {
-    const standard = seasonOptions.find(season => season.default);
-    return standard && selectedSeason && standard.id !== selectedSeason.id ? standard : null;
+  function getCurrentSeason() {
+    return seasonOptions.find(season => season.default);
   }
 
-  // Die Leiste nennt Spieler und Saison nur, solange sie vom Standard abweichen.
-  function renderViewReset() {
-    const label = [
-      viewerPicker && !viewerPicker.hidden && viewerDeviation,
-      getDeviatingFromSeason() && selectedSeason.label
-    ].filter(Boolean).join(', ');
-    viewReset.hidden = !label;
-    viewReset.querySelector('[data-view-reset-label]').textContent = label;
-    viewReset.setAttribute('aria-label', `${label} zurücksetzen`);
-    viewReset.title = `${label} – zurück zur Standardansicht`;
+  // Die Leiste nennt nur nicht aktive Saisons und Cups. Ob ein Cup aktiv ist, steht erst mit den Datenbankdaten fest.
+  function renderSeasonReset() {
+    const current = getCurrentSeason();
+    const isInactive = selectedSeason?.visualTheme === 'cup' ? selectedSeason.active === false : !selectedSeason?.default;
+    seasonReset.hidden = !selectedSeason || !current || current.id === selectedSeason.id || !isInactive;
+    if (seasonReset.hidden) return;
+    seasonReset.querySelector('[data-season-reset-label]').textContent = selectedSeason.label;
+    seasonReset.title = `${selectedSeason.label} – zurück zur aktuellen Saison`;
+    seasonReset.setAttribute('aria-label', seasonReset.title);
   }
 
-  function setViewerDeviation(name) {
-    viewerDeviation = name || '';
-    renderViewReset();
-  }
-
-  viewReset.addEventListener('click', () => {
-    if (viewerDeviation) window.PadelLigaResetViewer?.();
-    const season = getDeviatingFromSeason();
-    if (season) {
-      window.location.assign(routing.getSeasonUrl(season.id, area === 'tipp' ? 'tipp' : 'league', {
-        preserveSearch: true, preserveHash: true, clearDetails: true
-      }));
-    } else if (viewReset.hidden) logo.focus({ preventScroll: true });
+  seasonReset.addEventListener('click', () => {
+    window.location.assign(routing.getSeasonUrl(getCurrentSeason().id, area === 'tipp' ? 'tipp' : 'league', {
+      preserveSearch: true, preserveHash: true, clearDetails: true
+    }));
   });
 
   function setLeagueLogo(cup) {
@@ -265,15 +253,15 @@
     return moreLinks.includes(link) && !(cup && link.dataset.section === 'infos');
   }
 
-  // Die mobile Kontoseite gehört zum Menü; solange sie offen ist, markiert die Leiste „Menü“ statt des Bereichs darunter.
-  const accountDialog = document.getElementById('auth-dialog');
+  // Konto und E-Mails sind mobil Seiten des Menüs; solange eine davon offen ist, markiert die Leiste „Menü“ statt des Bereichs darunter.
+  const pageDialogs = ['auth-dialog', 'player-invite-dialog'].map(id => document.getElementById(id)).filter(Boolean);
   let accountPageMarked = false;
   function syncMenuTab() {
     if (!menuTab) return;
     const activeId = main.querySelector(':scope > .section.active')?.id;
     const activeLink = links.find(link => link.dataset.section === activeId);
     const accountPage = !desktop.matches && (document.documentElement.classList.contains('account-page-pending')
-      || Boolean(accountDialog?.open && accountDialog.hasAttribute('data-mobile-page')));
+      || pageDialogs.some(dialog => dialog.open && dialog.hasAttribute('data-mobile-page')));
     if (accountPage !== accountPageMarked) {
       accountPageMarked = accountPage;
       links.forEach(link => {
@@ -313,8 +301,8 @@
 
   main.querySelectorAll(':scope > .section').forEach(section => new MutationObserver(syncMenuTab)
     .observe(section, { attributes: true, attributeFilter: ['class'] }));
-  if (accountDialog) new MutationObserver(syncMenuTab)
-    .observe(accountDialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] });
+  pageDialogs.forEach(dialog => new MutationObserver(syncMenuTab)
+    .observe(dialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] }));
   new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   const moreSelectionObserver = new MutationObserver(syncMoreSelection);
   [startLink, ...moreLinks].filter(Boolean).forEach(link => moreSelectionObserver.observe(link, {
@@ -420,5 +408,5 @@
     updateMobileHeader();
   }
 
-  window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions, setViewerDeviation };
+  window.PadelSiteNavigation = { setLeagueLogo, setSeasonOptions };
 })();

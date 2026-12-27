@@ -210,6 +210,7 @@ test('PadelTipp starts season, module and account together without blocking on a
     },
     mergeEditorialSeason: (selected, databaseSeason, editorialSeason) => ({ ...databaseSeason, ...editorialSeason }),
     renderSeasonPicker() {},
+    async syncCupSeasonReset() {},
     bindNavigation() {},
     showSection() {},
     hydrateSeason: value => value,

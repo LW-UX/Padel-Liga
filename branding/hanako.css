@@ -24,6 +24,7 @@
   --text-heading: 2rem;
   --heading-letter-spacing: 0;
   --heading-font-weight: 700;
+  --heading-cap-offset: -0.6px;
 
   /* Look der Inhaltsbereiche */
   --section-gap: 2rem;
@@ -372,7 +373,7 @@ html:root .primary-button:not(.secondary-button, :hover, :focus-visible) {
 }
 
 /* Schließen-Buttons liegen über Inhalten und brauchen bei jeder Bildschirmgröße eine deckende Fläche. */
-html:root :is(.modal-close-button, .detail-view-close):not(:hover, :focus, :focus-visible) {
+html:root :is(.modal-close-button, .menu-back-button, .detail-view-close):not(:hover, :focus, :focus-visible) {
   background-color: var(--surface);
 }
 

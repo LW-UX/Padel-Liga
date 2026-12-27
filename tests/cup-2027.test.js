@@ -46,7 +46,7 @@ test('Cup 2027 is selectable without replacing Winter 2026 as default', () => {
     default: false
   });
   assert.match(app, /const staticFallbacks = \[\.\.\.staticOptions\.values\(\)\]/);
-  assert.match(app, /window\.PADEL_SEASONS = orderSeasonOptions\(\[\.\.\.databaseOptions, \.\.\.staticFallbacks\]\)/);
+  assert.match(app, /window\.PADEL_SEASONS = orderSeasonOptions\(markDefaultSeason\(\[\.\.\.databaseOptions, \.\.\.staticFallbacks\]\)\)/);
 });
 
 test('Cup mode renders its own navigation and responsive knockout funnel', () => {
@@ -87,4 +87,17 @@ test('Cup final awards Champion and Finale badges automatically', () => {
   assert.match(achievementMigration, /'winner',\s*'Champion',[\s\S]*?200[\s\S]*?member\.team = new\.winner/);
   assert.match(achievementMigration, /'finalist',\s*'Finale',[\s\S]*?100[\s\S]*?member\.team <> new\.winner/);
   assert.match(achievementMigration, /matches_award_knockout_final_achievements/);
+});
+
+test('an active league stays the default season while a cup is active', () => {
+  const source = app.match(/function markDefaultSeason\([^]*?\n\}/)[0];
+  const markDefaultSeason = vm.runInNewContext(`(${source})`);
+  const cup = { id: '2027-cup', visualTheme: 'cup', active: true };
+  const league = { id: '2027-sommer', visualTheme: 'summer', active: true };
+  const getDefaults = seasons => Array.from(markDefaultSeason(seasons)).filter(season => season.default).map(season => season.id);
+
+  assert.deepEqual(getDefaults([cup, league]), ['2027-sommer']);
+  assert.deepEqual(getDefaults([cup, { ...league, active: false }]), ['2027-cup']);
+  assert.deepEqual(getDefaults([cup, { ...league, hidden: true }]), ['2027-cup']);
+  assert.deepEqual(getDefaults([{ ...cup, active: false }]), []);
 });

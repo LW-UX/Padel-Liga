@@ -24,6 +24,7 @@
   --text-heading: 2rem;
   --heading-letter-spacing: 0;
   --heading-font-weight: 700;
+  --heading-cap-offset: 0.2px;
 
   /* Look der Inhaltsbereiche */
   --section-gap: 1.5rem;

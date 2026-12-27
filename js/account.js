@@ -3071,12 +3071,29 @@
     return !accountDesktop.matches && !document.getElementById('auth-account-view')?.hidden;
   }
 
-  function showAuthDialog(dialog) {
-    document.documentElement?.classList.remove('account-page-pending');
-    const asPage = isAccountPagePresentation();
+  function showPageDialog(dialog, asPage) {
     dialog.toggleAttribute('data-mobile-page', asPage);
     if (asPage) dialog.show();
     else dialog.showModal();
+  }
+
+  // Aus dem Menü geöffnet, gleitet der Inhalt wie bei Infos und Rechner von rechts herein.
+  function slideMenuPageIn(dialogId) {
+    const card = document.querySelector(`#${dialogId}[data-mobile-page][open] .dialog-card`);
+    if (card) window.PadelSwipeGesture?.animateIn(card, 1);
+  }
+
+  function showAuthDialog(dialog) {
+    document.documentElement?.classList.remove('account-page-pending');
+    showPageDialog(dialog, isAccountPagePresentation());
+  }
+
+  // Auch „E-Mails“ ist mobil eine Seite des Menüs und auf dem Desktop ein Dialog.
+  function syncPlayerInvitePresentation() {
+    const dialog = document.getElementById('player-invite-dialog');
+    if (!dialog?.open || dialog.hasAttribute('data-mobile-page') === !accountDesktop.matches) return;
+    dialog.close();
+    showPageDialog(dialog, !accountDesktop.matches);
   }
 
   function syncAccountPresentation() {
@@ -3907,7 +3924,7 @@ Dein Hanako-Leben-Squad`;
     if (select) select.disabled = true;
     setPlayerInviteMessage('Spieler werden geladen …');
     const dialog = document.getElementById('player-invite-dialog');
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) showPageDialog(dialog, !accountDesktop.matches);
 
     const { data, error } = await state.client.rpc('get_admin_player_invitation_options');
     if (error) setPlayerInviteMessage(getFriendlyAuthError(error), 'error');
@@ -4736,6 +4753,7 @@ Dein Hanako-Leben-Squad`;
       renderAccountSectionNav();
       renderPlayerAbsences();
       syncAccountPresentation();
+      syncPlayerInvitePresentation();
       const dialog = document.getElementById('auth-dialog');
       if (!dialog?.open || document.getElementById('auth-account-view').hidden) return;
       if (accountDesktop.matches && getAccountTab() === 'settings') scrollToAccountHeading('account-settings-title');
@@ -4822,10 +4840,13 @@ Dein Hanako-Leben-Squad`;
       const menuAccountTab = event.target.closest('[data-menu-account-tab]');
       if (menuAccountTab) {
         openAuthDialog({ tab: menuAccountTab.dataset.menuAccountTab });
+        slideMenuPageIn('auth-dialog');
         return;
       }
       if (event.target.closest('[data-menu-account-invites]')) {
-        await openPlayerInviteDialog();
+        const opening = openPlayerInviteDialog();
+        slideMenuPageIn('player-invite-dialog');
+        await opening;
         return;
       }
       if (event.target.closest('[data-menu-account-profile]')) {
@@ -4942,6 +4963,11 @@ Dein Hanako-Leben-Squad`;
       }
       if (event.target.closest('[data-player-invite-open]')) {
         await openPlayerInviteDialog();
+        return;
+      }
+      if (event.target.closest('[data-page-back]')) {
+        event.target.closest('dialog').close();
+        window.PadelMobileDialogPages?.slideMenuIn();
         return;
       }
       if (event.target.closest('[data-player-invite-close]')) {
@@ -5293,11 +5319,11 @@ Dein Hanako-Leben-Squad`;
     document.getElementById('auth-dialog')?.addEventListener('click', event => {
       if (event.target === event.currentTarget) closeAuthDialog();
     });
-    // Ein Tab der unteren Leiste verlässt die Kontoseite. Erst nach deren Zurück-Schritt wechselt die Navigation
+    // Ein Tab der unteren Leiste verlässt Konto und E-Mails. Erst nach deren Zurück-Schritt wechselt die Navigation
     // den Bereich, damit der Zurück-Schritt nicht den neuen Bereich zurücknimmt. Der darunterliegende Bereich bleibt dabei stehen.
     document.addEventListener('click', event => {
-      const dialog = document.getElementById('auth-dialog');
-      if (!dialog?.open || !dialog.hasAttribute('data-mobile-page')) return;
+      const dialog = document.querySelector('dialog[data-mobile-page][open]');
+      if (!dialog) return;
       const tab = event.target.closest('nav.site-nav > a[data-section]');
       if (!tab || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -5309,7 +5335,7 @@ Dein Hanako-Leben-Squad`;
         done = true;
         if (!document.getElementById(tab.dataset.section)?.classList.contains('active')) tab.click();
       };
-      closeAuthDialog();
+      dialog.close();
       if (!leavesHistoryEntry) return navigate();
       window.addEventListener('popstate', () => setTimeout(navigate), { once: true });
       setTimeout(navigate, 600);
