@@ -134,7 +134,7 @@ test('both account dialogs expose one four-group game overview', () => {
   assert.match(accountScript, /function keepTrainingPickerSearchVisible\(searchInput\)[\s\S]*targetOffset = Math\.min\(200,[\s\S]*window\.setTimeout\(alignInput, 350\)/);
   assert.match(accountScript, /searchInput\.focus\(\{ preventScroll: true \}\);\s*keepTrainingPickerSearchVisible\(searchInput\);/);
   assert.match(pages[1], /class="secondary-button secondary-button--dropdown secondary-button--with-icon global-action"[^>]*data-season-toggle/);
-  assert.match(style, /\bh2 \{[^}]*font-size: var\(--text-heading\);[^}]*font-weight: var\(--heading-font-weight\);/);
+  assert.match(style, /^\s*h2(?:,\s*\.page-title)? \{[^}]*font-size: var\(--text-heading\);[^}]*font-weight: var\(--heading-font-weight\);/m);
   assert.match(style, /\.secondary-button \{[\s\S]*font-family: var\(--font-body\);[\s\S]*font-size: 0\.78rem;[\s\S]*font-weight: 500;/);
   assert.match(style, /\.secondary-button--dropdown \{[^}]*position: relative;[^}]*padding-right: 1\.8rem;/);
   assert.doesNotMatch(style, /\.picker-toggle/);
