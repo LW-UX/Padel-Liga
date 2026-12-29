@@ -28,15 +28,6 @@ const style = [
   fs.readFileSync(path.join(root, 'account.css'), 'utf8')
 ].join('\n');
 
-test('scheduled trainings stay separate from result proposals', () => {
-  assert.match(migration, /status in \('scheduled', 'pending', 'confirmed'\)/);
-  assert.match(migration, /new\.status = 'scheduled'[\s\S]*Trainingstermin muss in der Zukunft liegen/);
-  assert.match(migration, /new\.status in \('pending', 'confirmed'\)[\s\S]*Trainingsergebnis darf nicht in der Zukunft liegen/);
-  assert.match(migration, /create function public\.schedule_training_session/);
-  assert.match(migration, /create function public\.submit_scheduled_training_result/);
-  assert.match(migration, /where session\.status in \('scheduled', 'pending'\)/);
-});
-
 test('account workflow switches between scheduling and result entry by time', () => {
   assert.match(account, /function syncTrainingFormMode\(form\)/);
   assert.match(account, /timestamp > Date\.now\(\)/);

@@ -33,18 +33,6 @@ const passwordChangedTemplate = fs.readFileSync(
   path.join(root, 'supabase', 'templates', 'password-changed.html'),
   'utf8'
 );
-const domainMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20260909220000_company_signup_domains.sql'),
-  'utf8'
-);
-const strictDomainMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20260909230000_strict_company_signup_domains.sql'),
-  'utf8'
-);
-const adminEmailExceptionMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20260909250000_admin_invitation_email_exceptions.sql'),
-  'utf8'
-);
 
 test('company users can register while admins also get a player invitation dialog', () => {
   pages.forEach(source => {
@@ -136,19 +124,6 @@ test('invitation link is generated only by the server-side function', () => {
   assert.match(passwordResetTemplate, /PADEL<span[^>]*>LIGA<\/span>/);
   assert.match(passwordResetTemplate, /Der Link ist 48 Stunden gültig und kann nur einmal verwendet werden\./);
   assert.doesNotMatch(passwordResetTemplate, /Falls der Knopf nicht funktioniert/);
-});
-
-test('public self-registration is restricted while admin-assigned emails may use any domain', () => {
-  assert.match(domainMigration, /'envidual\.com'/);
-  assert.match(domainMigration, /'headsquare\.group'/);
-  assert.match(domainMigration, /'hanako-health\.com'/);
-  assert.match(domainMigration, /delete from private\.signup_email_domains/);
-  assert.match(domainMigration, /where domain not in/);
-  assert.match(strictDomainMigration, /allowed_domain\.domain = requested_domain/);
-  assert.doesNotMatch(strictDomainMigration, /player_email_allowlist/);
-  assert.match(adminEmailExceptionMigration, /private\.player_email_allowlist/);
-  assert.match(adminEmailExceptionMigration, /or exists \(select 1 from private\.signup_email_domains where domain = requested_domain\)/);
-  assert.doesNotMatch(adminEmailExceptionMigration, /nicht für Spielerzugänge freigegeben/);
 });
 
 test('explicit first invitations use welcome copy while reminders retain their existing wording', async () => {

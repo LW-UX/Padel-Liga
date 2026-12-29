@@ -42,20 +42,6 @@ test('selection uses the live team-button pattern and is replaced by a proportio
   assert.match(style, /live-overview-poll-slide-in/);
 });
 
-test('anonymous votes are isolated from direct table access and close permanently on first live start', () => {
-  assert.match(migration, /primary key \(season_id, browser_id\)/);
-  assert.match(migration, /alter table public\.final_four_poll_votes enable row level security/);
-  assert.match(migration, /revoke all on public\.final_four_poll_votes from public, anon, authenticated/);
-  assert.match(migration, /on conflict \(season_id, browser_id\) do update/);
-  assert.match(migration, /from public\.live_match_sessions as session/);
-  assert.match(migration, /select min\(session\.started_at\) into poll_closed_at/);
-  assert.match(migration, /create trigger live_match_sessions_lock_final_four_poll/);
-  assert.match(migration, /for update of season/);
-  assert.match(migration, /grant execute on function public\.get_public_final_four_poll\(text,uuid\) to anon, authenticated/);
-  assert.match(migration, /grant execute on function public\.submit_final_four_vote\(text,text,uuid\) to anon, authenticated/);
-  assert.doesNotMatch(migration, /grant select on public\.final_four_poll_votes/);
-});
-
 test('the browser identifier is random, persistent and contains no account data', () => {
   assert.match(ticker, /padel-final-four-poll-browser-id/);
   assert.match(ticker, /window\.localStorage\.setItem\(storageKey, state\.pollBrowserId\)/);

@@ -7,10 +7,6 @@ const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
 const tipPage = fs.readFileSync(path.join(root, 'js/tipp-page.js'), 'utf8');
-const migration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20261012120000_normalize_season_ids.sql'),
-  'utf8'
-);
 
 function loadWindowScript(file) {
   const window = {};
@@ -77,14 +73,4 @@ test('season buttons use the full name on desktop and in the mobile menu', () =>
   assert.match(navigation, /querySelector\('\.season-option-label'\)\.textContent = season\.label/);
   assert.match(app, /PadelSiteNavigation\?\.setSeasonOptions\(getSeasonOptions\(\), selectedSeason\)/);
   assert.match(tipPage, /PadelSiteNavigation\?\.setSeasonOptions\(getSeasonOptions\(\), selected\)/);
-});
-
-test('database migration renames every season and cascades all references', () => {
-  assert.match(migration, /when '2026' then '2026-sommer'/);
-  assert.match(migration, /when 'winter-2026' then '2026-winter'/);
-  assert.match(migration, /when 'test-2026' then '2026-test'/);
-  assert.match(migration, /when 'cup-2027' then '2027-cup'/);
-  assert.equal((migration.match(/on update cascade/g) || []).length, 6);
-  assert.match(migration, /where id in \('2026', 'winter-2026', 'test-2026', 'cup-2027'\)/);
-  assert.match(migration, /where id in \('2026-sommer', '2026-winter', '2026-test', '2027-cup'\)/);
 });

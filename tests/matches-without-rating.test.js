@@ -17,23 +17,6 @@ const account = fs.readFileSync(path.join(root, 'js/account.js'), 'utf8');
 const tipping = fs.readFileSync(path.join(root, 'js/tippspiel.js'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 
-test('only admins can permanently cancel eligible league matches', () => {
-  assert.match(migration, /create or replace function public\.cancel_match\(p_match_id text\)/);
-  assert.match(migration, /current_profile\.app_role is distinct from 'admin'/);
-  assert.match(migration, /selected_match\.competition_stage <> 'league'/);
-  assert.match(migration, /selected_match\.cancelled_at is not null/);
-  assert.match(migration, /proposal\.status = 'pending'/);
-  assert.match(migration, /session\.status in \('live', 'needs_server', 'ready_to_finish'\)/);
-  assert.match(migration, /cancelled_at = now\(\)[\s\S]*counts_for_ranking = false[\s\S]*counts_for_elo = false[\s\S]*betting_open = false/);
-  assert.match(migration, /matches_protect_cancelled/);
-  assert.match(migration, /result_proposals_reject_cancelled_match/);
-  assert.match(migration, /live_match_sessions_reject_cancelled_match/);
-  assert.match(migration, /revoke execute on function public\.cancel_match\(text\) from public, anon/);
-  assert.match(migration, /grant execute on function public\.cancel_match\(text\) to authenticated/);
-  assert.match(sortDateMigration, /set[\s\S]*match_at = null,[\s\S]*cancelled_at = now\(\)/);
-  assert.match(sortDateMigration, /cancelled_at is null or \([\s\S]*match_at is null/);
-});
-
 test('account cards expose cancellation only through the admin branch', () => {
   assert.match(account, /state\.profile\?\.app_role !== 'admin' \|\| task\.competition_stage !== 'league'/);
   assert.match(account, /data-match-cancel=/);

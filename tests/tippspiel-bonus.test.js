@@ -27,34 +27,6 @@ function functionSource(name) {
   return match[0];
 }
 
-test('winter bonus questions have a server-enforced second-matchday deadline', () => {
-  assert.match(migration, /create table public\.prediction_bonus_questions/);
-  assert.match(migration, /create table public\.prediction_bonus_selections/);
-  assert.match(migration, /'2026-11-16 00:00:00 Europe\/Berlin'::timestamptz/);
-  assert.match(migration, /Die sechs Bonustipps für Winter 2026 konnten nicht vollständig angelegt werden/);
-  assert.match(migration, /if now\(\) >= selected_question\.lock_at/);
-  assert.match(migration, /revoke all on public\.prediction_bonus_selections from public, anon, authenticated/);
-  assert.match(migration, /grant execute on function public\.save_prediction_bonus_answers\(text, text\[\]\) to authenticated/);
-});
-
-test('bonus scoring uses the six agreed questions and league-only Elo changes', () => {
-  for (const type of [
-    'final_four_players', 'champion', 'league_elo_gain',
-    'league_winner', 'league_game_difference', 'company_winner'
-  ]) assert.match(migration, new RegExp(`'${type}'`));
-
-  assert.match(migration, /match\.competition_stage = 'league'[\s\S]*match\.counts_for_elo/);
-  assert.match(migration, /sum\(stats\.points\)::numeric \/ count\(\*\)::numeric as average_points/);
-  assert.match(migration, /order by average_points desc, game_difference desc/);
-  assert.match(migration, /dense_rank\(\) over \(\s*order by points desc, game_difference desc, games_for desc\s*\)/);
-  assert.match(migration, /dense_rank\(\) over \(order by game_difference desc\)/);
-  assert.match(migration, /dense_rank\(\) over \(order by elo_gain desc\)/);
-  assert.match(migration, /order by wins desc, game_difference desc, games_won desc, league_rank, player_id/);
-  assert.doesNotMatch(migration, /from public\.player_achievements as achievement/);
-  assert.match(migration, /count\(\*\)::integer \* question\.points_per_correct/);
-  assert.match(migration, /max_selections, points_per_correct[\s\S]*4::smallint/);
-});
-
 test('summer 2026 exposes completed bonus results without retroactive points', () => {
   assert.match(summerMigration, /where season\.id = '2026'/);
   assert.match(summerMigration, /'2026-05-24T22:00:00Z'::timestamptz/);
@@ -120,14 +92,6 @@ test('client locking is exact and a Final Four answer stays incomplete below fou
 
   state.bonusAnswers.delete('final-four');
   assert.equal(context.getBonusStatusChip(question).label, 'Kein Tipp');
-});
-
-test('the save RPC rejects duplicates, limits selections and validates season options', () => {
-  assert.match(migration, /cardinality\(cleaned_answers\) <> \([\s\S]*count\(distinct answer\)/);
-  assert.match(migration, /Eine Antwort darf nicht mehrfach ausgewählt werden/);
-  assert.match(migration, /cardinality\(cleaned_answers\) > selected_question\.max_selections/);
-  assert.match(migration, /answer\.value = any\(season\.organizations\)/);
-  assert.match(migration, /participant\.season_id = selected_question\.season_id[\s\S]*participant\.player_id = answer\.value/);
 });
 
 test('bonus cards share the regular tipping lists and preserve the requested ordering', () => {

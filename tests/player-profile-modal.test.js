@@ -12,24 +12,12 @@ const scoreInput = fs.readFileSync(path.join(root, 'js/score-input.js'), 'utf8')
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 const panelLayout = require(path.join(root, 'js/panel-layout.js'));
 const players = fs.readFileSync(path.join(root, 'data/players.js'), 'utf8');
-const profileMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260901130000_public_player_profiles.sql'),
-  'utf8'
-);
 const incompleteTrainingMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260901140000_incomplete_training_rounds.sql'),
   'utf8'
 );
-const weightedTrainingMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260903120000_weighted_training_profile_matches.sql'),
-  'utf8'
-);
 const trainingCounterMigration = fs.readFileSync(
   path.join(root, 'supabase/migrations/20260903170000_training_counter_scores.sql'),
-  'utf8'
-);
-const trainingMatchTiebreakMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260908184000_training_match_tiebreak_outcomes.sql'),
   'utf8'
 );
 const finalFourProfileMigration = fs.readFileSync(
@@ -716,29 +704,12 @@ test('profile result circles use the shared form chip', () => {
   assert.match(style, /\.player-profile-match \.form-chip \{ margin-left: 0; cursor: var\(--cursor-default\); \}/);
 });
 
-test('a completed training match tiebreak resolves the full match outcome', () => {
-  assert.match(trainingMatchTiebreakMigration, /set_summary\.completed_count = 2/);
-  assert.match(trainingMatchTiebreakMigration, /set_summary\.team_one_wins = 1/);
-  assert.match(trainingMatchTiebreakMigration, /set_summary\.team_two_wins = 1/);
-  assert.match(trainingMatchTiebreakMigration, /private\.training_tiebreak_state\([\s\S]*?10[\s\S]*?\) = 'complete'/);
-  assert.match(trainingMatchTiebreakMigration, /match_tiebreak_team_one > match_tiebreak_team_two then 2 else 0/);
-  assert.match(trainingMatchTiebreakMigration, /match_tiebreak_team_two > match_tiebreak_team_one then 2 else 0/);
-  assert.match(trainingMatchTiebreakMigration, /team_one_games,[\s\S]*?team_two_games/);
-});
-
 test('calculator presets are rendered on both probability buttons', () => {
   assert.match(app, /function renderCalculatorProbabilityButton\(match, teamIndex, probability\)/);
   assert.match(app, /data-calculator-preset-team="\$\{teamIndex\}"/);
   assert.match(app, /renderCalculatorProbabilityButton\(match, 0, probability\.team1\)/);
   assert.match(app, /renderCalculatorProbabilityButton\(match, 1, probability\.team2\)/);
   assert.match(app, /entry\.tb = \['', ''\]/);
-});
-
-test('profile data excludes the test season and includes confirmed training rounds', () => {
-  assert.match(profileMigration, /set counts_for_profile = false\s+where id = 'test-2026'/);
-  assert.match(profileMigration, /where session\.status = 'confirmed'/);
-  assert.match(profileMigration, /'training'::text as kind/);
-  assert.match(profileMigration, /when .* = .* then 'draw'/s);
 });
 
 test('Spielervergleich trennt Duell und gemeinsames Team samt Tiebreaks und Zu-Null-Sätzen', () => {

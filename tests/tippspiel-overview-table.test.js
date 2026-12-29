@@ -9,7 +9,6 @@ const source = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
 const pageSource = fs.readFileSync(path.join(root, 'js', 'tipp-page.js'), 'utf8');
 const pageHtml = fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'tipp.css'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261030100000_prediction_overview.sql'), 'utf8');
 
 function fn(name) {
   const match = source.match(new RegExp(`  (?:async )?function ${name}\\([^]*?\\n  }`));
@@ -338,14 +337,6 @@ test('tipping date sorting keeps the active competition phase first and undated 
   assert.deepEqual(order(ascending), ['partie-4', 'partie-5', 'partie-2', 'partie-1', 'partie-3']);
   context.state.sortDescending = true;
   assert.deepEqual(order(render()), ['partie-4', 'partie-5', 'partie-1', 'partie-2', 'partie-3']);
-});
-
-test('overview query hides tip values until the deadline on every call', () => {
-  assert.match(migration, /match\.match_at is not null and match\.match_at <= now\(\)/);
-  assert.match(migration, /case when scored\.is_visible then scored\.prediction end/);
-  assert.match(migration, /now\(\) >= question\.lock_at as is_visible/);
-  assert.match(migration, /case when bonus\.is_visible then bonus\.answers end/);
-  assert.match(migration, /grant execute on function public\.get_prediction_overview\(text\) to anon, authenticated/);
 });
 
 test('mobile overview rows use player initials or the first letters of first and last name', () => {

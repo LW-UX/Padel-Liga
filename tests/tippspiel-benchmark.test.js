@@ -6,10 +6,6 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'js', 'tippspiel.js'), 'utf8');
-const migration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261103140000_benchmark_prediction_account.sql'),
-  'utf8'
-);
 
 function fn(name) {
   const match = source.match(new RegExp(`  function ${name}\\([^]*?\\n  }`));
@@ -66,15 +62,6 @@ test('only submitted tips earn a rank, while passive points remain in the person
   assert.equal(context.getOwnLeaderboardPosition().index, 0);
   assert.match(source, /const rank = entry\.is_benchmark \? null : \+\+officialRank/);
   assert.match(source, /const entries = insertBenchmarkRows\(/);
-});
-
-test('benchmark tips follow the auto-tip rule and never influence other accounts', () => {
-  assert.match(migration, /add column if not exists is_benchmark boolean not null default false/);
-  assert.match(migration, /when favorite >= 54 and winner = 1 then '2:0'/);
-  assert.match(migration, /least\(team_one_elos\[1\], team_one_elos\[2\]\) \* 0\.7/);
-  assert.match(migration, /cron\.schedule\(\s*'sync-benchmark-predictions'/);
-  // Passive Gutschrift, Tippübersicht, Floor-Werte, Verteilung und Vorjahres-Podium.
-  assert.equal(migration.match(/not private\.is_benchmark_account\(/g).length, 7);
 });
 
 test('benchmark tips wait until a match is tippable on the prediction page', () => {

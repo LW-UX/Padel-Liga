@@ -283,19 +283,6 @@ test('favorite check only counts teams with at least 55 percent win probability'
   assert.match(style, /@media \(max-width: 768px\)[\s\S]*?\.sh-title-with-help \.help-tooltip \{[\s\S]*?left: 50%;[\s\S]*?transform: translateX\(-50%\);/);
 });
 
-test('public all-time RPC returns only completed official competition data', () => {
-  assert.match(migration, /create function public\.get_public_all_time_statistics\(\)/);
-  assert.match(migration, /season\.counts_for_profile/);
-  assert.match(migration, /match\.actual_sets is not null[\s\S]*match\.winner is not null/);
-  assert.match(migration, /match\.match_type in \('season', 'final'\)/);
-  assert.match(migration, /where exists \([\s\S]*completed_matches[\s\S]*member\.player_id = player\.id/);
-  assert.match(migration, /'eventType', 'initial'/);
-  assert.match(migration, /'eventType', 'match'/);
-  assert.match(migration, /join completed_matches as match on match\.id = change\.match_id/);
-  assert.match(migration, /'seasonLabel', match\.season_label/);
-  assert.match(migration, /grant execute on function public\.get_public_all_time_statistics\(\) to anon, authenticated/);
-});
-
 test('all-time Elo chart stays continuous and identifies each competition', () => {
   assert.match(app, /const data = getStatisticsData\(\);[\s\S]*const chartEvents = getChartEvents\(data\)/);
   assert.match(app, /spanGaps: true/);

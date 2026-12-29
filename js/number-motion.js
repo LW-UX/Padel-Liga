@@ -141,13 +141,14 @@
 
   const easeOutCubic = progress => 1 - (1 - progress) ** 3;
 
-  function animate(snapshots, ignore) {
+  function animate(snapshots, ignore, getPreviousText) {
     const animations = [];
     snapshots.forEach(({ root, anchored, positional }) => {
       if (!root.isConnected) return;
       collect(root, ignore).forEach(entry => {
         // Werte mit Spielerbezug zählen nur vom eigenen alten Wert, nie von dem eines anderen Spielers.
-        const previous = entry.anchored ? anchored.get(entry.anchored) : positional.get(entry.positional);
+        const visible = entry.anchored ? anchored.get(entry.anchored) : positional.get(entry.positional);
+        const previous = visible ?? (getPreviousText && tokenize(getPreviousText(entry.node.parentElement) ?? ''));
         if (!previous || previous.template !== entry.parsed.template) return;
         const pairs = entry.parsed.numbers.map((to, index) => ({ from: previous.numbers[index], to }));
         if (pairs.every(({ from, to }) => from.value === to.value)) return;
@@ -190,11 +191,12 @@
   }
 
   // Merkt die sichtbaren Zahlen, rendert neu und lässt geänderte Zahlen zum Ziel laufen.
-  function update(target, renderFn, { ignore = '' } = {}) {
+  // `getPreviousText` kann für neue Elemente einen vorher nicht sichtbaren Zahlenwert liefern.
+  function update(target, renderFn, { ignore = '', getPreviousText } = {}) {
     if (reducedMotion?.matches) return renderFn();
     const snapshots = capture(toRoots(target), ignore);
     const result = renderFn();
-    animate(snapshots, ignore);
+    animate(snapshots, ignore, getPreviousText);
     return result;
   }
 

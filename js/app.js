@@ -6716,10 +6716,22 @@ function updateDrawLuckFact(target) {
 
 function setDrawLuckEloMode(mode) {
   const nextMode = mode === 'current' ? 'current' : 'start';
-  if (nextMode === drawLuckEloMode) return;
+  const previousMode = drawLuckEloMode;
+  if (nextMode === previousMode) return;
   drawLuckEloMode = nextMode;
   const target = document.getElementById('stats-points-draw-factor-deviation');
-  if (target) window.PadelNumberMotion.update(target, () => updateDrawLuckFact(target), { ignore: STATISTICS_NUMBER_MOTION_IGNORE });
+  if (!target) return;
+  window.PadelNumberMotion.update(target, () => updateDrawLuckFact(target), {
+    ignore: STATISTICS_NUMBER_MOTION_IGNORE,
+    getPreviousText(element) {
+      if (!element.matches('.stat-shift-value')) return;
+      const playerId = element.closest('[data-motion-key]')?.dataset.motionKey;
+      const player = PADEL_DATA.players.find(entry => entry.id === playerId);
+      if (!player) return;
+      const previous = getPlayerDrawLuckElo(player, PADEL_DATA.matches, PADEL_DATA, previousMode);
+      return formatSignedInteger(previous?.diff);
+    }
+  });
 }
 
 function getMatchLeaguePoints(match, teamIndex) {
@@ -7032,7 +7044,7 @@ function renderBiggestUpsets() {
         <span class="rank-position">${index + 1}</span>
         <div>
           <div class="mini-rank-name">${renderStatTeamPlayers(getWinnerTeam(item.match))}</div>
-          <div class="hint stat-meta-line">${renderStatisticsMatchLink(item.match)} · nur ${item.winnerProbability}% Siegchance</div>
+          <div class="hint stat-meta-line">${renderStatisticsMatchLink(item.match)} · ${item.winnerProbability}% Siegchance</div>
         </div>
       </div>
     `).join('')

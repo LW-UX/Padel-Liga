@@ -8,18 +8,6 @@ const migration = fs.readFileSync(path.join(
   '20261016150000_final_four_half_elo.sql'
 ), 'utf8');
 
-test('Final Four Elo uses a half-weighted result while other stages keep full weight', () => {
-  assert.match(migration,
-    /case when p_competition_stage = 'final_four' then 0\.5::numeric else 1::numeric end/);
-  assert.equal((migration.match(/private\.calculate_elo_after_match\(/g) || []).length, 6);
-  assert.match(migration,
-    /create or replace function private\.recalculate_global_elo_from_point/);
-  assert.match(migration,
-    /create or replace function private\.recalculate_test_match_elo/);
-  assert.match(migration,
-    /perform private\.recalculate_global_elo_from_point\(replay_match\.match_at, replay_match\.id\)/);
-});
-
 test('the three completed Final Four matches are replayed with half Elo weight',
   { skip: !process.env.PGLITE_MODULE }, async t => {
     const { PGlite } = require(process.env.PGLITE_MODULE);

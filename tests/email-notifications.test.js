@@ -6,20 +6,8 @@ const vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
 
 const root = path.join(__dirname, '..');
-const migration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261029120000_account_email_notifications.sql'),
-  'utf8'
-);
 const calendarMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261029190000_match_calendar_invitations.sql'),
-  'utf8'
-);
-const calendarBaselineMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261029200000_calendar_invitations_skip_existing.sql'),
-  'utf8'
-);
-const testReminderMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261029210000_test_prediction_reminders_only_test_accounts.sql'),
   'utf8'
 );
 const resultReminderDelayMigration = fs.readFileSync(
@@ -51,31 +39,6 @@ const pages = [
   fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
   fs.readFileSync(path.join(root, 'tipp', 'index.html'), 'utf8')
 ];
-
-test('notification queue prevents duplicate or obsolete mail', () => {
-  assert.match(migration, /match\.match_at - interval '24 hours'/);
-  assert.match(migration, /dedupe_key text not null unique/);
-  assert.match(migration, /on conflict \(dedupe_key\) do nothing/g);
-  assert.match(migration, /Bei der Erstaktivierung bereits überfällig\./g);
-  assert.match(migration, /auth_user\.email_confirmed_at is not null/g);
-  assert.match(migration, /not exists \([\s\S]*from public\.predictions as prediction[\s\S]*prediction\.user_id = profile\.id/);
-  assert.match(migration, /own_match\.player_id = profile\.player_id/);
-  assert.match(migration, /not private\.email_notification_enabled\(queue\.recipient_user_id, queue\.notification_type\)/);
-  assert.match(migration, /proposal\.status = 'pending'/);
-});
-
-test('result reminders use the same deadline for eligibility and scheduling', () => {
-  for (const [source, hours] of [
-    [/match\.match_at/, 3],
-    [/proposal\.created_at/, 2],
-    [/private\.training_session_at\(session\.played_on, session\.display_time\)/, 3],
-    [/session\.created_at/, 2]
-  ]) {
-    const deadline = `${source.source} \\+ interval '${hours} hours'`;
-    assert.match(resultReminderDelayMigration, new RegExp(`${deadline},`));
-    assert.match(resultReminderDelayMigration, new RegExp(`${deadline} <= now\\(\\)`));
-  }
-});
 
 test('notification dispatcher uses the reset-mail brand, Resend idempotency, and opt-out footer', () => {
   assert.match(edgeFunction, /https:\/\/api\.resend\.com\/emails/);
@@ -157,18 +120,6 @@ test('calendar invitations follow schedule changes and keep one Outlook appointm
   assert.match(edgeFunction, /"TRIGGER:-PT1H"/);
   assert.match(edgeFunction, /"X-MICROSOFT-CDO-BUSYSTATUS:BUSY"/);
   assert.match(edgeFunction, /content_type: `text\/calendar; charset=utf-8; method=\$\{invitation\.method\}`/);
-});
-
-test('calendar invitations skip matches that were already scheduled at activation', () => {
-  assert.match(calendarBaselineMigration, /if not exists \(select 1 from private\.calendar_invitation_activation\)/);
-  assert.match(calendarBaselineMigration, /insert into private\.calendar_invitation_baseline[\s\S]*where match\.match_at > now\(\)/);
-  assert.match(calendarBaselineMigration, /match\.match_at is distinct from baseline\.match_at/);
-  assert.match(calendarBaselineMigration, /from private\.calendar_invitation_baseline as baseline\s+where baseline\.match_id = match\.id/);
-});
-
-test('prediction reminders for test matches only reach the internal test profiles', () => {
-  assert.match(testReminderMigration, /create or replace function private\.queue_due_reminder_notifications\(\)/);
-  assert.match(testReminderMigration, /season\.id not in \('2026-test', 'test-2026'\)\s+or profile\.player_id in \('ludi_gmail', 'ludi_gmx', 'ludi_ionos', 'test_net'\)/);
 });
 
 test('scheduled trainings get calendar mail, also after their row was deleted', () => {

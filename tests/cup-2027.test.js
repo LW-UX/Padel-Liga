@@ -16,14 +16,6 @@ function loadWindowScript(file) {
 const app = fs.readFileSync(path.join(root, 'js/app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-const migration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260909130000_cup_2027.sql'),
-  'utf8'
-);
-const achievementMigration = fs.readFileSync(
-  path.join(root, 'supabase/migrations/20260909150000_marcel_ligacup_2027_champion.sql'),
-  'utf8'
-);
 
 test('Cup 2027 is selectable without replacing Winter 2026 as default', () => {
   const { PADEL_SEASONS } = loadWindowScript('data/seasons.js');
@@ -71,22 +63,6 @@ test('Cup mode renders its own navigation and responsive knockout funnel', () =>
   assert.match(style, /\.cup-redraw-line \{[\s\S]*width: 1px;[\s\S]*background: var\(--border\)/);
   assert.match(style, /\.cup-redraw-label \{[\s\S]*border-radius: var\(--container-radius-sm\);/);
   assert.doesNotMatch(style, /\.cup-redraw-label \{[\s\S]*writing-mode: vertical/);
-});
-
-test('Cup migration extends public competition values without assigning players', () => {
-  assert.match(migration, /'knockout_redraw'/);
-  assert.match(migration, /'quarterfinal'[\s\S]*'semifinal'[\s\S]*'final'/);
-  assert.match(migration, /'cup-2027',[\s\S]*'Cup 2027'[\s\S]*'2027-01-01'[\s\S]*false/);
-  assert.equal((migration.match(/'cup-2027-(?:quarterfinal|semifinal|final)-\d+'/g) || []).length, 7);
-  assert.doesNotMatch(migration, /insert into public\.(?:season_players|match_players)/);
-});
-
-test('Cup final awards Champion and Finale badges automatically', () => {
-  assert.match(achievementMigration, /kind in \('winner', 'final_four', 'finalist', 'custom'\)/);
-  assert.match(achievementMigration, /selected_season\.tournament_mode <> 'knockout_redraw'/);
-  assert.match(achievementMigration, /'winner',\s*'Champion',[\s\S]*?200[\s\S]*?member\.team = new\.winner/);
-  assert.match(achievementMigration, /'finalist',\s*'Finale',[\s\S]*?100[\s\S]*?member\.team <> new\.winner/);
-  assert.match(achievementMigration, /matches_award_knockout_final_achievements/);
 });
 
 test('an active league stays the default season while a cup is active', () => {

@@ -22,7 +22,7 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
         as $$ select ($1 + $2) at time zone 'Europe/Berlin' $$;`);
     for (const name of ['20261106190000_court_booking_workflow.sql', '20261107120000_booking_mail_match_assignment.sql',
       '20261111140000_training_court_bookings.sql', '20261113140000_auto_assign_league_court_bookings.sql',
-      '20261209110000_lucky_star_court_names.sql', '20261209120000_manual_court_booking_confirmations.sql',
+      '20261117140000_booking_import_ignore_organizer.sql', '20261209110000_lucky_star_court_names.sql', '20261209120000_manual_court_booking_confirmations.sql',
       '20261209130000_auto_assign_private_training_bookings.sql', '20261209140000_training_participant_court_bookings.sql',
       '20261217180000_court_booking_invitations.sql', '20261217190000_court_booking_fill_provider_id.sql', '20261217200000_court_booking_provider_lookup.sql', '20261217210000_court_booking_provider_lookup_limit.sql']) await db.exec(migration(name));
     await db.exec(`set request.jwt.claim.role = 'service_role';
@@ -67,8 +67,8 @@ test('Match-Einladungen bevorzugen Trainings zur gleichen Zeit und werden sonst 
     assert.deepEqual(await booking(ambiguous.bookingId), { match_id: null, training_session_id: null, league_account_invited: true });
 
     // Ohne Training zur gleichen Zeit greift die Partiezuordnung innerhalb ±15 Minuten.
-    const match22 = await addMatch(22, '2099-12-23T11:30:00Z');
-    const nearby = await invite('2099-12-23T11:15:00Z');
+    const match22 = await addMatch(22, '2099-12-23T11:45:00Z');
+    const nearby = await invite('2099-12-23T11:30:00Z');
     assert.equal((await booking(nearby.bookingId)).match_id, match22);
     // Ein Training zu anderer Uhrzeit verhindert die Partiezuordnung nicht.
     const match23 = await addMatch(23, '2099-12-22T12:00:00Z');

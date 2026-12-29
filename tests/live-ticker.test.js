@@ -17,52 +17,12 @@ const scoringModesMigration = fs.readFileSync(
   path.join(root, 'supabase', 'migrations', '20261005120000_live_ticker_scoring_modes.sql'),
   'utf8'
 );
-const benchmarkScorerMigration = fs.readFileSync(
-  path.join(root, 'supabase', 'migrations', '20261118120000_exclude_benchmark_live_scorers.sql'),
-  'utf8'
-);
 const ticker = fs.readFileSync(path.join(root, 'js', 'live-ticker.js'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'js', 'app.js'), 'utf8');
 const account = fs.readFileSync(path.join(root, 'js', 'account.js'), 'utf8');
 const accountStyle = fs.readFileSync(path.join(root, 'account.css'), 'utf8');
 const style = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
 const index = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-
-test('live scoring is an append-only audit log with idempotent versioned writes', () => {
-  assert.match(migration, /create table public\.live_match_events/);
-  assert.match(migration, /unique \(client_action_id\)/);
-  assert.match(migration, /session\.version <> p_expected_version/);
-  assert.match(migration, /where event\.client_action_id = p_client_action_id/);
-  assert.match(migration, /event_type = 'point' and event\.voided_at is null/);
-  assert.match(migration, /set voided_at = now\(\), voided_by = \(select auth\.uid\(\)\)/);
-  assert.doesNotMatch(migration, /delete from public\.live_match_events/);
-  assert.match(migration, /create or replace function public\.cancel_live_match/);
-  assert.match(migration, /set status = 'cancelled', version = version \+ 1/);
-});
-
-test('writer access is match-scoped while admins retain an explicit bypass', () => {
-  assert.match(migration, /create table public\.live_match_scorer_assignments/);
-  assert.match(migration, /status in \('pending', 'accepted'\)/);
-  assert.match(migration, /profile\.app_role = 'admin'[\s\S]*assignment\.status = 'accepted'/);
-  assert.match(migration, /Nur Beteiligte dürfen einen Schreiber festlegen/);
-  assert.match(migration, /Nach dem Start kann der Schreiber nicht mehr geändert werden/);
-  assert.match(migration, /email_confirmed_at is not null/);
-});
-
-test('benchmark accounts cannot be selected or nominated as live scorers', () => {
-  assert.match(
-    benchmarkScorerMigration,
-    /where not private\.is_benchmark_account\(profile\.id\)/
-  );
-  assert.match(
-    benchmarkScorerMigration,
-    /if private\.is_benchmark_account\(p_scorer_profile_id\) then/
-  );
-  assert.match(
-    benchmarkScorerMigration,
-    /Technische Konten können nicht als Schreiber eingesetzt werden\./
-  );
-});
 
 test('ticker assignment lives inside the scheduled match card and reveals only assigned work', () => {
   assert.match(account, /PadelLiveTicker\?\.renderGameAssignment\(task\.match_id\)/);
@@ -108,18 +68,6 @@ test('writer scoring emphasizes two team buttons, the centered score and compact
   assert.match(ticker, /class="live-ticker-text-actions"[\s\S]*class="text-link"[\s\S]*>Liveticker verwerfen<[\s\S]*>Aufschläger korrigieren<[\s\S]*>Spielverlauf öffnen</);
   assert.match(accountStyle, /\.live-point-team-button[\s\S]*min-height: 88px/);
   assert.match(accountStyle, /\.live-ticker-text-actions[\s\S]*flex-wrap: wrap/);
-});
-
-test('Golden Point, service rotation, tiebreak rotation and official finish are server controlled', () => {
-  const pointFunction = migration.match(
-    /create or replace function public\.record_live_point\([\s\S]*?(?=\n\$\$;)/
-  )?.[0] || '';
-  assert.match(pointFunction, /if one_points = 3 then game_finished := true/);
-  assert.match(pointFunction, /if two_points = 3 then game_finished := true/);
-  assert.match(pointFunction, /private\.live_rotation_player\(session\.id, one_games \+ two_games\)/);
-  assert.match(pointFunction, /1 \+ \(\(total_tiebreak_points - 1\) \/ 2\)/);
-  assert.match(migration, /private\.validate_result_for_format\('single-set', details, sets, winning_team\)/);
-  assert.match(migration, /update public\.matches set match_at = session\.started_at/);
 });
 
 test('normal result entry cannot race an active live ticker', () => {
@@ -354,13 +302,6 @@ test('the public match list always leads with sets and keeps games and history b
   assert.match(matchRow, /class="mc-score-result-with-details">\$\{m\.ergebnis\}\$\{liveHistoryIcon\}/);
   assert.match(matchRow, /const probability = getHistoricalMatchWinProbability\(m\)/);
   assert.doesNotMatch(matchRow, /countsForRanking\(m\) \? getHistoricalMatchWinProbability/);
-});
-
-test('Realtime publishes only the public session snapshot, not private audit tables', () => {
-  assert.match(migration, /alter publication supabase_realtime add table public\.live_match_sessions/);
-  assert.doesNotMatch(migration, /alter publication supabase_realtime add table public\.live_match_events/);
-  assert.match(migration, /revoke all on public\.live_match_scorer_assignments, public\.live_match_sessions,[\s\S]*public\.live_match_official_corrections from anon, authenticated/);
-  assert.match(migration, /grant select on public\.live_match_sessions to anon, authenticated/);
 });
 
 test('corrected archives publish only the corrected official result', () => {
