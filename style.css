@@ -3639,7 +3639,7 @@
       align-items: baseline;
       justify-content: center;
       width: 100%;
-      gap: 2px;
+      gap: 8px;
     }
     .ranking-count-fraction { font-size: var(--text-xs); }
     .ranking-unrated-wrap { gap: 0; }
