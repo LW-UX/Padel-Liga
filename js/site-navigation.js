@@ -254,15 +254,15 @@
     return moreLinks.includes(link) && !(cup && link.dataset.section === 'infos');
   }
 
-  // Konto und E-Mails sind mobil Seiten des Menüs; solange eine davon offen ist, markiert die Leiste „Menü“ statt des Bereichs darunter.
-  let pageDialogs = [];
+  // Das Konto ist mobil eine Seite des Menüs und markiert in der Leiste „Menü“.
+  let accountDialog;
   let accountPageMarked = false;
   function syncMenuTab() {
     if (!menuTab || !main) return;
     const activeId = main.querySelector(':scope > .section.active')?.id;
     const activeLink = links.find(link => link.dataset.section === activeId);
     const accountPage = !desktop.matches && (document.documentElement.classList.contains('account-page-pending')
-      || pageDialogs.some(dialog => dialog.open && dialog.hasAttribute('data-mobile-page')));
+      || (accountDialog?.open && accountDialog.hasAttribute('data-mobile-page')));
     if (accountPage !== accountPageMarked) {
       accountPageMarked = accountPage;
       links.forEach(link => {
@@ -369,7 +369,7 @@
   // Läuft am Ende des Dokuments. Der angeforderte Bereich ist so schon vor dem Laden der Daten aktiv.
   function prepareContent() {
     main = document.querySelector('main');
-    pageDialogs = ['auth-dialog', 'player-invite-dialog'].map(id => document.getElementById(id)).filter(Boolean);
+    accountDialog = document.getElementById('auth-dialog');
     if (cup) {
       document.getElementById('partien-title').textContent = 'Turnierbaum';
       ['match-sort-toggle', 'match-scope-toggle'].forEach(id => { document.getElementById(id).hidden = true; });
@@ -382,8 +382,8 @@
     syncDesktopMenus();
     sections.forEach(section => new MutationObserver(syncMenuTab)
       .observe(section, { attributes: true, attributeFilter: ['class'] }));
-    pageDialogs.forEach(dialog => new MutationObserver(syncMenuTab)
-      .observe(dialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] }));
+    if (accountDialog) new MutationObserver(syncMenuTab)
+      .observe(accountDialog, { attributes: true, attributeFilter: ['open', 'data-mobile-page'] });
     new MutationObserver(syncMenuTab).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     // Der Inhalt erscheint nie vor der Kopfzeile.
     headerReady.then(() => document.documentElement.classList.remove('is-content-pending'));

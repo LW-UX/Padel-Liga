@@ -43,7 +43,7 @@ test('company users can register while admins also get a player invitation dialo
     assert.match(source, /data-current-password-field[^>]*hidden[\s\S]*name="currentPassword"/);
     assert.match(source, /data-password-change>Passwort ändern/);
     assert.match(source, /data-password-change-cancel[^>]*hidden>Abbrechen/);
-    assert.match(source, /data-player-invite-open[^>]*hidden/);
+    assert.match(source, /<section[^>]*data-account-admin[^>]*hidden>\s*<h3 id="account-admin-title">Admin<\/h3>\s*<div[^>]*>\s*<p id="account-admin-invites-copy">[^<]+<\/p>\s*<button[^>]*data-player-invite-open aria-describedby="account-admin-invites-copy">[\s\S]*?<span>E-Mails<\/span>[\s\S]*?<\/section>/);
     assert.match(source, /id="player-invite-dialog"/);
     assert.match(source, /id="player-invite-form"[\s\S]*name="playerId"[\s\S]*name="email"/);
     assert.match(source, /data-player-email-action="assign">E-Mail zuordnen/);

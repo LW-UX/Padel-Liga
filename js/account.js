@@ -638,10 +638,12 @@
   }
 
   function getAccountTab() {
-    return state.accountTab ?? (state.profile?.app_role === 'tipper' ? 'settings' : 'games');
+    const tab = state.accountTab;
+    if (tab && (tab !== 'profile' || state.profile?.app_role === 'admin')) return tab;
+    return state.profile?.app_role === 'tipper' ? 'settings' : 'games';
   }
 
-  // Auf dem Desktop steht das Profilbild direkt unter dem Konto; mobil entfällt der Kontokopf, dort eröffnet es die Einstellungen.
+  // Das Profilbild steht auf dem Desktop unter „Profil“ und eröffnet mobil die Einstellungen.
   function placeProfileImageSettings() {
     const section = document.querySelector('[data-account-profile-image]');
     const header = document.querySelector('.account-header');
@@ -675,7 +677,7 @@
     }
   }
 
-  // Desktop-Konto: links unter „Konto“ die Menüpunkte „Profil“ und „Profilbild“, darunter Partienübersicht und Einstellungen als kleine Zwischenüberschriften mit ihren Abschnitten.
+  // Das Desktop-Menü bündelt Profil, Profilbild und Admin unter „Konto“.
   function renderAccountSectionNav() {
     const nav = document.querySelector('.account-section-nav');
     if (!nav || !accountDesktop.matches) return;
@@ -694,11 +696,12 @@
     };
     const group = (title, headings, anchor) => `<h3>${escapeHtml(title)}</h3>${headings.map((heading, index) => item(heading, index ? '' : anchor)).join('')}`;
     const profile = document.getElementById('account-display-name');
-    const profileImage = document.getElementById('account-profile-image-title');
+    const profileSections = Array.from(document.querySelectorAll('.account-profile-panel > .match-group > h3'))
+      .filter(heading => heading !== profile && visible(heading));
     const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
     const settings = Array.from(document.querySelectorAll('.account-settings > .match-group h3')).filter(visible);
     const markup = [
-      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-title">Profil</button>${visible(profileImage) ? item(profileImage) : ''}` : '',
+      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-profile-title">Profil</button>${profileSections.map(heading => item(heading)).join('')}` : '',
       group('Partienübersicht', games, 'account-games-title'),
       visible(document.getElementById('account-settings-title')) ? group('Einstellungen', settings, 'account-settings-title') : ''
     ].join('');
@@ -1093,7 +1096,7 @@
     renderAccountSectionNav();
   }
 
-  // Mobil ist das Konto Teil des Menüs: Name, Partienübersicht, E-Mails (Admins) und Einstellungen stehen dort als eigene Zeilen.
+  // Der mobile Einstieg „Konto“ führt Admins zu den Admin-Werkzeugen.
   function renderMenuAccount(taskCount = 0) {
     const isLoggedIn = Boolean(state.session?.user);
     const playerId = isPlayerAccount() ? state.profile?.player_id || '' : '';
@@ -1121,9 +1124,9 @@
       }
       emoji.hidden = !image.hidden;
     }
-    document.querySelectorAll('[data-menu-account-tab]').forEach(row => { row.hidden = !isLoggedIn; });
-    const invitesRow = document.querySelector('[data-menu-account-invites]');
-    if (invitesRow) invitesRow.hidden = !isLoggedIn || state.profile?.app_role !== 'admin';
+    document.querySelectorAll('[data-menu-account-tab]').forEach(row => {
+      row.hidden = !isLoggedIn || (row.dataset.menuAccountTab === 'profile' && state.profile?.app_role !== 'admin');
+    });
     const count = document.querySelector('[data-menu-account-count]');
     if (count) {
       count.textContent = taskCount || '';
@@ -1154,6 +1157,11 @@
     renderCourtAccessHealth();
 
     const isLoggedIn = Boolean(state.session?.user);
+    const isAdmin = isLoggedIn && state.profile?.app_role === 'admin';
+    for (const element of document.querySelectorAll('[data-account-admin], #account-profile-tab')) {
+      element.hidden = !isAdmin;
+    }
+    if (!isAdmin) closePlayerInviteDialog();
     const isConfirmingLink = Boolean(state.confirmationUrl);
     const isSettingPassword = isLoggedIn && ['invite', 'recovery', 'change'].includes(state.passwordFlow);
     const wasAccountHidden = accountView.hidden;
@@ -1238,8 +1246,6 @@
       }
       const gamesEmpty = document.getElementById('account-games-empty');
       if (gamesEmpty) gamesEmpty.hidden = showPlayerArea;
-      const inviteButton = document.getElementById('player-invite-open');
-      if (inviteButton) inviteButton.hidden = state.profile?.app_role !== 'admin';
       const playerProfileButton = document.querySelector('[data-account-player-profile]');
       if (playerProfileButton) {
         playerProfileButton.hidden = !isPlayerAccount() || !state.profile?.player_id;
@@ -3099,14 +3105,6 @@
     showPageDialog(dialog, isAccountPagePresentation());
   }
 
-  // Auch „E-Mails“ ist mobil eine Seite des Menüs und auf dem Desktop ein Dialog.
-  function syncPlayerInvitePresentation() {
-    const dialog = document.getElementById('player-invite-dialog');
-    if (!dialog?.open || dialog.hasAttribute('data-mobile-page') === !accountDesktop.matches) return;
-    dialog.close();
-    showPageDialog(dialog, !accountDesktop.matches);
-  }
-
   function syncAccountPresentation() {
     const dialog = document.getElementById('auth-dialog');
     if (!dialog?.open || isAccountPagePresentation() === dialog.hasAttribute('data-mobile-page')) return;
@@ -3992,8 +3990,7 @@ Dein Hanako-Leben-Squad`;
   }
 
   async function openPlayerInviteDialog() {
-    if (state.profile?.app_role !== 'admin') return;
-    closeAuthDialog();
+    if (!state.session?.user || state.profile?.app_role !== 'admin') return;
     state.invitationPlayers = [];
     clearPlayerInviteDraft();
     renderInvitePlayerOptions();
@@ -4001,7 +3998,7 @@ Dein Hanako-Leben-Squad`;
     if (select) select.disabled = true;
     setPlayerInviteMessage('Spieler werden geladen …');
     const dialog = document.getElementById('player-invite-dialog');
-    if (dialog && !dialog.open) showPageDialog(dialog, !accountDesktop.matches);
+    if (dialog && !dialog.open) dialog.showModal();
 
     const { data, error } = await state.client.rpc('get_admin_player_invitation_options');
     if (error) setPlayerInviteMessage(getFriendlyAuthError(error), 'error');
@@ -4831,7 +4828,6 @@ Dein Hanako-Leben-Squad`;
       renderAccountSectionNav();
       renderPlayerAbsences();
       syncAccountPresentation();
-      syncPlayerInvitePresentation();
       const dialog = document.getElementById('auth-dialog');
       if (!dialog?.open || document.getElementById('auth-account-view').hidden) return;
       if (accountDesktop.matches && getAccountTab() === 'settings') scrollToAccountHeading('account-settings-title');
@@ -4921,12 +4917,6 @@ Dein Hanako-Leben-Squad`;
         slideMenuPageIn('auth-dialog');
         return;
       }
-      if (event.target.closest('[data-menu-account-invites]')) {
-        const opening = openPlayerInviteDialog();
-        slideMenuPageIn('player-invite-dialog');
-        await opening;
-        return;
-      }
       if (event.target.closest('[data-menu-account-profile]')) {
         await openOwnPlayerProfile(isPlayerAccount() ? state.profile?.player_id : '');
         return;
@@ -5008,7 +4998,8 @@ Dein Hanako-Leben-Squad`;
       const accountSection = event.target.closest('[data-account-section]');
       if (accountSection) {
         const id = accountSection.dataset.accountSection;
-        if (document.getElementById(id)?.closest('#account-games-panel, #account-settings-panel')) state.accountTab = id.startsWith('account-games-') ? 'games' : 'settings';
+        const panel = document.getElementById(id)?.closest('#account-profile-panel, #account-games-panel, #account-settings-panel');
+        if (panel) state.accountTab = panel.id.split('-')[1];
         pinnedAccountSection = id;
         syncAccountSectionNav();
         scrollToAccountHeading(id, { focus: true, anchor: accountSection.dataset.accountAnchor });
@@ -5395,7 +5386,7 @@ Dein Hanako-Leben-Squad`;
     document.getElementById('auth-dialog')?.addEventListener('click', event => {
       if (event.target === event.currentTarget) closeAuthDialog();
     });
-    // Ein Tab der unteren Leiste verlässt Konto und E-Mails. Erst nach deren Zurück-Schritt wechselt die Navigation
+    // Ein Tab der unteren Leiste verlässt das Konto. Erst nach dessen Zurück-Schritt wechselt die Navigation
     // den Bereich, damit der Zurück-Schritt nicht den neuen Bereich zurücknimmt. Der darunterliegende Bereich bleibt dabei stehen.
     document.addEventListener('click', event => {
       const dialog = document.querySelector('dialog[data-mobile-page][open]');
@@ -5434,6 +5425,7 @@ Dein Hanako-Leben-Squad`;
         accountPresentationSwitches--;
         return;
       }
+      closePlayerInviteDialog();
       cancelLogoutHold();
       event.currentTarget.querySelectorAll('.account-booking-help-panel:popover-open').forEach(panel => {
         panel.hidePopover();

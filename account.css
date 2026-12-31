@@ -234,9 +234,17 @@
     .account-header > h3 { margin: 0; overflow-wrap: anywhere; }
     .account-header > .auth-account-email { grid-column: 1; overflow-wrap: anywhere; text-wrap: wrap; }
     .account-header > .account-header-actions { grid-area: 1 / 2 / span 2; }
+    .account-profile-panel > .match-group { margin: 0; }
+    .account-profile-panel > .match-group ~ .match-group { margin-top: 2rem; }
+    .account-admin-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1rem;
+    }
+    .account-admin-row p { margin: 0; color: var(--dim); font-size: var(--text-sm); }
     .account-section-nav,
-    .account-sidebar-actions,
-    .account-title-heading { display: none; }
+    .account-sidebar-actions { display: none; }
     @media (width > 768px) {
       /* Links steht das Kontomenü fest, rechts scrollt der Inhalt in der früheren Breite. Die Trennlinie gehört zum festen Menü. */
       #auth-dialog:has(#auth-account-view:not([hidden])) { --dialog-width: 900px; }
@@ -305,13 +313,10 @@
       .account-sidebar-actions { display: grid; gap: 8px; }
       .account-sidebar-actions .secondary-button { width: 100%; }
       .account-settings-footer { display: none; }
-      .account-title-heading { display: flex; }
-      /* Profil, Partienübersicht und Einstellungen sind Seitenabschnitte: Sie stehen weiter auseinander als Überschrift und erster Unterabschnitt. */
+      /* Konto, Partienübersicht und Einstellungen sind Seitenabschnitte. */
       .account-content #account-settings-panel { margin-block-start: calc(var(--section-gap) + 2rem); }
-      /* Profil, Partienübersicht und Einstellungen sind eigene Seitenabschnitte und stehen gleich weit auseinander. */
-      .account-content > :is(.account-header, .account-profile-image) { margin-bottom: calc(var(--section-gap) + 2rem); }
-      .account-content > .account-header { padding-top: 2rem; }
-      .account-content > .account-header:has(+ .account-profile-image:not([hidden])) { margin-bottom: 2rem; }
+      .account-profile-panel { margin-bottom: calc(var(--section-gap) + 2rem); }
+      .account-profile-panel > .account-header { padding-top: 2rem; }
       .account-content .account-settings-actions { flex-wrap: wrap; }
     }
     #auth-account-view > .site-nav {
@@ -1325,9 +1330,9 @@
       .account-auth-message { bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100% - 32px); }
       /* Auf der Kontoseite steht die Meldung über der unteren Leiste. */
       #auth-dialog[data-mobile-page] .account-auth-message { bottom: calc(70px + var(--tab-bar-offset) + env(safe-area-inset-bottom)); }
-      /* Mobil führt das Menü zu Partienübersicht, Einstellungen, Profil und E-Mails; Kopf und Tabs entfallen. */
-      #auth-account-view .account-header,
+      /* Mobil öffnet das Menü den gewählten Kontoabschnitt direkt. */
       #auth-account-view > .site-nav[role="tablist"] { display: none; }
+      .account-profile-panel > .account-header { padding-top: 1rem; }
       .account-settings-actions { flex: 1 1 auto; }
       .account-settings-actions .secondary-button { flex: 1 1 0; }
       .profile-image-editor-actions .secondary-button,

@@ -35,8 +35,9 @@ test('Liga and PadelTipp share the mobile tab bar with a menu section instead of
     assert.match(bar, /<a class="site-nav-menu" data-section="(?:tipp)?menu"[^>]*>[\s\S]*class="site-nav-label">Menü<\/span><span class="site-nav-badge" data-menu-badge hidden><\/span><\/a>\s*<button class="site-nav-more-toggle"/);
     // Der Menü-Bereich ist eine eigene Seite mit festen Plätzen für Suche, LIVE, Konto, Saison und Seiten.
     const menu = page.match(/<section id="(?:tipp)?menu" class="section site-menu"[\s\S]*?<\/section>/)[0];
-    // Mobil ist das Konto Teil des Menüs: Name, Partienübersicht und E-Mails unter „Für dich“, Auswahl abgesetzt, Einstellungen bei Status und Recht.
-    assert.match(menu, /data-menu-slot="search"[\s\S]*data-menu-slot="live"[\s\S]*<h3>Für dich<\/h3>[\s\S]*data-menu-slot="account"[\s\S]*data-menu-account-profile[\s\S]*data-menu-account-tab="games"[\s\S]*data-menu-account-invites[\s\S]*<h3>Ansicht<\/h3>[\s\S]*data-menu-slot="season"/);
+    // Mobil stehen Name, Konto für Admins und Partienübersicht unter „Für dich“.
+    assert.match(menu, /data-menu-slot="search"[\s\S]*data-menu-slot="live"[\s\S]*<h3>Für dich<\/h3>[\s\S]*data-menu-slot="account"[\s\S]*data-menu-account-profile[\s\S]*data-menu-account-tab="profile" hidden>[\s\S]*data-menu-account-tab="games"[\s\S]*<h3>Ansicht<\/h3>[\s\S]*data-menu-slot="season"/);
+    assert.doesNotMatch(menu, /data-menu-account-invites|>E-Mails</);
     assert.match(menu, /<h3>Mehr von Padel(?:Liga|Tipp)<\/h3>\s*<nav class="site-menu-list" aria-label="Weitere Seiten">[\s\S]*data-menu-slot="infos"[\s\S]*data-menu-slot="website"[\s\S]*data-menu-slot="game"/);
     assert.match(menu, /<h3>Einstellungen und Recht<\/h3>[\s\S]*data-menu-account-tab="settings"[\s\S]*>Status<[\s\S]*>Impressum<[\s\S]*>Datenschutz</);
   });

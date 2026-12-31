@@ -1,4 +1,4 @@
-// Das Konto führt auf allen Bildschirmgrößen einen URL-Zustand; „Was ist neu?“, E-Mails und die Suche auf dem Handy einen Zurück-Schritt.
+// Das Konto führt auf allen Bildschirmgrößen einen URL-Zustand; „Was ist neu?“ und die Suche auf dem Handy einen Zurück-Schritt.
 // Spielerprofile führen überall einen eigenen Verlaufseintrag und gehören deshalb nicht hierher.
 (() => {
   // Eingebettet teilt der Rahmen den Verlauf der Tippseite; dort führt die Tippseite den Zurück-Schritt.
@@ -6,11 +6,9 @@
 
   const authDialog = document.getElementById('auth-dialog');
   const whatsNewDialog = document.getElementById('whats-new-dialog');
-  const inviteDialog = document.getElementById('player-invite-dialog');
   const pages = [
     { isOpen: () => Boolean(authDialog?.open), close: () => authDialog?.close() },
-    { isOpen: () => Boolean(whatsNewDialog?.open), close: () => whatsNewDialog?.close() },
-    { isOpen: () => Boolean(inviteDialog?.open), close: () => inviteDialog?.close() }
+    { isOpen: () => Boolean(whatsNewDialog?.open), close: () => whatsNewDialog?.close() }
   ];
   const mobile = window.matchMedia('(max-width: 768px)');
   let entryId = null;
@@ -68,7 +66,7 @@
     }
   }
 
-  [authDialog, whatsNewDialog, inviteDialog].filter(Boolean).forEach(dialog => {
+  [authDialog, whatsNewDialog].filter(Boolean).forEach(dialog => {
     new MutationObserver(sync).observe(dialog, { attributes: true, attributeFilter: ['open'] });
   });
   window.addEventListener('popstate', () => {
@@ -83,14 +81,14 @@
     setTimeout(sync);
   });
 
-  // Konto und E-Mails führen ins Menü zurück, das dabei wie nach Infos und Rechner von links hereingleitet.
+  // Das Konto führt ins Menü zurück, das dabei wie nach Infos und Rechner von links hereingleitet.
   function slideMenuIn() {
     const menu = document.querySelector('main > .site-menu.active');
     if (menu && mobile.matches) window.PadelSwipeGesture?.animateIn(menu, -1);
   }
 
   // Ganzseitige Dialoge mit eigenem Verlaufseintrag schließt Wischen nach rechts wie die Zurück-Geste des Browsers.
-  const backSwipeDialogs = '#auth-dialog, #player-invite-dialog, #whats-new-dialog, #site-search-dialog, #player-profile-dialog';
+  const backSwipeDialogs = '#auth-dialog, #whats-new-dialog, #site-search-dialog, #player-profile-dialog';
   window.addEventListener('DOMContentLoaded', () => {
     window.PadelSwipeGesture?.attach(document.body, {
       enabled: event => mobile.matches
