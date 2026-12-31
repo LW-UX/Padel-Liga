@@ -3398,8 +3398,8 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      /* Links genauso viel Platz wie rechts für Hilfesymbol und Abstand. */
-      padding-left: calc(14px + 5px);
+      /* Links genauso viel Platz wie rechts für Hilfesymbol und Abstand. 
+      padding-left: calc(14px + 5px);*/
     }
     /* Sortiersymbol: 7 Pixel breiter Pfeil in Sortierrichtung, die Form kommt als Maske, die Farbe vom Text. */
     .sort-chevron {
