@@ -188,7 +188,9 @@ table.rt.match-statistics-ranking .col-rank-change {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-table.rt.match-statistics-ranking .col-diff { padding-right: 1rem; }
+@media (min-width: 769px) {
+  table.rt.match-statistics-ranking .col-diff { padding-inline: 1rem; }
+}
 .match-statistics-ranking .player-profile-link {
   display: block;
   max-width: 100%;

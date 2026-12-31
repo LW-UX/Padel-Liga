@@ -278,8 +278,6 @@
     }
     .prediction-ranking-table .prediction-table-label-short { display: none; }
     .prediction-ranking-value {
-      display: inline-grid;
-      grid-template-columns: max-content 3ch;
       white-space: nowrap;
     }
     .prediction-ranking-value small {
@@ -811,8 +809,6 @@
       .prediction-ranking-table.expanded { min-width: 0; }
       .prediction-ranking-table.expanded .prediction-account-type-icon,
       .prediction-ranking-table.expanded .prediction-company-badge { display: none; }
-      /* Platz für das Sortier-Chevron, das links neben dem Spaltentitel steht. */
-      table.prediction-ranking-table.expanded :is(th, td):is(.col-games, .col-passive, .col-bonus, .col-points) { padding-left: 18px; }
       .prediction-overview-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--section-gap);

@@ -322,7 +322,7 @@ test('match header and full ranking follow ticker and ranking conventions',()=>{
  assert.match(html,/match-statistics-ranking-player r1 match-statistics-ranking-qualified[\s\S]*?match-statistics-rank-position">1<\/span>/);
  assert.match(html,/match-statistics-ranking-player r3 match-statistics-ranking-qualified[\s\S]*?match-statistics-rank-position">3<\/span>/);
  assert.doesNotMatch(render({...d,qualificationPlaces:0}),/match-statistics-ranking-qualified/);
- assert.match(statisticsStyleSource,/table\.rt\.match-statistics-ranking \.col-diff \{ padding-right: 1rem; \}/);
+ assert.match(statisticsStyleSource,/table\.rt\.match-statistics-ranking \.col-diff \{ padding-inline: 1rem; \}/);
  assert.match(statisticsStyleSource,/\.match-statistics-ranking tbody tr\.match-statistics-ranking-player td:last-child \{\s*box-shadow: inset -3px 0 0 var\(--statistics-team-color\);/);
  assert.match(statisticsStyleSource,/#detail-view-dialog\[data-mode="statistics"\] \.match-detail-team \.match-detail-player-photo \{\s*border: 2px solid var\(--statistics-team-color\);/);
  const withoutBoundary={...d};delete withoutBoundary.qualificationPlaces;
