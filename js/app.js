@@ -8595,8 +8595,13 @@ function getEloChartLineWidth(playerName) {
   return isEloChartHighlighted(playerName) ? 3 : 1;
 }
 
-function getEloChartPointRadius(playerName) {
-  return isParticipantView() && !isEloChartHighlighted(playerName) ? 3 : 4;
+function getEloChartPointSizes(playerName, eloValues) {
+  const radius = isParticipantView() && !isEloChartHighlighted(playerName) ? 3 : 4;
+  const lastIndex = eloValues.findLastIndex(Number.isFinite);
+  return {
+    pointRadius: ({ dataIndex }) => dataIndex === lastIndex ? radius + 3 : radius,
+    pointHoverRadius: ({ dataIndex }) => dataIndex === lastIndex ? 8 : 5
+  };
 }
 
 function getEloChartOrder(playerName) {
@@ -8650,7 +8655,7 @@ function updateEloChartFocus() {
     dataset.pointHoverBackgroundColor = color;
     dataset.pointHoverBorderColor = color;
     dataset.borderWidth = getEloChartLineWidth(player.name);
-    dataset.pointRadius = getEloChartPointRadius(player.name);
+    Object.assign(dataset, getEloChartPointSizes(player.name, dataset.data));
     dataset.order = getEloChartOrder(player.name);
   });
   chart.update();
@@ -9541,9 +9546,8 @@ function initChart() {
       pointHoverBackgroundColor: color,
       pointHoverBorderColor: color,
       borderWidth: getEloChartLineWidth(p.name),
-      pointRadius: getEloChartPointRadius(p.name),
+      ...getEloChartPointSizes(p.name, series.eloValues),
       order: getEloChartOrder(p.name),
-      pointHoverRadius: 5,
       tension: 0.3,
       spanGaps: true,
       hidden: !activePlayers.has(p.id)
