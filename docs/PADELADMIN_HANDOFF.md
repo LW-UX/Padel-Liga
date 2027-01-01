@@ -1,14 +1,18 @@
-# PadelAdmin – Übergabe von Phase 1.1 an Phase 1.2
+# PadelAdmin – Phase 1.2
 
-**Stand 1. Januar 2027.** Der nächste sinnvolle Schritt ist der separate Spielplangenerator für die bestehende 20er-Liga. Phase 1.1 ist lokal umgesetzt. Phase 1.2 hat noch nicht begonnen. Diese Übergabe ist eine Momentaufnahme. Vor dem Weiterarbeiten den aktuellen Arbeitsstand und die Anweisung im neuen Chat prüfen.
+**Stand 1. Januar 2027.** Phase 1.1 liegt in Commit `63cc88b`. Der separate [Generator](../tools/league-schedule/index.js), der [unabhängige Prüfer](../tools/league-schedule/check.js) und [Tests mit fiktiven Daten](../tests/league-schedule.test.js) sind lokal umgesetzt. Die Anbindung an PadelAdmin und die Speicherung stehen noch aus.
 
-## Startnachricht für den neuen Chat
+## Spielplangenerator übernehmen
 
-> Lies AGENTS.md und docs/PADELADMIN_HANDOFF.md. Starte Phase 1.2 mit dem separaten, reproduzierbaren Spielplangenerator für unsere 20er-Liga im bestehenden Repository. Setze zuerst den Rechenkern, einen unabhängigen Prüfer und Tests mit fiktiven Daten um. Beachte docs/project-decisions/league-schedule.md. Erhalte die lokalen Änderungen aus Phase 1.1. Keine produktive Auslosung, keine Duplizierung und kein Push.
+- `generateSchedule({ players, seed, ruleVersion })` erwartet 20 Einträge mit `id` und ganzzahliger `planningElo`, einen vorzeichenlosen 32-Bit-Seed und `league-20-v1`. Bei `solved` enthält `report` die geprüften Spieltage und Einzelwerte. `impossible` gilt erst nach Ausschluss beider Stufen.
+- Der Rechenkern läuft synchron. Für einen gespeicherten Auftrag in begrenzten Schritten arbeiten. Bei `paused` oder `aborted` den JSON-fähigen `checkpoint` intern aufbewahren und beim nächsten Aufruf mit denselben Eingaben als zweite Option `{ checkpoint }` übergeben. Die Prüfsumme schützt vor Verwechslung. Nur serverseitig gespeicherte Zwischenstände verwenden.
+- `checkSchedule(input, matchdays)` prüft die Paarungen und berechnet die Kennzahlen neu. Ob der Plan die erste Lösung der höchsten möglichen Stufe ist, ergibt sich nur aus dem Suchlauf. Fremde Paarungen dürfen nicht als Auslosung übernommen werden.
+- **Später gesondert klären** – Wie häufig sollen starke und schwache Spieler zusammen gegen zwei aus dem Mittelfeld spielen? Vor einer echten Auslosung die Partnerverteilung mit fiktiven Ligen vergleichen. Bisher sind weder eine Partnerquote noch eine Änderung der 120er-Grenze beschlossen.
+- Für neue Ansichten die vorhandenen PadelLiga-Komponenten und das aktive Branding verwenden. Neue Elemente nur bei Bedarf ergänzen. Für die Umsetzung sind Ponytail und ein Design-Skill gewünscht.
 
 ## Arbeitsstand sicher übernehmen
 
-- Im **selben lokalen Projektordner** weiterarbeiten. Bei der Übergabe war der letzte Commit `a2b40f9`. Änderungen aus 1.1 waren noch nicht committet oder gepusht. Auch neue Dateien wie `admin/`, die Migration und die Tests waren noch unversioniert. Ein frischer Klon enthält sie zu diesem Zeitpunkt nicht. Arbeitsbaum und neue Dateien prüfen und erhalten.
+- Im **selben lokalen Projektordner** weiterarbeiten. Arbeitsbaum und neue Dateien prüfen und erhalten. Keine produktive Auslosung, keine Duplizierung und kein Push.
 - Ludwig arbeitet über Codex. Keine Terminalaufgaben an ihn weitergeben. Nur Ludwig pusht nach GitHub. Kein zweites Repository und kein Umzug ohne eigenen Auftrag.
 - Die freigegebene Migration [padel_admin](../supabase/migrations/20270101160000_padel_admin.sql) ist **bereits produktiv** unter Version `20270101220742`. Nicht erneut einspielen. Sie hat keine Spieler oder Wettbewerbe angelegt. Der aktuelle Betriebsstand steht in [PROJECT_STATUS.md](PROJECT_STATUS.md). Die neue Oberfläche wurde im bisherigen Chat nicht veröffentlicht.
 - Supabase ausschließlich über `tools/supabase-mcp.mjs` oder `tools/run-supabase-mcp.sh`. Vor jedem weiteren produktiven Schreibvorgang die Freigabe einholen. Die bisherige Freigabe galt nur für die Migration aus 1.1. Der separate Generator lässt sich zunächst vollständig lokal prüfen.
@@ -19,7 +23,7 @@
 - Der Assistent unterstützt Schnellstart, erweiterte Einstellungen, Vorlage, Kopie und Folgesaison. Eine Folgesaison merkt bisherige Teilnehmer unverbindlich vor. Die Veröffentlichung verlangt derzeit ein Startdatum und manuell bestätigte Spieler. Unterstützt wird die bestehende Liga mit wechselnden Partnern, Match-Tiebreak, PadelLiga-Wertung, automatischem Abschluss und ohne Endrunde oder mit Top 4 bzw. 8. Weitere Formate bleiben Entwürfe.
 - Die Freigabe legt eine sichtbare Saison, eine Liga und die Teilnehmer mit Start-Elo an. Sie aktiviert die Saison nicht automatisch als Standard und erzeugt weder Spielplan noch Einladungen. Die gesperrten **Wettbewerbsregeln** und die spätere **Spielplansperre** sind verschiedene Vorgänge.
 - Die privaten Tabellen heißen `private.admin_competitions` und `private.admin_people`. Die Migration enthält die Funktionen für Übersicht, Spieler, Speichern, Verwerfen und Veröffentlichen. [admin-catalog.js](../js/admin-catalog.js) ergänzt Liga und PadelTipp um freigegebene Profile. Alte Routen bleiben erhalten.
-- Im letzten vollständigen lokalen Testlauf bestanden 730 Tests ohne Überspringen. Ergänzt wurden [Datenbanktests](../tests/padel-admin-db.test.js) und [Katalogtests](../tests/admin-catalog.test.js). Browserprüfungen liefen mit fiktiven Daten. Optionale Abhängigkeiten wurden temporär außerhalb des Repositories installiert. Bei neuen Läufen auf übersprungene Tests achten.
+- Für Phase 1.1 gibt es [Datenbanktests](../tests/padel-admin-db.test.js) und [Katalogtests](../tests/admin-catalog.test.js). Browserprüfungen liefen mit fiktiven Daten. Optionale Abhängigkeiten wurden temporär außerhalb des Repositories installiert. Bei neuen Läufen auf übersprungene Tests achten.
 
 ## Phase 1.2 – zuerst die Auslosung
 

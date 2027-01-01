@@ -13,6 +13,7 @@ Diese Datei ist die kanonische Quelle für den Modus, nach dem der reguläre Lig
 
 - Es nehmen genau 20 Spieler teil.
 - Für die Auslosung werden ausschließlich vorab festgelegte Planungs-Elo-Werte verwendet. Sie werden nach der Erstellung des Spielplans nicht mehr verändert.
+- Die aktuelle offizielle Elo kann vorab als individuell änderbarer Vorschlag dienen. Eine Änderung der Planungs-Elo lässt die offizielle Elo und die Saisonstart-Elo unverändert.
 - Weder das offizielle Elo noch spätere Ergebnisse oder Elo-Veränderungen fließen in die Auslosung ein.
 
 ## Feste Spielplanregeln
@@ -44,9 +45,12 @@ Diese Datei ist die kanonische Quelle für den Modus, nach dem der reguläre Lig
 
 Sobald in der höchstmöglichen Stufe anhand des festen Seeds die erste vollständig gültige Lösung gefunden wurde, ist diese der endgültige Spielplan.
 
+Ein Zeitlimit oder ein Abbruch gilt nie als Nachweis der Unlösbarkeit. Die Suche wird mit demselben Seed, derselben Regelversion und denselben Teilnehmern und Planungswerten fortgesetzt. Erst wenn die höhere Stufe nachweislich ausgeschlossen ist, darf die niedrigere beginnen.
+
 ## Losverfahren
 
 - Das Losverfahren ist rechnergestützt und seedbasiert. Der Seed bestimmt die Reihenfolge, in der zulässige Spieler, Teams und Partien ausprobiert werden.
+- Die Reihenfolge der eingegebenen Teilnehmer hat keinen Einfluss auf das Ergebnis. Änderungen an den Regeln oder an der Losreihenfolge erhalten eine eigene Version. Festgeschriebene Spielpläne behalten ihren Regelstand.
 - Die Regeln sind ausschließlich Bedingungen für eine gültige Auslosung. Sie werden nicht als Bewertungswerte verwendet, um unter mehreren gültigen Spielplänen nachträglich den vermeintlich schönsten auszuwählen.
 
 ## Verbindliche Ausgabe und Kontrolle
@@ -70,4 +74,4 @@ Zur Auslosung gehören folgende Angaben:
 15. die addierte Team-Elo-Differenz pro Spieler,
 16. die durchschnittliche Siegwahrscheinlichkeit pro Spieler.
 
-Die Angaben 15 und 16 dienen ausschließlich der Transparenz und haben keinen Einfluss auf die Auslosung.
+Die Angaben 15 und 16 dienen ausschließlich der Transparenz und haben keinen Einfluss auf die Auslosung. Pro Spieler zählt der vorzeichenbehaftete Saldo aus eigener Team-Elo minus gegnerischer Team-Elo. Die durchschnittliche Siegwahrscheinlichkeit ist das Mittel der sechs ungerundeten Liga-Prognosen mit Divisor 500 auf Basis der Planungswerte.
