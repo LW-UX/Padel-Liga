@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PadelAdmin – PadelLiga</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#07080C">
+  <link rel="icon" href="../favicon.ico?v=2026-11-18-opaque" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="../data/favicon.svg?v=2026-11-18-opaque">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="mask-icon" href="../data/safari-pinned-tab.svg" color="#d4f53a">
+  <link rel="stylesheet" href="../branding/og-design.css?v=8748744b7d">
+  <script>
+    // Die gespeicherte Designauswahl greift vor dem ersten Zeichnen.
+    (function () {
+      try {
+        var brandings = ['og-design', 'hanako-leben', 'centre-court', 'envidual', 'hanako', 'headsquare'];
+        var name = window.localStorage.getItem('padel-branding-preview');
+        var randomMode = window.localStorage.getItem('padel-branding-mode') === 'random';
+        var pool = (window.localStorage.getItem('padel-branding-pool') || '').split(',')
+          .filter(function (branding) { return brandings.includes(branding); });
+        if (!pool.length) pool = brandings;
+        var navigation = window.performance && window.performance.getEntriesByType
+          ? window.performance.getEntriesByType('navigation')[0]
+          : null;
+        if (randomMode && (navigation && navigation.type === 'reload' || !pool.includes(name))) {
+          var choices = pool.filter(function (branding) { return branding !== name; });
+          name = choices[Math.floor(Math.random() * choices.length)] || name;
+          window.localStorage.setItem('padel-branding-preview', name);
+        }
+        var link = document.querySelector('link[rel="stylesheet"][href*="branding/"]');
+        if (!link || !brandings.includes(name)) return;
+        link.dataset.publishedHref = link.getAttribute('href');
+        if (!link.getAttribute('href').includes('branding/' + name + '.css')) {
+          link.setAttribute('href', link.getAttribute('href').replace(/branding\/.*$/, 'branding/' + name + '.css'));
+        }
+      } catch (error) { /* Ohne Speicher bleibt das veroeffentlichte Branding. */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="../style.css?v=2026-12-27-kopfzeile">
+  <link rel="stylesheet" href="admin.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="../data/supabase-config.js"></script>
+  <script defer src="../data/players.js"></script>
+  <script defer src="../js/press-feedback.js"></script>
+  <script defer src="admin.js"></script>
+</head>
+<body>
+  <header class="site-app-bar site-app-bar--compact">
+    <a class="app-bar-logo" href="./"><span class="app-bar-wordmark">Padel<em>Admin</em></span></a>
+    <a class="primary-button" href="../">Zur Startseite</a>
+  </header>
+  <main>
+    <div id="gate" role="status">
+      <h1 class="page-title">PadelAdmin</h1>
+      <p>Zugang wird geprüft …</p>
+      <noscript>Bitte aktiviere JavaScript.</noscript>
+    </div>
+    <div id="workspace" hidden>
+      <aside id="sidebar"></aside>
+      <div id="content">
+        <p id="message" role="status" hidden></p>
+        <div id="view"></div>
+      </div>
+    </div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-heading"></dialog>
+</body>
+</html>

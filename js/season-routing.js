@@ -225,7 +225,9 @@
     ['partie', 'live', 'liveView', 'spielerprofil', 'bereich'].forEach(parameter => seasonUrl.searchParams.delete(parameter));
     if (!playerId) return seasonUrl;
     const season = getSeasonById(seasonId);
-    if (usesQueryRoutes(seasonUrl) || !season?.route) {
+    // The static build only creates player pages for profiles from data/players.js.
+    const databaseOnly = window.PADEL_PLAYERS?.some(player => player.id === playerId && player.databaseOnly);
+    if (usesQueryRoutes(seasonUrl) || !season?.route || databaseOnly) {
       seasonUrl.searchParams.set('spielerprofil', playerId);
       return seasonUrl;
     }

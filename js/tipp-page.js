@@ -573,6 +573,11 @@
 
   async function init() {
     try {
+      const accountReady = window.PadelKonto.init();
+      const client = window.PadelKonto.getClient?.();
+      const catalog = window.PadelAdminCatalog?.seasons(client);
+      const requested = window.PadelSeasonRouting.getRequestedSeasonId?.();
+      if (requested && !getAllSeasonOptions().some(s => s.id === requested)) await catalog;
       window.PadelSeasonRouting.normalizeCurrentUrl('tipp');
       const selected = getSelectedSeason();
       if (!selected) throw new Error('Keine Saison vorhanden.');
@@ -580,13 +585,15 @@
       bindNavigation(selected);
       showSection(window.PadelSeasonRouting.getRequestedSection('tipp'));
       window.PADEL_SEASON = null;
-      const accountReady = window.PadelKonto.init();
       void syncCupSeasonReset(selected).catch(() => {});
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-18-aufraeumen')
+        loadScript('../js/tippspiel.js?v=2026-12-18-aufraeumen'),
+        window.PadelAdminCatalog?.players(client),
+        catalog
       ]);
+      if (catalog) window.PadelSiteNavigation?.setSeasonOptions(getSeasonOptions(), selected);
       const season = hydrateSeason(mergeEditorialSeason(selected, databaseSeason, window.PADEL_SEASON || {}));
       renderBonusSeasonInfo(season);
       if (!window.PadelTippspiel?.init) throw new Error('Das Tippspiel-Modul ist nicht verfügbar.');

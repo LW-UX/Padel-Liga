@@ -272,7 +272,9 @@ function markDefaultSeason(seasons) {
 async function loadDatabaseSeasonOptions() {
   const client = getSupabaseClient();
   if (!client) return;
-  const { data, error } = await client.rpc('get_public_seasons');
+  const [{ data, error }] = await Promise.all([
+    client.rpc('get_public_seasons'), window.PadelAdminCatalog?.players(client)
+  ]);
   if (error) {
     if (isMissingRpc(error, 'get_public_seasons')) return;
     throw error;

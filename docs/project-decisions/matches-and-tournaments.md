@@ -33,6 +33,8 @@ Diese Datei ist die kanonische Quelle für Terminierung, Ergebnisse, Bestätigun
 
 ## Turniermodi und Abschluss
 
+- Die Liga darf ihre Endrunde nach dem ersten Ligaspiel nur vor Beginn der Endrunde und nur bei Ausfällen verkleinern, wenn einschließlich berechtigter Nachrücker zu wenige Spieler oder vollständige Doppel verbleiben. Der Admin entscheidet über eine zulässige kleinere Größe. Eine automatische Änderung oder Vergrößerung ist ausgeschlossen. Die besonderen Regeln für Gruppenphase und Cup bleiben davon unabhängig.
+
 - Reguläre Liga, Viertelfinale, Halbfinale, Final Four und Finale sind getrennte Wettbewerbsphasen. Turnierpartien verändern die abgeschlossene Ligatabelle nicht.
 - Der K.-o.-Cup beginnt im Viertelfinale und wird nach jeder Runde kontrolliert neu ausgelost. Seine Partien zählen nicht für Ligapunkte, können aber für Elo zählen.
 - Im direkten Top-4-Modus werden nach Abschluss der Liga die vier Qualifizierten automatisch in die drei Final-Four-Paarungen eingesetzt.
