@@ -594,7 +594,7 @@
       const [databaseSeason] = await Promise.all([
         loadDatabaseSeason(selected),
         selected.file ? loadScript(`../${selected.file}`) : Promise.resolve(),
-        loadScript('../js/tippspiel.js?v=2026-12-18-aufraeumen'),
+        loadScript('../js/tippspiel.js?v=2027-01-02-cup'),
         window.PadelAdminCatalog?.players(client),
         catalog
       ]);

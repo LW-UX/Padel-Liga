@@ -504,7 +504,7 @@ function isCancelledMatch(match) {
 }
 
 function getMatchStage(match) {
-  if (['league', 'quarterfinal', 'semifinal', 'final-four', 'final'].includes(match?.stage)) return match.stage;
+  if (['league', 'round64', 'round32', 'round16', 'quarterfinal', 'semifinal', 'final-four', 'final'].includes(match?.stage)) return match.stage;
   return countsForRanking(match) ? 'league' : 'final-four';
 }
 
@@ -1636,12 +1636,13 @@ function getPlayerProfileFinalRoundOverview(seasonPayload, playerId) {
   const seasonMatches = seasonPayload?.matches || [];
   const playerMatches = seasonMatches.filter(match => {
     const stage = getMatchStage(match);
-    return ['semifinal', 'final-four'].includes(stage)
+    return ['quarterfinal','semifinal', 'final-four'].includes(stage)
       && getPlayerProfileSeasonMatchTeam(match, playerId);
   });
   if (!playerMatches.length) return null;
 
   const hasFinalFour = playerMatches.some(match => getMatchStage(match) === 'final-four');
+  const hasSemifinal = playerMatches.some(match => getMatchStage(match) === 'semifinal');
   const leagueRanks = typeof PADEL_DATA !== 'undefined'
     && PADEL_DATA && seasonPayload?.id === PADEL_DATA.id
     ? new Map(getRankedPlayers(PADEL_DATA.matches).map((player, index) => [player.id, index + 1]))
@@ -1665,9 +1666,9 @@ function getPlayerProfileFinalRoundOverview(seasonPayload, playerId) {
 
   return {
     ...stats,
-    label: placement > 0 ? String(placement) : hasFinalFour ? 'F4' : 'HF',
+    label: placement > 0 ? String(placement) : hasFinalFour ? 'F4' : hasSemifinal ? 'HF' : 'VF',
     placement: placement || null,
-    stage: hasFinalFour ? 'final-four' : 'semifinal'
+    stage: hasFinalFour ? 'final-four' : hasSemifinal ? 'semifinal' : 'quarterfinal'
   };
 }
 
@@ -5948,7 +5949,7 @@ function renderHomeSeasonPodium() {
 }
 
 function renderTop8QualificationFlow() {
-  if (getCompetitionConfig().tournamentMode !== 'top8-semifinals') return '';
+  if (getCompetitionConfig().tournamentMode !== 'top8-semifinals' || (PADEL_DATA.knockout && (getCompetitionConfig().qualificationPlaces!==8 || PADEL_DATA.knockout.basis!=='rank' || PADEL_DATA.knockout.pairing!=='strong'))) return '';
   return window.PadelSearchCore.renderQualificationFlow(true);
 }
 
@@ -7503,7 +7504,12 @@ function getSeasonStageOrder(phase = getSeasonDisplayPhase()) {
 }
 
 function joinSeasonPhaseSections(sections) {
-  return getSeasonStageOrder()
+  const order=getSeasonStageOrder();
+  if (sections.quarterfinal) {
+    const active=PADEL_DATA.matches.some(m=>getMatchStage(m)==='quarterfinal'&&!isCompletedSeasonMatch(m));
+    order.splice(order.indexOf('semifinal')+(active?0:1),0,'quarterfinal');
+  }
+  return order
     .map(stage => sections[stage])
     .filter(Boolean)
     .join('');
@@ -7532,6 +7538,7 @@ function renderPartienByMatchday(matches) {
   const finalFourHtml = renderTournamentGroup(finalFourMatches, 'Final Four', 'final-four-group');
   return joinSeasonPhaseSections({
     league: regularHtml,
+    quarterfinal: renderTournamentGroup(matches.filter(m=>getMatchStage(m)==='quarterfinal'), 'Viertelfinale', 'quarterfinal-group'),
     semifinal: semifinalHtml,
     finalFour: finalFourHtml
   });
@@ -7590,6 +7597,7 @@ function renderPartienByDate(matches) {
   const finalFourHtml = renderTournamentGroup(finalFourMatches, 'Final Four', 'final-four-group');
   return joinSeasonPhaseSections({
     league: scheduledHtml + openHtml,
+    quarterfinal: renderTournamentGroup(matches.filter(m=>getMatchStage(m)==='quarterfinal'), 'Viertelfinale', 'quarterfinal-group'),
     semifinal: semifinalHtml,
     finalFour: finalFourHtml
   });
@@ -7692,6 +7700,23 @@ function renderCupRedraw(label, className) {
 }
 
 function renderCupBracket(matches) {
+  const ko=PADEL_DATA.knockout;
+  if (ko) {
+    if (!matches.length) return '<p class="hint">Der Turnierbaum folgt nach der Freigabe der Setzliste.</p>';
+    const rounds = [
+      ['final', 'Finale'], ['final-four', 'Final Four'], ['semifinal', 'Halbfinale'],
+      ['quarterfinal', 'Viertelfinale'], ['round16', 'Achtelfinale'],
+      ['round32', 'Sechzehntelfinale'], ['round64', 'Zweiunddreißigstelfinale']
+    ].filter(([stage]) => matches.some(m => getMatchStage(m) === stage));
+    const transition = ko.next==='bracket' ? 'Fester Turnierbaum'
+      : ko.next==='random'||ko.basis==='random' ? 'Neue Auslosung' : 'Neue Setzung';
+    const sections = rounds.map(([stage,title],i) => {
+      const layout=i===0?'final':stage==='semifinal'?'semifinal':'quarterfinal';
+      const next=i ? renderCupRedraw(rounds[i-1][0]==='final-four'?'Jeder mit jedem':transition,'') : '';
+      return renderCupRound(matches,stage,title,'cup-round-'+layout,i?'':renderCupTrophy())+next;
+    });
+    return `<div class="cup-bracket cup-bracket--flexible">${sections.reverse().join('')}</div>`;
+  }
   return `<div class="cup-bracket">
     ${renderCupRound(matches, 'final', 'Finale', 'cup-round-final', renderCupTrophy())}
     ${renderCupRedraw('4 Sieger · Teams und Gegner neu auslosen', 'cup-redraw-semifinal')}

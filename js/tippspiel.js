@@ -369,9 +369,15 @@
       && (competition?.tournamentMode === 'direct-final-four' || (inSemifinals && allMatchesCompleted(semifinals)));
     const leagueStages = state.season.completedAt || inFinalFour ? ['final-four', 'semifinal', 'league']
       : inSemifinals ? ['semifinal', 'league', 'final-four'] : ['league', 'semifinal', 'final-four'];
-    const stages = competition?.tournamentMode === 'knockout-redraw' ? ['final', 'semifinal', 'quarterfinal'] : leagueStages;
+    if (seasonMatches.some(m=>getStage(m)==='quarterfinal')) {
+      const active=seasonMatches.some(m=>getStage(m)==='quarterfinal'&&m.sieger==null);
+      leagueStages.splice(leagueStages.indexOf('semifinal')+(active?0:1),0,'quarterfinal');
+    }
+    const stages = competition?.tournamentMode === 'knockout-redraw'
+      ? ['final','final-four','semifinal','quarterfinal','round16','round32','round64'] : leagueStages;
     const stageLabels = {
-      semifinal: 'Halbfinale', 'final-four': 'Final Four', quarterfinal: 'Viertelfinale', final: 'Finale'
+      semifinal: 'Halbfinale', 'final-four': 'Final Four', quarterfinal: 'Viertelfinale', final: 'Finale',
+      round16:'Achtelfinale', round32:'Sechzehntelfinale', round64:'Zweiunddreißigstelfinale'
     };
 
     const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -410,7 +416,18 @@
     return (window.PADEL_PLAYERS || []).find(player => player.id === value)?.initials || '';
   }
 
+  function isTeamQuestion(question) {
+    return state.season?.fixedDoubles && state.season.competition?.tournamentMode==='knockout-redraw'
+      && question.question_type!=='league_elo_gain';
+  }
+
   function getBonusQuestionOptions(question) {
+    if(isTeamQuestion(question)) {
+      return state.season.matches.filter(m=>m.matchday===1).flatMap(m=>[m.team1,m.team2])
+        .filter(team=>team.playerIds.length===2).map(({playerIds})=>({
+          value:playerIds[0],label:playerIds.map(getBonusOptionLabel).join(' / '),meta:playerIds.map(getBonusOptionMeta).join('/')
+        }));
+    }
     if (question.question_type === 'company_winner') {
       return (state.season?.organizations || []).map(company => ({ value: company, label: company }));
     }
@@ -425,6 +442,9 @@
   }
 
   function getBonusQuestionPresentation(question) {
+    if(state.season?.knockout && state.season.competition?.tournamentMode==='knockout-redraw') {
+      return {order:question.sort_order,title:question.label,question:''};
+    }
     return BONUS_QUESTION_PRESENTATION[question.question_type] || {
       order: Number(question.sort_order) || Number.MAX_SAFE_INTEGER,
       title: question.label,
@@ -547,10 +567,10 @@
     const status = getBonusStatusChip(question);
     const correctAnswers = Array.isArray(question.correct_answers) ? question.correct_answers : [];
     const ownAnswer = !showsSelection && answers.length
-      ? `<div class="prediction-bonus-answer">Dein Tipp: ${answers.map(getBonusOptionLabel).map(escapeHtml).join(', ')}</div>`
+      ? `<div class="prediction-bonus-answer">Dein Tipp: ${answers.map(a=>getBonusAnswerFullLabel(question,a)).map(escapeHtml).join(', ')}</div>`
       : '';
     const result = question.resolved && correctAnswers.length
-      ? `<div class="prediction-bonus-result">Richtig: ${correctAnswers.map(getBonusOptionLabel).map(escapeHtml).join(', ')}</div>`
+      ? `<div class="prediction-bonus-result">Richtig: ${correctAnswers.map(a=>getBonusAnswerFullLabel(question,a)).map(escapeHtml).join(', ')}</div>`
       : '';
     const selects = selectedValues.map((selected, slot) => {
       const isCompanyPicker = question.question_type === 'company_winner';
@@ -561,7 +581,7 @@
         slot,
         disabled,
         label: presentation.question || presentation.title,
-        placeholder: isCompanyPicker ? 'Firma auswählen' : 'Spieler auswählen',
+        placeholder: isCompanyPicker ? 'Firma auswählen' : isTeamQuestion(question) ? 'Doppel auswählen' : 'Spieler auswählen',
         searchable: !isCompanyPicker
       });
     }).join('');
@@ -1553,10 +1573,12 @@
 
   function getBonusAnswerShortLabel(question, answer) {
     if (question.question_type === 'company_winner') return COMPANY_SHORT_LABELS[answer] || String(answer).slice(0, 3).toUpperCase();
+    if(isTeamQuestion(question)) return getBonusQuestionOptions(question).find(t=>t.value===answer)?.meta || answer;
     return getPlayerShortLabel(answer);
   }
 
   function getBonusAnswerFullLabel(question, answer) {
+    if(isTeamQuestion(question)) return getBonusQuestionOptions(question).find(t=>t.value===answer)?.label || answer;
     return question.question_type === 'company_winner' ? answer : getBonusOptionLabel(answer);
   }
 
@@ -1566,7 +1588,7 @@
     const points = entry.points === null || entry.points === undefined ? null : Number(entry.points);
     const fullLabel = entry.answers.map(answer => getBonusAnswerFullLabel(question, answer)).join(', ');
     // Final Four: alle Kürzel nebeneinander, jeder Treffer mit eigener kleiner Punktzahl.
-    if (question.question_type === 'final_four_players') {
+    if (question.question_type === 'final_four_players' || Number(question.max_selections)>1) {
       const correct = new Set(question.correct_answers || []);
       const pointsPerCorrect = Number(question.points_per_correct) || 4;
       const picks = entry.answers.map(answer => {

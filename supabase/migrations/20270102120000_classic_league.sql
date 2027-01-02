@@ -3,6 +3,7 @@ begin;
 alter table private.admin_competitions
   drop constraint admin_competitions_check1,
   add column lock_reason text,
+  add column started_round int,
   add column deadline timestamptz,
   add column bonus_deadline timestamptz,
   add column allocated boolean not null default false;
@@ -168,7 +169,9 @@ begin
     if mode='manual' then perform private.enrol(sid,pid); end if;
   end loop;
   insert into public.prediction_bonus_questions(id,season_id,question_type,label,max_selections,points_per_correct,lock_at,sort_order)
-    select sid||'-'||code,sid,code,label,case when code='final_four_players' then 4 else 1 end,
+    select sid||'-'||code,sid,code,case when cup and code='champion' then 'Wer gewinnt den Cup?'
+      when cup and code='final_four_players' and d.rules#>>'{ko,final}'='classic' then 'Wer erreicht das Finale?' else label end,case when cup and d.rules->>'partners'='fixed' and code='final_four_players' then 2
+      when code='final_four_players' then 4 when cup and d.rules->>'partners'='rotating' and code='champion' and d.rules#>>'{ko,final}'='classic' then 2 else 1 end,
       (q->>code)::int,d.bonus_deadline,n
     from (values (1,'champion','Wer gewinnt das Final Four?'),(2,'final_four_players','Wer erreicht das Final Four?'),
       (3,'league_winner','Wer gewinnt die Ligaphase?'),(4,'league_game_difference','Wer hat die beste Spieldifferenz?'),
@@ -637,6 +640,10 @@ begin
       as r(question_type text,resolved bool,correct_answers text[]);
     return;
   end if;
+  if exists(select from private.admin_competitions where season_id=p_season_id and rules->>'format'='cup') then
+    return query select * from private.cup_bonus(p_season_id);
+    return;
+  end if;
   return query select * from private.legacy_bonus_results(p_season_id);
   return query with scores as (
     select player_id,wins,wins::numeric/nullif(matches,0) rate from private.season_player_statistics where season_id=p_season_id
@@ -818,7 +825,8 @@ begin
   end if;
   return payload||jsonb_build_object(
     'registration',jsonb_build_object('mode',d.rules->>'registration','deadline',d.deadline,'locked',d.locked_at),
-    'matchTips',(d.rules->>'tips')::bool,'knockout',(d.rules->'ko')-'source',
+    'matchTips',(d.rules->>'tips')::bool,'knockout',(d.rules->'ko')-array['source','season'],
+    'fixedDoubles',d.rules->>'partners'='fixed',
     'participants',coalesce((select jsonb_agg(p||jsonb_build_object('withdrawn',coalesce(e.state='left',false),
       'currentElo',coalesce((p->>'endElo')::int,private.padel_admin_elo(p->>'playerId'))) order by n)
       from jsonb_array_elements(payload->'participants') with ordinality t(p,n)
@@ -1110,20 +1118,22 @@ $$;
 create trigger league_lineup before update of actual_sets on public.matches for each row
   when(new.actual_sets is not null) execute function private.check_lineup();
 
-create function public.padel_admin_correct(p_match text,p_before text,p_result text,p_apply bool default false)
+create function public.padel_admin_correct(p_match text,p_before text,p_result text,p_apply bool default false,p_started bool default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare m public.matches; score record; stages text[]; affected jsonb; sid text;
+declare m public.matches; score record; stages text[]; affected jsonb; sid text; d private.admin_competitions; next_day int;
 begin
   perform private.require_padel_admin();
   select * into m from public.matches where id=p_match and actual_sets is not null for update;
   if not found or m.result_details is distinct from p_before then raise exception 'Ergebnis hat sich geändert.'; end if;
   sid:=m.season_id;
   perform pg_advisory_xact_lock(70317,20270909);
-  perform private.active_league(sid);
+  d:=private.active_league(sid);
   select * into score from private.derive_official_result(p_result);
   perform private.validate_result_for_format(m.format,p_result,score.actual_sets,score.winner);
-  stages:=case m.competition_stage when 'league' then array['semifinal','final_four']
-    when 'semifinal' then array['final_four'] else '{}'::text[] end;
+  select min(x.matchday) into next_day from public.matches x where x.season_id=sid
+    and x.competition_stage<>'league' and x.matchday>m.matchday;
+  select array_agg(distinct x.competition_stage) into stages from public.matches x
+    where x.season_id=sid and x.matchday=next_day and next_day>coalesce(d.started_round,0);
   if exists(select from public.matches x where x.season_id=sid and x.competition_stage=any(stages)
       and (x.actual_sets is not null or exists(select from public.result_proposals where match_id=x.id and status='pending')
         or exists(select from public.live_match_sessions where match_id=x.id and status in ('live','needs_server','ready_to_finish'))))
@@ -1134,13 +1144,21 @@ begin
     'rounds',(select count(*) from public.matches x where x.season_id=sid and x.competition_stage=any(stages)
       and exists(select from public.match_players where match_id=x.id)));
   if p_apply is true then
-    if m.competition_stage='final_four' then
-      delete from public.player_achievements where season_id=sid and kind='winner';
+    if (affected->>'rounds')::int>0 and d.rules ? 'ko' then
+      if p_started is null then raise exception 'Hat die nächste Runde bereits begonnen?'; end if;
+      if p_started then
+        update private.admin_competitions set started_round=next_day where season_id=sid;
+        stages:='{}';
+      end if;
+    end if;
+    if m.competition_stage in ('final_four','final') then
+      delete from public.player_achievements where season_id=sid and kind in ('winner','finalist');
+      if m.competition_stage='final_four' then perform private.award_final_four_players(sid); end if;
     end if;
     if (affected->>'rounds')::int>0 then
       delete from public.match_players mp using public.matches x where x.season_id=sid and x.competition_stage=any(stages) and mp.match_id=x.id;
       delete from public.season_tournament_players where season_id=sid and stage=any(stages);
-      delete from public.player_achievements where season_id=sid and kind='final_four';
+      delete from public.player_achievements where season_id=sid and kind='final_four' and 'final_four'=any(stages);
     end if;
     update public.matches set result_details=p_result,actual_sets=score.actual_sets,winner=score.winner where id=m.id;
     if (affected->>'rounds')::int>0 then
@@ -1158,6 +1176,9 @@ $$;
 -- Record the first official rating after the qualifying result, before the next stage.
 create function private.capture_qualification() returns trigger language plpgsql security definer set search_path='' as $$
 begin
+  if new.competition_stage='league' and exists(select from private.admin_competitions where season_id=new.season_id and rules ? 'ko') then
+    perform private.advance_season_tournament(new.season_id);
+  end if;
   update private.league_entries e set knockout_elo=private.padel_admin_elo(e.player_id)
     where e.season_id=new.season_id and e.knockout_elo is null and exists(
       select from public.season_tournament_players q where q.season_id=e.season_id and q.player_id=e.player_id);
@@ -1196,14 +1217,14 @@ create function private.league_fixtures(sid text) returns jsonb language sql sta
     'gap',case when m.actual_sets is null and exists(select from private.league_slots s where s.match_id=m.id
       and s.state in ('pending','filled','offered')) then private.helper_gap(m.id) end,
     'slots',(select jsonb_agg(to_jsonb(s) order by team,position) from private.league_slots s where s.match_id=m.id))
-    order by m.matchday,m.id),'[]') from public.matches m where m.season_id=sid;
+    order by m.matchday,substring(m.id from '[0-9]+$')::int,m.id),'[]') from public.matches m where m.season_id=sid;
 $$;
 
 alter function public.padel_admin_overview() set schema private;
 create function public.padel_admin_overview() returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare base jsonb:=private.padel_admin_overview();
 begin
-  return jsonb_set(base||'{"classicLeague":true}'::jsonb||jsonb_build_object('knockout',to_regprocedure('private.ko_advance(text)') is not null)::jsonb,'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
+  return jsonb_set(base||jsonb_build_object('classicLeague',true,'knockout',to_regprocedure('private.ko_advance(text)') is not null),'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
     item||jsonb_build_object('managed',true,'allocated',d.allocated,'reason',d.lock_reason,'deadline',d.deadline,
       'roster',array(select sp.player_id from public.season_players sp left join private.league_entries e using(season_id,player_id)
         where sp.season_id=d.season_id and e.state is distinct from 'left' order by sp.player_id),
@@ -1274,7 +1295,7 @@ do $$
 declare api text:='public.padel_admin_save(uuid,int,jsonb),public.padel_admin_overview(),public.league_registration(text,text,text,text),
   public.padel_admin_draw(text,jsonb,jsonb),public.padel_admin_release(text,bigint),public.league_helper(text,text,text,text,text,int,bigint),
   public.league_submit_result(text,text,text,smallint,timestamp,text,text,text),public.padel_admin_replace(text,text,text),
-  public.padel_admin_complete(text),public.padel_admin_correct(text,text,text,bool),public.my_leagues(),
+  public.padel_admin_complete(text),public.padel_admin_correct(text,text,text,bool,bool),public.my_leagues(),
   public.padel_admin_window(text,int,date),public.padel_admin_reduce(text,int)';
 begin
   execute 'revoke all on function '||api||' from public,anon';

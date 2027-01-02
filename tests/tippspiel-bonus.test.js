@@ -109,10 +109,10 @@ test('bonus cards share the regular tipping lists and preserve the requested ord
   assert.match(tipping, /class="viewer-picker prediction-bonus-picker\$\{searchable \? '' : ' prediction-bonus-picker--no-search'\}"/);
   assert.match(tipping, /class="viewer-split-button">\s*<div class="viewer-combobox">[\s\S]*data-bonus-picker-toggle[\s\S]*data-bonus-picker-search/);
   assert.match(tipping, /data-bonus-picker-search[\s\S]*role="combobox"[\s\S]*placeholder="Spieler suchen …"/);
-  assert.match(tipping, /placeholder: isCompanyPicker \? 'Firma auswählen' : 'Spieler auswählen'/);
+  assert.match(tipping, /placeholder: isCompanyPicker \? 'Firma auswählen' : isTeamQuestion\(question\) \? 'Doppel auswählen' : 'Spieler auswählen'/);
   assert.match(tipping, /searchable: !isCompanyPicker/);
   assert.match(tipping, /const showsSelection = isOpen && !question\.resolved;[\s\S]*const ownAnswer = !showsSelection && answers\.length/);
-  assert.match(tipping, /const ownAnswer = !showsSelection && answers\.length[\s\S]*Dein Tipp: \$\{answers\.map\(getBonusOptionLabel\)\.map\(escapeHtml\)\.join\(', '\)\}/);
+  assert.match(tipping, /const ownAnswer = !showsSelection && answers\.length[\s\S]*Dein Tipp: \$\{answers\.map\(a=>getBonusAnswerFullLabel\(question,a\)\)\.map\(escapeHtml\)\.join\(', '\)\}/);
   assert.match(tipping, /const selectionControls = selects\s*\? `<div class="prediction-bonus-selects">\$\{selects\}<\/div>`\s*: '';/);
   assert.match(tipping, /<div class="prediction-bonus-options">\s*\$\{selectionControls\}\s*\$\{ownAnswer\}\s*\$\{result\}/);
   assert.doesNotMatch(tipping, /Zum Tippen einloggen/);

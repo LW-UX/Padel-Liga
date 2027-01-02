@@ -4996,6 +4996,7 @@
       gap: 24px;
       padding: 8px 0 32px;
     }
+    .cup-bracket--flexible { display: flex; flex-direction: column-reverse; }
     .cup-trophy {
       width: 132px;
       margin: 0 auto -8px;
@@ -5138,6 +5139,9 @@
         justify-content: center;
         gap: 12px;
       }
+      .cup-bracket--flexible { flex-direction: row; }
+      .cup-bracket--flexible > .cup-round { order: 0; }
+      .cup-bracket--flexible .cup-round-content { justify-content: flex-start; }
       .cup-round-quarterfinal { order: 1; }
       .cup-round-semifinal { order: 3; }
       .cup-round-final { order: 5; }

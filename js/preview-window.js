@@ -8,12 +8,12 @@
     if (match.team1?.playerIds?.length !== 2 || match.team2?.playerIds?.length !== 2) return null;
     const matches = season?.matches || [];
     const cup = ['knockout-redraw', 'knockout_redraw'].includes(season?.competition?.tournamentMode);
-    if (!cup && match.stage === 'semifinal' && matches.some(m => m.stage === 'league' && !m.cancelledAt && m.sieger == null)) return null;
+    if (!cup && ['quarterfinal','semifinal'].includes(match.stage) && matches.some(m => m.stage === 'league' && !m.cancelledAt && m.sieger == null)) return null;
     if (match.sieger != null) return 'analysis';
     if (match.countsForElo !== true) return null;
-    if (match.matchAt || (!cup && match.stage === 'semifinal')) return 'preview';
+    if (match.matchAt || (!cup && ['quarterfinal','semifinal'].includes(match.stage))) return 'preview';
     if (cup) {
-      const stages = ['quarterfinal', 'semifinal', 'final'];
+      const stages = ['round64', 'round32', 'round16', 'quarterfinal', 'semifinal', 'final'];
       const active = stages.find(stage => matches.some(m => m.stage === stage && m.sieger == null && !m.cancelledAt));
       return match.stage === active ? 'preview' : 'basic';
     }

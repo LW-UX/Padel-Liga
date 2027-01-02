@@ -159,8 +159,9 @@
 
     const leagueNumber = id.match(/(?:^|-)partie-?(\d+)$/)?.[1];
     if (leagueNumber) return String(Number(leagueNumber));
-    const roundNumber = id.match(/-(quarterfinal|semifinal|final)-(\d+)$/);
+    const roundNumber = id.match(/-(round64|round32|round16|quarterfinal|semifinal|final)-(\d+)$/);
     if (!roundNumber) return null;
+    if (roundNumber[1].startsWith('round')) return `runde-${roundNumber[1].slice(5)}-${Number(roundNumber[2])}`;
     if (roundNumber[1] === 'quarterfinal') return `viertelfinale-${Number(roundNumber[2])}`;
     if (roundNumber[1] === 'semifinal') return `halbfinale-${Number(roundNumber[2])}`;
     return Number(roundNumber[2]) === 1 ? 'finale' : `finale-${Number(roundNumber[2])}`;

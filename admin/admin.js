@@ -15,9 +15,15 @@
   const accounts = { active: 'Konto aktiv', pending: 'Eingeladen', assigned: 'E-Mail zugeordnet', none: 'Ohne Konto' };
   const defaults = { format: 'league', partners: 'rotating', theme: 'neutral', sets: 'tiebreak',
     scoring: 'liga', games: 6, places: 4, weight: 100, tips: true, finish: 'automatic' };
-  const canRelease = r => r.format === 'league' && r.partners === 'rotating' && r.theme !== 'cup'
+  const capacity = r => r.format==='cup' ? Number(r.places)*(r.partners==='fixed'?2:1) : 20;
+  const basis = {rank:'Platzierung',elo:'Elo',random:'Zufall'};
+  const pairing = {strong:'Stärkste gegen Schwächste',balanced:'Ausgeglichen'};
+  const nextRound = {bracket:'Fester Turnierbaum',repeat:'Verfahren erneut anwenden',random:'Neu auslosen'};
+  const finals = {classic:'Siegerdoppel',four:'Final Four'};
+  const canRelease = r => r.format==='cup' ? data.knockout && capacity(r)>=4 && ['one','tiebreak'].includes(r.sets)
+    : r.format === 'league' && r.partners === 'rotating' && r.theme !== 'cup'
     && r.sets === 'tiebreak' && r.scoring === 'liga' && Number(r.games) === 6
-    && [0,4,8].includes(Number(r.places));
+    && [0,4,8,...(data.knockout?[16]:[])].includes(Number(r.places));
   const icon = window.PadelMenuIcon;
   let client, data, userId, selected, busy = false, generation = 0, page = 'dashboard';
   const drafts = () => data.documents.filter(d => d.kind === 'draft');
@@ -201,7 +207,7 @@
   function rulesFor(d) {
     if (d.rules) return d.rules;
     const cup = d.mode === 'knockout_redraw' || d.theme === 'cup';
-    return {...defaults, format:cup?'cup':'league',theme:d.theme,tips:d.tips,places:cup ? 0 : d.places};
+    return {...defaults, format:cup?'cup':'league',theme:d.theme,tips:d.tips,places:cup ? 16 : d.places};
   }
 
   function status(d) {
@@ -231,7 +237,7 @@
     for (const d of current) {
       if (d.pending) tasks.push(line(d.title,`${d.pending} Ergebnisse zu bestätigen`,
         '<a class="secondary-button" href="../?konto=1">Zum Konto</a>'));
-      if (d.managed && d.roster.length<20 && d.entries.some(e=>e.state==='waiting') && !d.schedule)
+      if (d.managed && d.roster.length<capacity(d.rules) && d.entries.some(e=>e.state==='waiting') && !d.schedule)
         tasks.push(line(d.title,'Freier Platz · Warteliste prüfen',button('Zur Vergabe','detail',d.id)));
       if (d.managed && d.schedule && !d.blockers.length)
         tasks.push(line(d.title,'Bereit zum Abschluss',button('Prüfen','detail',d.id)));
@@ -253,8 +259,7 @@
       (d.kind ? button('Verwerfen','discard',d.id,'subtle danger') : '');
     return `<div class="actions">${actions}</div><section>${summary([
       ['Status', status(d)[1]],['Start',date(d.starts_on)],['Format',formats[r.format]],['Partner',partners[r.partners]],
-      ['PadelTipp',r.tips?'Aktiv':'Aus'],['Endrunde',r.places?`Top ${r.places}`:'–'],
-      ...(d.rules ? [['Partien pro Person',r.games],['Elo',r.weight+' %'],['Satzformat',sets[r.sets]],['Tabellenpunkte',scoring[r.scoring]]] : []),
+      ['PadelTipp',r.tips?'Aktiv':'Aus'],...ruleSummary(r),
       ...(!d.kind ? [['Offene Partien',d.open+' von '+d.games],['Ausstehende Bestätigungen',d.pending]] : []),
       ...((d.predecessor||d.source) ? [['Vorgänger',find(d.predecessor||d.source)?.title]] : []),
       ...data.seasons.filter(s => s.source === d.id).map(s => ['Folgesaison',s.title])
@@ -263,7 +268,7 @@
       (d.managed ? leagueDetail(d) : '') +
       section(`${d.kind?'Vorgemerkt':'Teilnehmer'} (${d.roster.length})`,d.roster.map(id => {
         const p = person(id);
-        return line(p?.name || id,p?.firma,esc(p?.elo ?? '–')+' Elo aktuell'+(d.managed&&!d.completed?button(d.schedule?'Ersatz':'Abmelden',d.schedule?'replace':'leave',id,'subtle'):''));
+        return line(p?.name || id,p?.firma,esc(p?.elo ?? '–')+' Elo aktuell'+(d.managed&&!d.completed&&!(d.schedule&&r.format==='cup')?button(d.schedule?'Ersatz':'Abmelden',d.schedule?'replace':'leave',id,'subtle'):''));
       }),'Noch keine Spieler ausgewählt.');
   }
 
@@ -388,6 +393,20 @@
     adapt();
   }
 
+  function ruleSummary(r) {
+    const k=r.ko;
+    const count=r.format==='cup'?capacity(r):Number(r.places);
+    return [
+      ...(r.format==='cup' ? [['Startplätze',capacity(r)+' Spieler'],['Finale',finals[k?.final||'classic']]]
+        : [['Partien pro Person',r.games],['Endrunde',r.places?'Top '+r.places:'Keine'],['Tabellenpunkte',scoring[r.scoring]]]),
+      ...(k && (count>=8||r.format==='cup'&&k.final==='classic') ? [
+        ['Setzung',basis[k.basis]],...(k.basis==='random'?[]:[['Paarungen',pairing[k.pairing]]]),
+        ...(count>=(k.final==='classic'?8:16)?[['Folgerunden',nextRound[k.next]]]:[])
+      ] : []),
+      ['Satzformat',sets[r.sets]],['Elo',r.weight+' %']
+    ];
+  }
+
   function competitionEditor(action,source) {
     const editing = action==='edit';
     const template = action==='template' || (editing && source.kind==='template');
@@ -399,6 +418,17 @@
       rules:source ? rulesFor(source) : defaults
     };
     const r = doc.rules;
+    const k=r.ko||{};
+    const leagues=data.seasons.filter(s=>s.mode!=='knockout_redraw'&&s.theme!=='cup');
+    const knockout=data.knockout?`<details id="ko"><summary>K.-o.-Runden</summary><div class="fields">
+      ${select('final','Finale',finals,k.final)}
+      ${select('basis','Grundlage',basis,k.basis)}
+      ${select('source','Setzliste',{elo:'Elo-Rangliste',season:'Ligatabelle',manual:'Manuell'},k.source)}
+      ${select('season','Ligatabelle',leagues,k.season)}
+      ${select('pairing','Paarungen',pairing,k.pairing)}
+      ${select('next','Folgerunden',nextRound,k.next||'repeat')}
+      ${select('keep','Siegerpaare',{mix:'Neu zusammenstellen',keep:'Beibehalten'},k.partners)}
+    </div></details>`:'';
     const controls = select('theme','Saison',themes,r.theme) +
       select('partners','Partner',partners,r.partners) +
       input('games','Partien pro Person',r.games,'type="number" min="1"') +
@@ -425,7 +455,7 @@
         ${template?'':'<label>Startdatum<input type="date" name="starts_on" value="'+esc(doc.starts_on)+'"></label>'}
         ${select('format','Format',formats,r.format)}</div>
         <details><summary>Erweiterte Einstellungen</summary><div class="fields">${controls}</div></details>
-        <details><summary>Anmeldung und Warteliste</summary><div class="stack">${registration}</div></details>
+        ${knockout}<details><summary>Anmeldung und Warteliste</summary><div class="stack">${registration}</div></details>
         <details><summary>Bonusfragen</summary><p>Punkte je richtiger Auswahl</p>${bonus}
         ${template?'':timestamp('bonus_deadline','Gemeinsamer Tippschluss',doc.bonus_deadline)}</details>
         ${players}<div class="note" id="preview"></div>`,
@@ -436,7 +466,11 @@
           kind:doc.kind,title:v.get('title').trim(),starts_on:v.get('starts_on')||null,
           deadline:v.get('registration')==='manual'?null:instant(v.get('deadline')),bonus_deadline:instant(v.get('bonus_deadline')),
           predecessor:doc.predecessor,roster:v.getAll('players'),
-          rules:{format:v.get('format'),partners:v.get('partners'),theme:v.get('theme'),
+          rules:{format:v.get('format'),partners:v.get('partners'),theme:v.get('format')==='cup'?'cup':v.get('theme'),
+            ...(knockout && ['league','cup'].includes(v.get('format')) ? {ko:{
+              basis:v.get('basis'),pairing:v.get('pairing'),source:v.get('source'),season:v.get('season'),
+              next:v.get('next'),partners:v.get('keep'),final:v.get('format')==='league'?'four':v.get('partners')==='fixed'?'classic':v.get('final')
+            }}:{}),
             sets:v.get('sets'),scoring:v.get('scoring'),weight:Number(v.get('weight')),
             registration:v.get('registration'),allocation:v.get('allocation'),promotion:v.get('promotion'),
             questions:Object.fromEntries(v.getAll('question').map(k=>[k,Number(v.get(k))])),
@@ -460,12 +494,47 @@
         }
       });
     const f = form.elements;
+    let previousFormat;
     function update(first) {
       const mode=f.format.value;
+      const cup=mode==='cup';
+      const changed=previousFormat!==mode;
+      previousFormat=mode;
       const rotating=f.partners.value==='rotating';
-      const prev=first?r.places:Number(f.places.value);
+      const prev=first&&r.places?r.places:changed?(cup?16:4):Number(f.places.value);
       const sizes = [2,4,8,16,32,64,128].filter(n => n===128 ? mode==='cup' && rotating : n!==2 || !rotating);
-      f.places.innerHTML=options({0:'Keine',...Object.fromEntries(sizes.map(n=>[n,'Top '+n]))},prev);
+      f.places.innerHTML=options({...(!cup?{0:'Keine'}:{}),...Object.fromEntries(sizes.map(n=>[n,cup?n+(rotating?' Spieler':' Doppel'):'Top '+n]))},prev);
+      $('#places-label').textContent=cup?'Feldgröße':'Endrunde';
+      if (knockout) {
+        const show=(name,on)=>{
+          const field=form.querySelector('[name="'+name+'"]');
+          (field.closest('fieldset,.training-picker')||field.parentElement).hidden=!on;
+        };
+        if(changed && !(first && r.ko)){
+          f.basis.value=cup?'random':'rank';
+          f.next.value=cup?'random':'repeat';
+          f.final.value=cup?'classic':'four';
+        }
+        if(changed && !first && !cup && f.theme.value==='cup') f.theme.value='neutral';
+        form.querySelector('[name=source][value=season]').disabled=!leagues.length;
+        if(!leagues.length&&f.source.value==='season') f.source.value='elo';
+        if(cup) f.scoring.value='liga';
+        show('theme',!cup); show('games',!cup); show('scoring',!cup); show('weight',!cup);
+        const count=Number(f.places.value)*(rotating?1:2);
+        const hasDraw=cup||count>=8;
+        const ranked=cup&&f.basis.value==='rank';
+        $('#ko').hidden=!['cup','league'].includes(mode)||!hasDraw;
+        show('final',cup&&rotating);
+        const directFour=cup&&rotating&&count===4&&f.final.value==='four';
+        show('basis',!directFour);
+        show('source',ranked&&!directFour);
+        show('season',ranked&&!directFour&&f.source.value==='season');
+        show('pairing',f.basis.value!=='random'&&!directFour);
+        show('next',count>=(cup&&(!rotating||f.final.value==='classic')?8:16));
+        show('keep',rotating&&count>=(cup&&f.final.value==='classic'?8:16));
+        for(const option of f.sets.options) option.disabled=cup&&!['one','tiebreak'].includes(option.value);
+        if(f.sets.selectedOptions[0].disabled) f.sets.value='tiebreak';
+      }
       if (f.sets.value!=='best3' && f.scoring.value==='fip') f.scoring.value='liga';
       form.querySelector('[name=scoring][value=fip]').disabled=f.sets.value!=='best3';
       updatePickers(form);
@@ -475,14 +544,18 @@
       $('#admission').hidden=f.registration.value==='manual';
       for(const field of form.querySelectorAll('[name=question]')) {
         const final=['champion','final_four_players'].includes(field.value);
-        field.disabled=final && !Number(f.places.value);
+        const unavailable=cup && ['company_winner','league_winner'].includes(field.value);
+        field.closest('.bonus-row').hidden=unavailable;
+        if(field.value==='champion') field.nextSibling.textContent=cup?'Cup-Sieger':'Sieger des Final Four';
+        field.disabled=unavailable || (final && !Number(f.places.value));
         if(field.disabled) field.checked=false;
         f[field.value].disabled=!field.checked;
       }
       const supported=canRelease(Object.fromEntries(new FormData(form)));
-      $('#preview').textContent=supported ?
+      $('#preview').textContent=cup && data.knockout ?
+        `${f.places.selectedOptions[0].label} · ${basis[f.basis.value]} · ${rotating?finals[f.final.value]:'Siegerdoppel'}` : supported ?
         `${partners[f.partners.value]} · ${f.games.value} Partien pro Person · ${Number(f.places.value)?'Top '+f.places.value:'Ohne Endrunde'} · PadelTipp ${f.tips.checked?'an':'aus'}` :
-        'Diese Variante lässt sich vorbereiten. Veröffentlicht werden kann bislang die Liga mit sechs Spielen pro Person, wechselnden Partnern, Match-Tiebreak, PadelLiga-Punkten und ohne Endrunde oder mit Top 4 bzw. 8.';
+        'Diese Variante lässt sich als Entwurf speichern. Für die klassische Liga sind sechs Spiele pro Person, wechselnde Partner, Match-Tiebreak und PadelLiga-Punkte vorgesehen.';
     }
     form.onchange=() => update(false);
     update(true);
@@ -496,25 +569,24 @@
     const manual=r.registration==='manual';
     if (!d.roster.length && r.registration!=='open') reasons.push('Bitte Spieler auswählen.');
     if (!data.classicLeague && (r.registration!=='manual' || r.finish==='manual' || Object.keys(r.questions).length)) reasons.push('Datenbankfreigabe für Phase 1.2 fehlt.');
-    if (manual && d.roster.length>20) reasons.push('Maximal 20 Zusagen.');
+    if (manual && d.roster.length>capacity(r)) reasons.push('Maximal '+capacity(r)+' Zusagen.');
     if (r.registration==='open' && !d.deadline) reasons.push('Anmeldefrist fehlt.');
     if (!manual && r.allocation==='rank' && !d.predecessor) reasons.push('Die Platzierung erfordert eine Folgesaison.');
     if (Object.keys(r.questions).length && !d.bonus_deadline) reasons.push('Tippschluss für Bonusfragen fehlt.');
     if (d.roster.some(id=>!person(id)?.elo)) reasons.push('Mindestens eine Ersteinstufung fehlt.');
     modal('Freigabe prüfen',summary([['Wettbewerb',d.title],['Beginn',date(d.starts_on)],
-      ['Format',formats[r.format]],['Partner',partners[r.partners]],['Partien pro Person',r.games],
-      ['Endrunde',r.places?'Top '+r.places:'Keine'],['Satzformat',sets[r.sets]],['Tabellenpunkte',scoring[r.scoring]],
+      ['Format',formats[r.format]],['Partner',partners[r.partners]],...ruleSummary(r),
       ['Anmeldung',registrationModes[r.registration]],['Vergabe',manual?'Manuell':allocations[r.allocation]],
-      ['Elo',r.weight+' %'],['Partietipps',r.tips?'Aktiv':'Aus'],['Bonusfragen',Object.keys(r.questions).length],['Abschluss',finish[r.finish]],['Saison',themes[r.theme]]])+
+      ['Partietipps',r.tips?'Aktiv':'Aus'],['Bonusfragen',Object.keys(r.questions).length],['Abschluss',finish[r.finish]],['Saison',themes[r.theme]]])+
       `<div><h3>${d.roster.length} Teilnehmer</h3><p>${d.roster.map(id=>esc(person(id)?.name)).join(', ')}</p></div>`+
       (reasons.length ? `<p class="note">Entwurf gespeichert. ${reasons.join(' ')}</p>` :
         `<p class="note">Die Saison und die ausgewählten Spieler werden öffentlich sichtbar. Der Spielplan folgt später. ${manual?'Die Standardsaison bleibt aktiv.':'Die Anmeldung erscheint im Spielerkonto. Es werden keine E-Mails verschickt.'}</p>
         <label class="check"><input type="checkbox" required>${manual?'Alle ausgewählten Spieler haben verbindlich zugesagt. Die sportlichen Regeln werden gesperrt.':'Anmeldung veröffentlichen. Die erste Zusage oder Tippabgabe sperrt die sportlichen Regeln.'}</label>`),
-      button('Zurück','edit',d.id)+(reasons.length?button('Schließen','close'):submitButton('Liga veröffentlichen')),
+      button('Zurück','edit',d.id)+(reasons.length?button('Schließen','close'):submitButton(r.format==='cup'?'Cup veröffentlichen':'Liga veröffentlichen')),
       async (_,values) => {
         if (reasons.length || !values) return;
         selected=await rpc('publish',{p_id:d.id,p_revision:d.revision,p_confirmed:true});
-        await saved('Liga veröffentlicht. Die Saison ist in der Saisonauswahl verfügbar.','detail');
+        await saved((r.format==='cup'?'Cup':'Liga')+' veröffentlicht. Die Saison ist in der Saisonauswahl verfügbar.','detail');
       });
   }
 
@@ -564,19 +636,24 @@
     const entries=d.entries.filter(e=>!['confirmed','left'].includes(e.state));
     const state={waiting:d.allocated?'Warteliste':'Angemeldet',invited:'Eingeladen',offered:'Zusage ausstehend'};
     const signup=d.schedule?'':section('Anmeldung',[
-      line(d.roster.length+' von 20 Plätzen',registrationModes[d.rules.registration]+(d.deadline?' · bis '+date(d.deadline):''),
+      line(d.roster.length+' von '+capacity(d.rules)+' Plätzen',registrationModes[d.rules.registration]+(d.deadline?' · bis '+date(d.deadline):''),
         button('Spieler hinzufügen','enrol')+(!d.allocated?button('Plätze vergeben','allocate'):'')+
-        (d.rules.registration!=='manual'?button('Frist ändern','deadline'):'')+(!d.locked?button('Endrunde','places'):'')),
+        (d.rules.registration!=='manual'?button('Frist ändern','deadline'):'')+(!d.locked&&d.rules.format==='league'?button('Endrunde','places'):'')),
       ...entries.map(e=>line(names([e.player_id]),state[e.state]+(e.expires?' bis '+date(e.expires):''),
-        (e.state!=='offered'&&d.roster.length<20?button('Zusage bestätigen','confirm',e.player_id):'')+
+        (e.state!=='offered'&&d.roster.length<capacity(d.rules)?button('Zusage bestätigen','confirm',e.player_id):'')+
         button('Abmelden','leave',e.player_id,'subtle')))
     ]);
-    const draw=section('Spielplan',[line(job?jobNames[job.status]:'Noch nicht ausgelost',job?
+    const cup=d.rules.format==='cup';
+    const ready=d.roster.length===capacity(d.rules)&&d.allocated;
+    const draw=cup?section('Turnierbaum',[line(d.schedule?'Freigegeben':ready?'Setzliste prüfen':'Zusagen ausstehend',
+      basis[d.rules.ko.basis]+' · '+finals[d.rules.ko.final],ready?button(d.schedule?'Setzliste ansehen':'Setzliste öffnen','cup','','primary-button'):'')])
+      :section('Spielplan',[line(job?jobNames[job.status]:'Noch nicht ausgelost',job?
       'Seed '+job.input.seed+' · '+job.input.ruleVersion:'20 Zusagen · 6 Spieltage · 30 Ligapartien',
       (canDraw?button('Auslosung vorbereiten','draw','','primary-button'):'')+
       (job?.report&&job.status!=='stale'?button('Prüfbericht','report','','primary-button'):'')+
       (['queued','paused','running'].includes(job?.status)?button('Stand aktualisieren','refresh'):''))]);
     if(!d.schedule) {
+      if(cup) return signup+draw;
       const count=d.roster.length;
       const games=Math.ceil(count*6/4);
       const flexible=count>0 && count<20 ? `<p class="hint">Für die klassische Auslosung fehlen ${20-count} Zusagen.
@@ -585,8 +662,8 @@
       return signup+draw+flexible;
     }
     const days=[...new Set(d.fixtures.map(m=>m.day))].map(day=>{
-      const w=d.windows?.[day-1];
-      return `<details><summary>${day}. Spieltag${w?' · '+date(w[0])+' – '+date(w[1]):''}</summary>`+
+      const w=!cup&&d.windows?.[day-1];
+      return `<details><summary>${cup?esc(d.fixtures.find(m=>m.day===day).label.replace(/ \d+$/,'')):day+'. Spieltag'}${w?' · '+date(w[0])+' – '+date(w[1]):''}</summary>`+
         (w?button('Zeitraum verlängern','extend',day,'subtle'):'')+
         d.fixtures.filter(m=>m.day===day).map(m=>line(m.label+' · '+(m.result||(m.cancelled?'Ohne Wertung':'Offen')),m.teams,
           m.cancelled?'':button(m.result?'Korrigieren':'Bearbeiten','fixture',m.id))).join('')+'</details>';
@@ -595,7 +672,7 @@
     const deadline=d.rules.registration!=='manual' && !d.fixtures.some(m=>m.result)?button('Frist ändern','deadline'):'';
     return draw+deadline+'<div class="stack">'+days.join('')+'</div>'+section('Abschluss',[
       line(d.blockers.length?d.blockers.length+' offene Punkte':'Alle Partien entschieden',finish[d.rules.finish],
-        d.blockers.length?'':button('Liga abschließen','complete','','primary-button')),
+        d.blockers.length?'':button(cup?'Cup abschließen':'Liga abschließen','complete','','primary-button')),
       d.roster.length+waiting<d.places?button('Endrunde verkleinern','reduce'):'',
       d.blockers.length?`<details><summary>Offene Punkte anzeigen</summary>${d.blockers.map(b=>b.mid?
         button(b.reason,'fixture',b.mid,'subtle'):'<p>'+esc(b.reason)+'</p>').join('<br>')}</details>`:''
@@ -649,8 +726,13 @@
         const impact=await rpc('correct',{...args,p_apply:false});
         modal('Korrektur prüfen',line(m.teams,m.result+' → '+args.p_result)+summary([
           ['Elo neu berechnen',impact.ratings+' Partien'],['Partietipps',impact.tips],['Neue Besetzung prüfen',impact.rounds+' Partien']])+
+          (impact.rounds&&d.rules.ko?select('started','Hat die nächste Runde bereits begonnen?',{'':'Bitte auswählen',yes:'Ja, Paarungen behalten',no:'Nein, neu berechnen'},''):'')+
           '<p>Tabelle und Bonuswertung werden aktualisiert. Begonnene Runden und abgeschlossene Wettbewerbe bleiben erhalten.</p>',
-          button('Zurück','fixture',id)+submitButton('Korrektur speichern'),async ()=>{
+          button('Zurück','fixture',id)+submitButton('Korrektur speichern'),async (_,values)=>{
+            if(values.has('started')){
+              if(!values.get('started')) throw new Error('Bitte den Stand der nächsten Runde angeben.');
+              args.p_started=values.get('started')==='yes';
+            }
             await rpc('correct',{...args,p_apply:true});
             await saved('Ergebnis und Wertungen aktualisiert.','detail');
           });
@@ -695,7 +777,99 @@
     form.querySelector('[data-dialog-close]').focus({preventScroll:true});
     return form;
   }
+  async function cupEditor(d) {
+    const k=d.rules.ko;
+    const fixed=d.rules.partners==='fixed';
+    const size=fixed?2:1;
+    const request=(action,state)=>rpc('cup',{p_season:d.id,p_action:action,p_revision:state?.revision||0,
+      p_order:state?.seeds||null,p_snapshot:state?.snapshot||null});
+    let state=await request('read');
+    const editable=!state.released;
+    const ranked=k.basis==='rank';
+    const refresh=editable&&(k.basis==='elo'||(ranked&&k.source!=='manual'));
+    let swap,prior;
+    const form=modal('Setzliste',line(d.title,basis[k.basis]+(ranked?' · '+({season:find(k.season)?.title,elo:'Elo-Rangliste',manual:'Manuell'})[k.source]:''))+
+      (editable&&fixed?'<p>Zum Tauschen die beiden Spieler nacheinander auswählen. Je zwei aufeinanderfolgende Spieler bilden ein Doppel.</p>':'')+
+      '<div id="seeds"></div>'+
+      (editable?'<p class="note">Die Freigabe fixiert die Setzliste und die aktuelle Elo für alle Runden. Der Turnierbaum wird öffentlich.</p>':''),
+      editable?(refresh?submitButton('Werte abrufen','preview','subtle'):'')+submitButton('Speichern','save','secondary-button')+
+        submitButton('Freigabe prüfen','review'):button('Schließen','close'),async (_,values,action)=>{
+        if(action==='preview'){
+          if(prior) throw new Error('Zuerst die aktuelle Vorschau übernehmen oder verwerfen.');
+          if(swap) throw new Error('Zuerst den Tausch abschließen.');
+          const updated=await request('preview',state);
+          prior=state;
+          state=updated;
+          renderSeeds();
+          form.scrollTop=0;
+        }else if(action==='review'){
+          if(swap) throw new Error('Zuerst den Tausch abschließen oder den Spieler erneut auswählen.');
+          if(prior) throw new Error('Aktualisierung zuerst übernehmen oder verwerfen.');
+          const reviewForm=modal('Turnierbaum freigeben',summary([['Wettbewerb',d.title],['Teilnehmer',state.seeds.length],
+            ['Grundlage',basis[k.basis]],['Finale',finals[k.final]]])+
+            '<label class="check"><input type="checkbox" required>Setzliste und Besetzung geprüft. Die Auslosung ist verbindlich.</label>',
+            '<button type="button" class="secondary-button" id="back-seeds">Zurück</button>'+submitButton('Turnierbaum freigeben'),async ()=>{
+              await request('release',state);
+              await saved('Turnierbaum veröffentlicht.','detail');
+            });
+          reviewForm.querySelector('#back-seeds').onclick=()=>{
+            reviewForm.replaceWith(form);
+            form.querySelector('[value=review]').focus();
+          };
+        }else{
+          if(prior||swap) throw new Error('Änderung zuerst abschließen.');
+          await request('save',state);
+          await saved('Setzliste gespeichert.','detail');
+        }
+      });
+    const list=form.querySelector('#seeds');
+    function renderSeeds(){
+      swap=null;
+      const rows=state.seeds.map((pid,i)=>{
+        const value=state.snapshot[pid];
+        const info=[value.rank?'Platz '+value.rank:k.source==='season'&&ranked?'Ohne Platzierung':'',
+          value.elo+' Elo'];
+        if (fixed && i%2===0) {
+          const partner=state.snapshot[state.seeds[i+1]];
+          const low=Math.min(value.elo,partner.elo);
+          const high=Math.max(value.elo,partner.elo);
+          info.push('Team-Elo '+(7*low+3*high)/10);
+          if(value.rank&&partner.rank) info.push('Ø Platz '+(value.rank+partner.rank)/2);
+        }
+        if(prior) info.push('Vorher Nr. '+(Math.floor(prior.seeds.indexOf(pid)/size)+1));
+        const name=names([pid]);
+        const pos=Math.floor(i/size)+1;
+        const move=editable&&ranked&&!prior&&i%size===0;
+        return line(pos+'. '+name,info.filter(Boolean).join(' · '),
+          (move?`<label>Platz<input required aria-label="Setzplatz für ${esc(name)}" type="number" min="1" max="${state.seeds.length/size}" value="${pos}" data-pos="${i}"></label>`:'')+
+          (editable&&fixed&&!prior?`<button type="button" class="secondary-button" data-swap="${i}">Tauschen</button>`:''));
+      });
+      list.innerHTML=(prior?'<p class="note">Vorschau der aktuellen Reihenfolge. Manuelle Verschiebungen werden beim Übernehmen ersetzt.</p><div class="actions"><button type="button" class="secondary-button" id="undo">Verwerfen</button><button type="button" class="primary-button" id="accept">Übernehmen</button></div>':'')+rows.join('');
+      if(prior){
+        list.querySelector('#undo').onclick=()=>{state=prior;prior=null;renderSeeds();};
+        list.querySelector('#accept').onclick=()=>{prior=null;renderSeeds();};
+      }
+    }
+    list.onchange=({target})=>{
+      if(!target.matches('[data-pos]')||!target.reportValidity()||!target.value) return;
+      const index=(Number(target.value)-1)*size;
+      state.seeds.splice(index,0,...state.seeds.splice(Number(target.dataset.pos),size));
+      renderSeeds();
+      list.querySelector('[data-pos="'+index+'"]').focus();
+    };
+    list.onclick=({target})=>{
+      if(!target.matches('[data-swap]')) return;
+      if(!swap){swap=target;target.textContent='Abbrechen';return;}
+      const a=Number(swap.dataset.swap),b=Number(target.dataset.swap);
+      [state.seeds[a],state.seeds[b]]=[state.seeds[b],state.seeds[a]];
+      renderSeeds();
+      list.querySelector('[data-swap="'+b+'"]').focus();
+    };
+    renderSeeds();
+  }
+
   const leagueActions={
+    cup:cupEditor,
     draw:drawEditor,report,fixture,
     enrol:d=>decision('Spieler hinzufügen',select('player','Spieler',people(data.players.filter(p=>!d.roster.includes(p.id)).map(p=>p.id)))+
       select('mode','Teilnahme',{invite:'Einladen',confirm:'Zusage bestätigen'},'invite')+
@@ -706,9 +880,9 @@
     allocate:d=>decision('Plätze vergeben',line(allocations[d.rules.allocation],'Die Anmeldung endet jetzt. Übrige Zusagen bleiben auf der Warteliste.'),
       'Anmeldung beenden',()=>register(d,'allocate')),
     deadline:d=>decision('Anmeldefrist ändern',timestamp('end','Neue Frist',d.deadline),'Speichern',v=>register(d,'deadline','',instant(v.get('end')))),
-    places:d=>decision('Endrunde festlegen',select('size','Qualifikation',{0:'Keine',4:'Top 4',8:'Top 8'},d.places),'Speichern',v=>register(d,'places','',v.get('size'))),
+    places:d=>decision('Endrunde festlegen',select('size','Qualifikation',{0:'Keine',4:'Top 4',8:'Top 8',...(d.rules.ko?{16:'Top 16'}:{})},d.places),'Speichern',v=>register(d,'places','',v.get('size'))),
     reduce:d=>decision('Endrunde verkleinern','<p>Bei zu wenigen verbleibenden Spielern wird die nächstmögliche Größe verwendet.</p>',
-      'Verkleinern',()=>rpc('reduce',{p_season:d.id,p_places:d.roster.length>=4?4:0})),
+      'Verkleinern',()=>rpc('reduce',{p_season:d.id,p_places:d.roster.length>=8?8:d.roster.length>=4?4:0})),
     replace:(d,id)=>decision('Dauerhafter Ausstieg',line(names([id]),'Die bisherigen Partien bleiben erhalten. Ein dauerhafter Ersatz übernimmt Punkte und Qualifikation.')+
       select('next','Offene Partien',{'':'Für Aushilfen öffnen',...people(data.players.filter(p=>!d.entries.some(e=>e.player_id===p.id&&['confirmed','left'].includes(e.state))).map(p=>p.id))},''),
       'Ausstieg bestätigen',v=>rpc('replace',{p_season:d.id,p_old:id,p_new:v.get('next')||null})),
@@ -716,7 +890,7 @@
       v=>rpc('window',{p_season:d.id,p_day:Number(day),p_end:v.get('end')})),
     cancelMatch:(d,id)=>decision('Ohne Wertung abschließen',line(d.fixtures.find(m=>m.id===id).teams,'Die Partie zählt weder für die Tabelle noch für die Elo. Dieser Schritt ist endgültig.'),
       'Ohne Wertung abschließen',()=>rpc('cancel_match',{p_match_id:id})),
-    complete:d=>decision('Liga abschließen',line(d.title,'Tabelle, Ergebnisse, Elo und Tipps werden dauerhaft eingefroren.'),
+    complete:d=>decision(d.rules.format==='cup'?'Cup abschließen':'Liga abschließen',line(d.title,'Tabelle, Ergebnisse, Elo und Tipps werden dauerhaft eingefroren.'),
       'Endgültig abschließen',()=>rpc('complete',{p_season:d.id}))
   };
 

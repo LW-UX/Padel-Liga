@@ -20,7 +20,9 @@ Wenn eine neue Produkt-, Daten- oder Prozessentscheidung getroffen oder geänder
 
 ## Bestehende Oberfläche wiederverwenden
 
-Vor jeder UI-Änderung `docs/project-decisions/branding.md` lesen und die vorhandene Umsetzung an mindestens einer vergleichbaren Stelle prüfen. Gemeinsame Gestaltung, Markup und Bedienlogik zusammen betrachten. Einstiegspunkte:
+Vor jeder UI-Änderung `docs/project-decisions/branding.md` lesen und die [visuelle Prüfung](docs/visual-checks.md) mit dem Vorher-Vergleich beginnen. Den Prüfablauf vor Abschluss vollständig durchführen.
+
+An mindestens einer vergleichbaren Stelle die vorhandene Gestaltung, das Markup und die Bedienlogik zusammen prüfen. Einstiegspunkte:
 
 - `style.css` enthält Partiekarten (`.match-card`), Buttons (`.primary-button`, `.secondary-button`), Navigation (`.site-nav`) und Auswahlschalter (`.toggle`).
 - Für Dialoge die vorhandenen `.dialog` und `.dialog-card`, das Schließen-X aus `dialog.css` und das Verhalten aus `js/dialog.js` nutzen. Beispiel: `#unschedule-match-dialog` in `index.html`. Fachliche Aktionen bleiben beim aufrufenden Bereich.

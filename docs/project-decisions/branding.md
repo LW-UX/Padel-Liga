@@ -4,6 +4,7 @@ Regeln dafür, welche Gestaltungswerte zu einem Branding gehören und wie ein Br
 
 ## Grundsätze
 
+- Bei Änderungen an der Oberfläche gilt der [Ablauf zur visuellen Prüfung](../visual-checks.md).
 - Für dieselbe Funktion gilt innerhalb eines Brandings ein gemeinsamer Standard für Aussehen und Bedienung. Bestehende Bausteine werden wiederverwendet und bei Bedarf erweitert. Nur Unterschiede in der Funktion oder im Layout begründen eigene Varianten.
 - Dropdowns gibt es mit direkter Auswahlliste und mit integrierter Suche. Beide teilen sich Button, Pfeil und Optionsgestaltung. Bei der durchsuchbaren Variante erscheint das Suchfeld anstelle des geschlossenen Buttons und erhält beim Öffnen den Fokus. Die Auswahl der Variante richtet sich nach dem jeweiligen Anwendungsfall.
 - Das gemeinsame Schließen-X der Dialoge entspricht dem Symbol der mobilen Suche (20 × 20 Pixel, runde Linienenden, Strichstärke 1,8 bei einer Zeichenfläche von 24 × 24). Der Standardbutton misst 32 × 32 Pixel. In der mobilen Suche bleibt er mit 44 × 44 Pixeln neben dem Suchfeld. Die Position darf vom Layout abhängen. Andere Aktionen wie Pause und Panelwechsel behalten ihr eigenes Symbol.
