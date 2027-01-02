@@ -701,7 +701,7 @@
     // Der erste Punkt einer Gruppe springt zu deren Seitenüberschrift, damit „Einstellungen“ beziehungsweise „Partienübersicht“ sichtbar bleibt.
     // Wie mobil an der Partienübersicht steht die Zahl offener Aufgaben hinter „Zu bestätigen“ und „Ergebnis eintragen“.
     const counts = getResultTaskGroupCounts();
-    const item = (heading, anchor = '', label = heading.textContent.trim()) => {
+    const item = (heading, anchor = '', label = heading.dataset.accountMenuLabel || heading.textContent.trim()) => {
       const icon = window.PadelMenuIcon(accountSectionIcons[heading.id]);
       const count = counts[heading.closest('[data-result-task-group]')?.dataset.resultTaskGroup] || 0;
       const badge = count ? `<span class="auth-task-badge account-section-count" aria-hidden="true">${count}</span>` : '';

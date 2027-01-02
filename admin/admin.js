@@ -29,14 +29,19 @@
     `<button type="button" class="${style}" data-action="${action}" data-id="${esc(id)}">${esc(label)}</button>`;
   const options = (values, value) => Object.entries(values).map(([v,label]) =>
     `<option value="${esc(v)}" ${String(value) === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
-  const select = (name,label,values,value) =>
-    `<div class="training-picker"><label id="${name}-label" for="${name}-toggle">${esc(label)}</label>
-      <select name="${name}" hidden>${typeof values==='string' ? values : options(values,value)}</select>
-      <button type="button" class="secondary-button secondary-button--dropdown" id="${name}-toggle"
+  function select(name,label,values,value) {
+    const source = Array.isArray(values);
+    const count = source ? values.length : Object.keys(values).length;
+    const items = source ? competitionOptions(values,value) : options(values,value);
+    const buttons = name!=='picker' && count>0 && count<=4;
+    return `<div class="training-picker"><label id="${name}-label"${buttons?'':` for="${name}-toggle"`}>${esc(label)}</label>
+      <select name="${name}" hidden>${name==='picker'?'<option value="">Alle Wettbewerbe</option>':''}${items}</select>
+      ${buttons ? `<div class="toggle" role="group" aria-labelledby="${name}-label"></div>` : `<button type="button" class="secondary-button secondary-button--dropdown" id="${name}-toggle"
         aria-labelledby="${name}-label ${name}-toggle" aria-haspopup="listbox" aria-expanded="false"
         aria-controls="${name}-menu" popovertarget="${name}-menu"></button>
-      <div class="picker-menu" id="${name}-menu" popover role="listbox" aria-labelledby="${name}-label"></div>
+      <div class="picker-menu" id="${name}-menu" popover role="listbox" aria-labelledby="${name}-label"></div>`}
     </div>`;
+  }
   const input = (name,label,value,attrs = '') =>
     `<label>${esc(label)}<input name="${name}" required value="${esc(value)}" ${attrs}></label>`;
   const section = (title,rows,empty) => `<section><h2 class="section-subtitle">${esc(title)}</h2>${rows.join('') || `<p>${esc(empty)}</p>`}</section>`;
@@ -49,11 +54,33 @@
   // Das Formular behält seine Werte und Änderungsereignisse auch bei dynamischen Optionen.
   function updatePickers(root) {
     for (const field of root.querySelectorAll('select')) {
-      const toggle = field.nextElementSibling;
-      toggle.textContent = field.selectedOptions[0]?.label || 'Keine Auswahl';
-      toggle.disabled = !field.length;
+      const control = field.nextElementSibling;
+      if (control.matches('button')) {
+        control.textContent = field.selectedOptions[0]?.label || 'Keine Auswahl';
+        control.disabled = !field.length;
+        continue;
+      }
+      if (!control.childElementCount) {
+        control.innerHTML = [...field.options].map(item =>
+          `<button type="button" value="${esc(item.value)}">${esc(item.label)}</button>`).join('');
+      }
+      control.querySelectorAll('button').forEach((button,index) => {
+        const item = field.options[index];
+        button.disabled = item.disabled;
+        button.classList.toggle('active',item.selected);
+        button.setAttribute('aria-pressed',String(item.selected));
+      });
     }
   }
+
+  dialog.addEventListener('click',event => {
+    const choice = event.target.closest('.toggle button');
+    if (!choice || choice.disabled || choice.classList.contains('active')) return;
+    const field = choice.parentElement.previousElementSibling;
+    field.value = choice.value;
+    updatePickers(choice.closest('.training-picker'));
+    field.dispatchEvent(new Event('change',{bubbles:true}));
+  });
 
   function openPicker(menu) {
     const toggle = menu.previousElementSibling;
@@ -93,7 +120,7 @@
     if (open) openPicker(menu);
   },true);
   document.addEventListener('keydown',event => {
-    const picker = event.target.closest('.training-picker');
+    const picker = event.target.closest('.training-picker:has(.picker-menu)');
     if (!picker || !['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
     event.preventDefault();
     const menu = picker.querySelector('.picker-menu');
@@ -257,7 +284,7 @@
       `<button type="button" class="menu-item-with-icon${page === key ? ' active' : ''}" data-action="${key}" data-id="${esc(id)}"${page === key ? ' aria-current="page"' : ''}>${icon(iconName)}<span>${esc(label)}</span></button>`;
     $('#sidebar').innerHTML = `<nav class="site-nav" aria-label="Verwaltung">${Object.entries(titles).map(([key,label]) =>
       navItem(key,label)).join('')}</nav>
-      ${select('picker','Wettbewerb auswählen','<option value="">Alle Wettbewerbe</option>'+competitionOptions(competitions(),selected))}
+      ${select('picker','Wettbewerb auswählen',competitions(),selected)}
       ${current ? `<nav class="site-nav" aria-label="Wettbewerb">${navItem('detail','Details und Teilnehmer','list',current.id)}</nav>` : ''}
       <button data-action="refresh" class="subtle">Aktualisieren</button>`;
     updatePickers($('#sidebar'));
@@ -346,7 +373,7 @@
     const adapt = () => {
       const mode = form.elements.way.value;
       const list = sources.filter(d => mode!=='successor' || d.completed);
-      $('#origin').innerHTML = mode==='new' ? '' : select('source','Ausgangswettbewerb',competitionOptions(list));
+      $('#origin').innerHTML = mode==='new' || !list.length ? '' : select('source','Ausgangswettbewerb',list);
       updatePickers(form);
       $('#explain').textContent = mode==='new' ? 'Starte mit den bewährten Ligaregeln und passe sie bei Bedarf an.' :
         !list.length ? 'Noch keine passende Vorlage oder Saison vorhanden.' :
@@ -369,8 +396,8 @@
       rules:source ? rulesFor(source) : defaults
     };
     const r = doc.rules;
-    const controls = select('partners','Partner',partners,r.partners) +
-      select('theme','Saison',themes,r.theme) +
+    const controls = select('theme','Saison',themes,r.theme) +
+      select('partners','Partner',partners,r.partners) +
       input('games','Partien pro Person',r.games,'type="number" min="1"') +
       select('places','Endrunde',{},r.places) +
       select('sets','Satzformat',sets,r.sets) +

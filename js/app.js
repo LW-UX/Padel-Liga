@@ -7217,7 +7217,7 @@ function renderInfos() {
   document.getElementById('info-menu').innerHTML = `<div class="info-menu-list">
     ${sectionLinks.map(link => `<a href="#${link.id}" class="menu-item-with-icon">${icon(link.icon)}<span>${link.title}</span></a>`).join('')}
     <div class="info-menu-submenu">
-      <a href="#artikel" class="info-menu-padelpost-link menu-item-with-icon">${icon('newspaper')}<span>PadelPost</span></a>
+      <a href="#artikel" class="info-menu-padelpost-link">PadelPost</a>
       <div class="info-menu-subitems" id="info-menu-padelpost">
         ${articleLinks.join('') || `<a href="#artikel" class="is-sub menu-item-with-icon">${icon('newspaper')}<span>Archiv</span></a>`}
       </div>
