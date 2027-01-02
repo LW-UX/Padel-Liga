@@ -29,11 +29,6 @@
       || ['partie', 'live', 'spielerprofil'].some(parameter => params.has(parameter));
   }
 
-  function closeInvitation(dialog) {
-    markInvitationSeen();
-    if (dialog.open) dialog.close();
-  }
-
   function showInvitation(event) {
     const dialog = document.getElementById('tipp-invitation-dialog');
     if (!dialog || shownThisPage || !event.detail?.predictionsEnabled || isDirectDetailView() || hasSeenInvitation()) return;
@@ -44,11 +39,6 @@
     shownThisPage = true;
     dialog.showModal();
 
-    dialog.addEventListener('click', clickEvent => {
-      if (clickEvent.target === dialog || clickEvent.target.closest('[data-tipp-invitation-close]')) {
-        closeInvitation(dialog);
-      }
-    });
     dialog.addEventListener('cancel', () => markInvitationSeen());
     tippLink?.addEventListener('click', () => {
       markInvitationSeen();

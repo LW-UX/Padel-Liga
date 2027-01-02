@@ -75,3 +75,8 @@ Zur Auslosung gehören folgende Angaben:
 16. die durchschnittliche Siegwahrscheinlichkeit pro Spieler.
 
 Die Angaben 15 und 16 dienen ausschließlich der Transparenz und haben keinen Einfluss auf die Auslosung. Pro Spieler zählt der vorzeichenbehaftete Saldo aus eigener Team-Elo minus gegnerischer Team-Elo. Die durchschnittliche Siegwahrscheinlichkeit ist das Mittel der sechs ungerundeten Liga-Prognosen mit Divisor 500 auf Basis der Planungswerte.
+
+## Auftrag und Freigabe
+
+- Der Auftrag bindet Teilnehmerstand, Planungswerte, sechs chronologische Spieltagsfenster, Regelversion und Seed. Er bleibt nach dem Schließen des Tabs erhalten. Ein weiterer Start mit demselben Kader öffnet den laufenden Auftrag oder dessen Ergebnis.
+- Ändert sich vor der Freigabe die Besetzung, ist der frühere Auftrag für diesen geänderten Kader ungültig. Eine Freigabe verlangt die Prüfung des aktuellen Berichts. Sie veröffentlicht die 30 Ligapartien gemeinsam mit den vorgesehenen Endrundenplätzen.

@@ -50,8 +50,8 @@ function runInvitation({ enabled = true, search = '', pathname = '/', seen = fal
 
 test('the first-visit prompt offers both requested actions and an accessible close control', () => {
   assert.match(html, /id="tipp-invitation-dialog"[^>]*aria-labelledby="tipp-invitation-title"[^>]*aria-describedby="tipp-invitation-copy"/);
-  assert.match(html, /data-tipp-invitation-close[^>]*aria-label="Tipp-Hinweis schließen"/);
-  assert.match(html, /data-tipp-invitation-close>Nicht jetzt</);
+  assert.match(html, /aria-label="Tipp-Hinweis schließen" data-dialog-close="icon"/);
+  assert.match(html, /data-dialog-close>Nicht jetzt</);
   assert.match(html, /data-tipp-invitation-link>Jetzt tippen</);
   assert.match(html, /id="tipp-invitation-title">Schon getippt\?</);
   assert.match(html, /<p class="dialog-copy" id="tipp-invitation-copy">/);

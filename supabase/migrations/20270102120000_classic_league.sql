@@ -11,7 +11,7 @@ create table private.league_entries (
   season_id text references private.admin_competitions(season_id),
   player_id text references public.players,
   state text not null check(state in ('invited','waiting','offered','confirmed','left')),
-  joined_at timestamptz,
+  joined_at timestamptz, knockout_elo int,
   priority numeric,
   expires timestamptz,
   notice text,
@@ -136,7 +136,7 @@ begin
   if d.starts_on is null or (mode='manual' and cardinality(d.roster) not between 1 and 20)
     or (mode='invite' and cardinality(d.roster)=0)
     or (mode='open' and d.deadline is null) or d.deadline<=now()
-    or (d.rules->>'allocation'='rank' and d.predecessor is null)
+    or (mode<>'manual' and d.rules->>'allocation'='rank' and d.predecessor is null)
     or (q<>'{}' and (d.bonus_deadline is null or d.bonus_deadline<=now()))
     or (places=0 and q ?| array['champion','final_four_players']) then
     raise exception 'Start, Teilnehmer, Vorgänger und Fristen prüfen. Finalfragen brauchen eine Endrunde.';
@@ -254,7 +254,10 @@ begin
       on conflict(season_id,player_id) do update set state='waiting',notice=null,joined_at=excluded.joined_at,
         priority=coalesce(private.league_entries.priority,excluded.priority);
     perform private.lock_league(p_season,'Anmeldung');
-    if d.allocated then perform private.fill_league(p_season,true); end if;
+    if d.allocated then
+      perform private.fill_league(p_season,not exists(select from private.league_entries
+        where season_id=p_season and state='waiting' and player_id<>pid));
+    end if;
   elsif not self and p_action in ('confirm','invite') and coalesce(e.state,'') not in ('confirmed','offered') then
     insert into public.players(id,display_name,initials,company,initial_elo)
       select id,display_name,initials,company,initial_elo from private.admin_people where id=pid on conflict do nothing;
@@ -413,7 +416,7 @@ begin
   elsif exists(select from public.result_proposals where match_id=p_match and status='pending') then
     raise exception 'Ergebnis bereits vorgeschlagen.';
   end if;
-  if p_action='open' and (member or admin) and (admin or s.state='regular') then
+  if p_action='open' and (admin or (member and me=p_owner and s.state='regular')) then
     update private.league_slots set state='open',helper=null,guest=null,strength=null where match_id=p_match and owner_id=p_owner;
     return;
   elsif p_action='accept' and (member or admin) and me is distinct from s.helper and s.state='offered' then
@@ -453,21 +456,26 @@ $$;
 create function private.resolve_helper() returns trigger language plpgsql security definer set search_path='' as $$
 declare s private.league_slots;
 begin
+  if tg_op='INSERT' then
+    -- A counterproposal still concerns the same lineup.
+    update private.league_slots slot set proposal=new.id from public.result_proposals old_proposal
+      where slot.match_id=new.match_id and slot.state='pending' and old_proposal.id=slot.proposal and old_proposal.status='superseded';
+    return new;
+  end if;
   for s in select * from private.league_slots where proposal=new.id and state='pending' loop
     if new.status='confirmed' then
       if not exists(select from public.profiles p join private.league_slots l on l.owner_id=p.player_id
         where p.id=new.confirmed_by and l.match_id=new.match_id and l.team<>new.proposed_by_team and l.state='regular'
           and p.player_id<>s.owner_id) then raise exception 'Die Gegenseite muss die Aushilfe mitbestätigen.'; end if;
       perform private.apply_helper(new.match_id,s.owner_id);
-    else
-      update private.league_slots set state='regular',helper=null,guest=null,strength=null,proposal=null where proposal=new.id;
     end if;
   end loop;
   return new;
 end;
 $$;
+create trigger league_helper_counter after insert on public.result_proposals for each row execute function private.resolve_helper();
 create trigger league_helper_resolution after update of status on public.result_proposals
-  for each row when (old.status='pending' and new.status<>'pending') execute function private.resolve_helper();
+  for each row when (old.status='pending' and new.status='confirmed') execute function private.resolve_helper();
 
 create function public.padel_admin_replace(p_season text,p_old text,p_new text) returns void
 language plpgsql security definer set search_path='' as $$
@@ -904,6 +912,11 @@ begin
     if sid is null then continue; end if;
     select completed_at into closed from public.seasons where id=sid for share;
     if closed is not null then raise exception 'Saison bereits abgeschlossen.'; end if;
+    if tg_table_name='result_proposals' and tg_op<>'DELETE' and exists(
+      select from private.league_slots s join public.profiles p on p.player_id=s.owner_id
+        where s.match_id=r->>'match_id' and s.state='filled' and s.guest is not null
+        and p.app_role<>'admin' and p.id=coalesce((r->>'confirmed_by')::uuid,(r->>'proposed_by')::uuid))
+      then raise exception 'Nur eingesetzte Spieler können ein Ergebnis bestätigen.'; end if;
     if tg_op<>'DELETE' and tg_table_name in ('predictions','prediction_bonus_selections') then
       if tg_table_name='predictions' and exists(select from private.admin_competitions where season_id=sid and rules->>'tips'='false')
         then raise exception 'Partietipps sind deaktiviert.'; end if;
@@ -1067,7 +1080,8 @@ begin
   select (rules->>'tips')::bool into tips from private.admin_competitions where season_id=new.season_id;
   if found then
     new.betting_open:=tips and new.actual_sets is null and new.cancelled_at is null and
-      (new.competition_stage='league' or (new.match_at is not null and (select count(*) from public.match_players where match_id=new.id)=4));
+      case when new.competition_stage='league' then new.betting_open else
+        new.match_at is not null and (select count(*) from public.match_players where match_id=new.id)=4 end;
   end if;
   return new;
 end;
@@ -1118,6 +1132,10 @@ begin
       delete from public.player_achievements where season_id=sid and kind='final_four';
     end if;
     update public.matches set result_details=p_result,actual_sets=score.actual_sets,winner=score.winner where id=m.id;
+    if (affected->>'rounds')::int>0 then
+      update private.league_entries e set knockout_elo=null where season_id=sid and knockout_elo is not null
+        and not exists(select from public.season_tournament_players q where q.season_id=sid and q.player_id=e.player_id);
+    end if;
     delete from public.predictions t using public.matches x,public.match_players mp,public.profiles p
       where x.season_id=sid and x.competition_stage=any(stages) and t.match_id=x.id and mp.match_id=x.id
       and p.id=t.user_id and p.player_id=mp.player_id;
@@ -1126,9 +1144,46 @@ begin
 end;
 $$;
 
+-- Record the first official rating after the qualifying result, before the next stage.
+create function private.capture_qualification() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  update private.league_entries e set knockout_elo=private.padel_admin_elo(e.player_id)
+    where e.season_id=new.season_id and e.knockout_elo is null and exists(
+      select from public.season_tournament_players q where q.season_id=e.season_id and q.player_id=e.player_id);
+  return null;
+end;
+$$;
+create trigger zz_league_qualification after update of actual_sets on public.matches
+  for each row when (new.actual_sets is not null) execute function private.capture_qualification();
+
+-- A result can include the missing lineup in the same transaction, but not defer it to a later proposal.
+create function private.require_lineup() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+  if exists(select from private.league_slots where match_id=new.match_id and state in ('open','offered')) then
+    raise exception 'Bitte zuerst alle Aushilfen angeben.';
+  end if;
+  return null;
+end;
+$$;
+create constraint trigger league_proposal_lineup after insert on public.result_proposals deferrable initially deferred
+  for each row execute function private.require_lineup();
+
+create function private.helper_gap(mid text) returns numeric language sql stable set search_path='' as $$
+  with ratings as (
+    select team,coalesce(strength,private.padel_admin_elo(coalesce(helper,owner_id))) rating
+    from private.league_slots where match_id=mid
+  ), teams as (
+    select team,0.7*min(rating)+0.3*max(rating) elo from ratings group by team
+  )
+  select max(elo)-min(elo) from teams;
+$$;
+revoke all on function private.helper_gap(text),private.require_lineup(),private.capture_qualification() from public,anon,authenticated;
+
 create function private.league_fixtures(sid text) returns jsonb language sql stable set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'label',m.display_label,'day',m.matchday,'stage',m.competition_stage,
     'teams',m.team_one_label||' – '||m.team_two_label,'result',m.result_details,'cancelled',m.cancelled_at,
+    'gap',case when m.actual_sets is null and exists(select from private.league_slots s where s.match_id=m.id
+      and s.state in ('pending','filled','offered')) then private.helper_gap(m.id) end,
     'slots',(select jsonb_agg(to_jsonb(s) order by team,position) from private.league_slots s where s.match_id=m.id))
     order by m.matchday,m.id),'[]') from public.matches m where m.season_id=sid;
 $$;
@@ -1137,7 +1192,7 @@ alter function public.padel_admin_overview() set schema private;
 create function public.padel_admin_overview() returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare base jsonb:=private.padel_admin_overview();
 begin
-  return jsonb_set(base,'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
+  return jsonb_set(base||'{"classicLeague":true}'::jsonb,'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
     item||jsonb_build_object('managed',true,'allocated',d.allocated,'reason',d.lock_reason,'deadline',d.deadline,
       'roster',array(select sp.player_id from public.season_players sp left join private.league_entries e using(season_id,player_id)
         where sp.season_id=d.season_id and e.state is distinct from 'left' order by sp.player_id),

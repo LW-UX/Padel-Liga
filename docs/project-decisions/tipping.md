@@ -113,3 +113,9 @@ Diese Datei ist die kanonische Quelle für Tippabgabe, Fristen, Wertung und die 
 - Dieselbe Szene belegt, wie zuverlässig das Elo hinter dem Auto-Tipp ist: Sie nennt, in wie vielen Partien des Jahres das Team gewann, das nach der angezeigten Siegchance vorn lag. Gezählt werden alle Partien mit Elo einschließlich Final Four. Eine Anzeige von 50 zu 50 gilt nicht als richtig.
 - Tippertypen, es gilt der erste zutreffende: Orakel (mehr Punkte als der Auto-Tipp auf denselben Partien), Adlerauge (ein richtiger Sieger, den höchstens ein Viertel hatte), Punktlandung (mehr exakte Treffer als bloß richtige Sieger), Siegerriecher (mindestens 80 Prozent richtige Sieger), sonst Bauchgefühl. Adlerauge, Punktlandung und Siegerriecher nennen ihren Grund mit Zahl, beim Orakel ist es der Vergleich.
 - Der Auto-Tipp zählt nicht zu den Tippern und steht nicht auf dem Podium.
+
+## PadelAdmin und die klassische Liga
+
+- Partietipps und Bonusfragen sind unabhängig wählbar. Jede ausgewählte Frage hat eine eigene Punktzahl je Treffer, vorgeschlagen sind vier. Die Fragen teilen sich eine Frist. Vorlagen und Kopien übernehmen die Einstellungen ohne Fristen und Antworten.
+- Für die Liga stehen Sieg der Ligaphase, Spieldifferenz, Elo-Gewinn, Siege, Siegquote und Firmenmittel zur Wahl. Mit Endrunde kommen Finalisten und Gesamtsieg hinzu.
+- Die Bestätigung einer Aushilfe entfernt ihren eigenen Partietipp. Gültige Fremdtipps und der Tippschluss bleiben erhalten. Nur die verbleibenden gültigen Fremdtipps bilden die Passivwertung der tatsächlich eingesetzten Ligaspieler einschließlich der Aushilfe. Ohne gültigen Fremdtipp gibt es keine Gutschrift.

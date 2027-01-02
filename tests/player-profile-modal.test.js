@@ -193,7 +193,7 @@ function evaluateAchievementHighlights(achievements) {
 }
 
 test('public player profile is a separate accessible dialog', () => {
-  assert.match(html, /<dialog class="dialog dialog--page player-profile-dialog" id="player-profile-dialog" aria-labelledby="player-profile-name" data-presentation="modal">/);
+  assert.match(html, /<dialog class="dialog dialog--page player-profile-dialog" id="player-profile-dialog" data-dialog-backdrop aria-labelledby="player-profile-name" data-presentation="modal">/);
   assert.match(html, /<button class="secondary-button modal-close-button player-profile-presentation-toggle"[^>]*data-player-profile-presentation-toggle[^>]*hidden>/);
   assert.match(html, /<button class="secondary-button modal-close-button player-profile-close"[^>]*data-player-profile-close/);
   assert.equal((html.match(/<article class="widget player-profile-widget/g) || []).length, 5);

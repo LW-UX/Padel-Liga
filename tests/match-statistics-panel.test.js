@@ -58,7 +58,7 @@ test('statistics header switches presentation and hides paging in panel mode', (
   assert.match(style, /@media \(max-width: 768px\)[\s\S]*?\.detail-view-pager \{ display: none !important; \}/);
   assert.match(style, /detail-view-dialog\[data-presentation="panel"\] \.detail-view-presentation-icon-modal \{ display: block; \}/);
   assert.match(style, /\.detail-view-presentation-toggle,[\s\S]*?width: 32px;[\s\S]*?padding: 0;\s*\}/);
-  assert.match(style, /\.detail-view-close svg \{[\s\S]*?stroke-width: 3\.2;/);
+  assert.match(index, /class="secondary-button detail-view-close"[^>]*data-dialog-close="icon"/);
 });
 
 test('modal is the default while a stored panel choice returns after temporary width loss', () => {

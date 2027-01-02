@@ -47,7 +47,7 @@
           <input type="range" min="1" max="${MAX_ZOOM}" step="0.01" value="1" data-profile-image-editor-zoom>
         </label>
         <div class="profile-image-editor-actions">
-          <button class="secondary-button" type="button" data-profile-image-editor-cancel>Abbrechen</button>
+          <button class="secondary-button" type="button" data-dialog-close>Abbrechen</button>
           <button class="primary-button" type="button" data-profile-image-editor-save>Speichern</button>
         </div>
       </div>`;
@@ -211,10 +211,6 @@
         finish(null);
       };
       const onClick = async event => {
-        if (event.target.closest('[data-profile-image-editor-cancel]')) {
-          finish(null);
-          return;
-        }
         if (!event.target.closest('[data-profile-image-editor-save]')) return;
         saveButton.disabled = true;
         saveButton.textContent = 'Wird vorbereitet …';

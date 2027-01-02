@@ -71,7 +71,6 @@
         openFeatureTarget(target);
         return;
       }
-      if (event.target === dialog || event.target.closest('[data-whats-new-close]')) dialog.close();
     });
   }
 

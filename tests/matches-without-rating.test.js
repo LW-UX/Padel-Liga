@@ -21,7 +21,7 @@ test('account cards expose cancellation only through the admin branch', () => {
   assert.match(account, /state\.profile\?\.app_role !== 'admin' \|\| task\.competition_stage !== 'league'/);
   assert.match(account, /data-match-cancel=/);
   assert.match(account, /state\.client\.rpc\('cancel_match', \{ p_match_id: matchId \}\)/);
-  assert.match(account, /openUnrateDialog\(cancelMatchButton\)/);
+  assert.match(account, /cancelMatchButton\.dataset\.matchCancel[\s\S]*await window\.PadelDialog\.confirm\('unrate-match-dialog'\)/);
 });
 
 test('cancelled matches stay visible but settle progress and leave open surfaces', () => {

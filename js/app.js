@@ -3755,12 +3755,6 @@ document.addEventListener('click', event => {
     return;
   }
 
-  const detailViewBackControl = event.target.closest('[data-detail-view-back]');
-  if (detailViewBackControl) {
-    closeLiveTicker();
-    return;
-  }
-
   const playerProfileOpenControl = event.target.closest('[data-player-profile-id]');
   if (playerProfileOpenControl) {
     const playerProfileRow = playerProfileOpenControl.matches(PLAYER_PROFILE_ROW_SELECTOR)
@@ -3778,12 +3772,6 @@ document.addEventListener('click', event => {
   const playerProfilePresentationToggle = event.target.closest('[data-player-profile-presentation-toggle]');
   if (playerProfilePresentationToggle) {
     togglePlayerProfilePresentation();
-    return;
-  }
-
-  const playerProfileCloseControl = event.target.closest('[data-player-profile-close]');
-  if (playerProfileCloseControl) {
-    closePlayerProfile();
     return;
   }
 
@@ -10068,9 +10056,6 @@ const playerProfileDialog = document.getElementById('player-profile-dialog');
 playerProfileDialog?.addEventListener('cancel', event => {
   event.preventDefault();
   closePlayerProfile();
-});
-playerProfileDialog?.addEventListener('click', event => {
-  if (event.target === playerProfileDialog && playerProfilePresentation === 'modal') closePlayerProfile();
 });
 playerProfileDialog?.querySelector('.player-profile-shell')?.addEventListener('scroll', updatePlayerProfileHeroCondensed, { passive: true });
 

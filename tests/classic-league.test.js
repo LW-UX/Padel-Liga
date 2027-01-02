@@ -89,10 +89,15 @@ test('20er-Liga mit Nachtrag, Nachrücker, Korrektur und unabhängigem Cup', {sk
   const rules={format:'league',partners:'rotating',theme:'summer',sets:'tiebreak',scoring:'liga',places:0,
     games:6,tips:true,weight:100,finish:'manual',registration:'invite',allocation:'order',promotion:'ask'};
   const id=crypto.randomUUID();
+  await db.exec(`
+    insert into seasons(id,label,completed_at) values ('previous','Vorsaison',null);
+    insert into season_players(season_id,player_id,start_elo) select 'previous',id,initial_elo from players where substring(id from 2)::int<=19;
+    update seasons set completed_at='2024-12-01' where id='previous';
+  `);
   await db.exec("set role authenticated");
   const newcomer=await call('padel_admin_player',null,0,{name:'Neu',firma:'Liga',initials:'NN',elo:1010,
     profileEmoji:'👩',handedness:'right',racket:'Test',racketShape:'round'});
-  await call('padel_admin_save',id,0,{kind:'draft',title:'Testliga',starts_on:'2025-01-01',rules,roster:[...roster,newcomer,'p20']});
+  await call('padel_admin_save',id,0,{kind:'draft',title:'Testliga',predecessor:'previous',starts_on:'2025-01-01',rules,roster:[...roster,newcomer,'p20']});
   const sid=await call('padel_admin_publish',id,1,true);
   const overview=async ()=>(await call('padel_admin_overview')).seasons.find(d=>d.id===sid);
   assert.equal((await overview()).locked,null);
@@ -111,6 +116,7 @@ test('20er-Liga mit Nachtrag, Nachrücker, Korrektur und unabhängigem Cup', {sk
   await login('admin');
   const current=await overview();
   assert.ok(current.locked);
+  assert.equal(current.source,'previous');
   assert.equal(current.roster.length,20);
   assert.equal(current.games,0);
   const players=current.roster.map(id=>({id,planningElo:id===newcomer?1010:1000+Number(id.slice(1))+(['p1','p2'].includes(id)?25:0)}));
@@ -136,25 +142,35 @@ test('20er-Liga mit Nachtrag, Nachrücker, Korrektur und unabhängigem Cup', {sk
   await call('padel_admin_release',sid,job.input.seed);
   const season=await overview();
   assert.equal(season.games,30);
+  assert.equal(season.draw.report.players.find(p=>p.id==='p1').planningElo,1026);
+  assert.equal((await call('padel_admin_overview')).players.find(p=>p.id==='p1').elo,1001);
   await assert.rejects(call('padel_admin_complete',sid),/Offene/);
   const first=season.fixtures[0], ids=first.slots.map(s=>s.owner_id);
-  const absent=ids.find(pid=>pid!==newcomer);
-  const proposer=ids[ids.indexOf(absent)^1]===newcomer?ids[ids.indexOf(absent)^2]:ids[ids.indexOf(absent)^1];
+  const absent=ids.slice(0,2).includes(newcomer)?ids[2]:ids[0];
+  const proposer=ids[ids.indexOf(absent)^1];
   const confirmer=ids.find(pid=>pid!==newcomer && pid!==absent && Math.floor(ids.indexOf(pid)/2)!==Math.floor(ids.indexOf(proposer)/2));
   const helper=roster.find(pid=>!ids.includes(pid));
   await db.exec('reset role');
+  assert.equal(await one("select start_elo from season_players where season_id=$1 and player_id='p1'",sid),1001);
   await query("insert into predictions(user_id,match_id,prediction) values(md5($1)::uuid,$2,'2:0'),(md5('p23')::uuid,$2,'2:1')",helper,first.id);
   await login(proposer);
-  await call('league_submit_result',first.id,'6:3, 6:2','2:0',1,'2025-01-01 15:00',absent,helper,null);
+  await call('league_submit_result',first.id,'6:3, 6:1','2:0',1,'2025-01-01 15:00',absent,helper,null);
   assert.equal(await one('select count(*)::int from predictions'),2);
   const proposal=await one('select id from result_proposals');
   await assert.rejects(call('confirm_match_result',proposal),/gegnerischen/);
   await login(confirmer);
-  await call('confirm_match_result',proposal);
+  const counter=await call('submit_match_result',first.id,'6:3, 6:2','2:0',1,'2025-01-01 15:00');
+  assert.equal(await one("select proposal from private.league_slots where state='pending'"),counter);
+  await login(proposer);
+  await call('confirm_match_result',counter);
   assert.equal(await one('select count(*)::int from predictions'),1);
   assert.equal(await one('select count(*)::int from match_elo_changes'),3);
   assert.equal(await one('select count(*)::int from private.player_profile_match_rows where player_id in ($1,$2)',helper,absent),0);
   assert.equal(await one('select count(*)::int from private.get_prediction_own_match_tips($1)',sid),2);
+  assert.equal(await one("select passive_count::int from get_prediction_leaderboard($1) where user_id=md5($2)::uuid",sid,helper),1);
+  await db.exec('begin; delete from predictions');
+  assert.equal(await one('select count(*)::int from private.get_prediction_own_match_tips($1)',sid),0);
+  await db.exec('rollback');
   await login('admin');
   const cupPlayers=ids.map(id=>id===absent?helper:id);
   await db.exec(`
@@ -250,6 +266,9 @@ test('Offene Anmeldung, dauerhafte Sperre, Nachrücken und automatische Endrunde
     const {fixtures}=await overview();
     assert.equal(fixtures.length,places===8?35:33);
     const mid=fixtures[0].id;
+    const guestSlot=fixtures[1].slots[0].owner_id;
+    await call('league_helper',fixtures[1].id,guestSlot,'assign',null,'Gast',3600);
+    assert.ok((await overview()).fixtures[1].gap>120);
     const owner=fixtures[0].slots[0].owner_id;
     await call('league_helper',mid,owner,'open');
     const helpers=players.filter(p=>!fixtures[0].slots.some(s=>s.owner_id===p.id));
@@ -275,6 +294,9 @@ test('Offene Anmeldung, dauerhafte Sperre, Nachrücken und automatische Endrunde
     const archive=await one('select to_jsonb(a) from private.league_archives a where season_id=$1',sid);
     assert.equal(archive.awards.filter(a=>a.kind==='winner').length,1);
     assert.equal(archive.awards.length,4);
+    assert.equal(archive.ratings.filter(c=>c.match_id===fixtures[1].id).length,3);
+    assert.equal(archive.ratings.filter(c=>c.match_id===fixtures[1].id && c.player_id===guestSlot).length,0);
+    assert.equal((await overview()).entries.filter(e=>e.knockout_elo).length,places);
     assert.equal(archive.solutions.find(q=>q.question_type==='league_rate').resolved,true);
   }
 });

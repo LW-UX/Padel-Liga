@@ -10,7 +10,6 @@
 
 .site-search-trigger svg,
 .site-search-input > svg,
-.site-search-close > svg,
 .site-search-match-status > svg {
   stroke: currentColor;
   fill: none;
@@ -503,11 +502,6 @@ span.site-search-pairing-separator,
     place-items: center;
     width: 44px;
     height: 44px;
-  }
-
-  .site-search-close > svg {
-    width: 20px;
-    height: 20px;
   }
 
   .site-search-close:focus-visible {

@@ -61,6 +61,11 @@
 
   function hydrateSeason(rawSeason) {
     const players = new Map((window.PADEL_PLAYERS || []).map(player => [player.id, player]));
+    const names = (match,team) => match['team'+team].playerIds.map((id,index) => {
+      const slot = match.slots?.find(s => s.team === team && s.position === index+1);
+      const name = slot?.guest || players.get(id)?.name || id;
+      return slot?.helper ? name+' (Aushilfe)' : name;
+    });
     return {
       ...rawSeason,
       matches: rawSeason.matches.map(match => ({
@@ -73,11 +78,11 @@
         sieger: match.winner,
         team1: {
           ...match.team1,
-          spieler: match.team1.playerIds.map(id => players.get(id)?.name || id)
+          spieler: names(match,1)
         },
         team2: {
           ...match.team2,
-          spieler: match.team2.playerIds.map(id => players.get(id)?.name || id)
+          spieler: names(match,2)
         }
       }))
     };

@@ -1292,36 +1292,8 @@
     renderOverview();
   }
 
-  function openCancelDialog(cancelButton) {
-    const dialog = document.getElementById('live-cancel-dialog');
-    if (!dialog) return;
-    dialog.dataset.matchId = cancelButton.dataset.liveCancel;
-    dialog.dataset.version = cancelButton.dataset.liveVersion;
-    if (!dialog.open) dialog.showModal();
-  }
-
-  function closeCancelDialog() {
-    document.getElementById('live-cancel-dialog')?.close();
-  }
-
   function bindEvents() {
     document.addEventListener('click', async event => {
-      if (event.target.closest('[data-live-cancel-close]')) {
-        closeCancelDialog();
-        return;
-      }
-      const cancelConfirm = event.target.closest('[data-live-cancel-confirm]');
-      if (cancelConfirm) {
-        const dialog = document.getElementById('live-cancel-dialog');
-        const matchId = dialog?.dataset.matchId;
-        const version = Number(dialog?.dataset.version);
-        closeCancelDialog();
-        if (!matchId || !Number.isFinite(version)) return;
-        await runRpc('cancel_live_match', {
-          p_match_id: matchId, p_expected_version: version
-        }, 'Der Liveticker wurde verworfen. Die Partie kann normal eingetragen oder neu gestartet werden.');
-        return;
-      }
       const active = event.target.closest('[data-live-open-active]');
       if (active && triggersGlobalLiveButton(state.activeMatch)) {
         window.PadelLigaOpenLiveTicker?.(state.activeMatch.matchId, {
@@ -1506,15 +1478,14 @@
       }
       const cancel = event.target.closest('[data-live-cancel]');
       if (cancel) {
-        openCancelDialog(cancel);
+        const matchId = cancel.dataset.liveCancel;
+        const version = Number(cancel.dataset.liveVersion);
+        if (!matchId || !Number.isFinite(version)) return;
+        if (!await window.PadelDialog.confirm('live-cancel-dialog')) return;
+        await runRpc('cancel_live_match', {
+          p_match_id: matchId, p_expected_version: version
+        }, 'Der Liveticker wurde verworfen. Die Partie kann normal eingetragen oder neu gestartet werden.');
       }
-    });
-    document.getElementById('live-cancel-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closeCancelDialog();
-    });
-    document.getElementById('live-cancel-dialog')?.addEventListener('close', event => {
-      delete event.currentTarget.dataset.matchId;
-      delete event.currentTarget.dataset.version;
     });
     document.addEventListener('submit', async event => {
       const tiebreak = event.target.closest('[data-live-tiebreak-form]');

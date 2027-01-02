@@ -206,7 +206,7 @@ test('visitors and all account roles can open search and reveal filters by mouse
   const input = { value: '', focus() {}, select() {}, setAttribute() {}, addEventListener: on('input') };
   const searchField = { contains: target => target === input };
   const content = { replaceChildren() {}, contains: () => false, addEventListener() {} };
-  const mobileClose = { addEventListener: on('mobile-close') };
+  const mobileClose = { closest: selector => selector === 'dialog[open]' ? dialog : mobileClose };
   const mobile = { matches: false };
   // Mobil liegt der Suchauslöser im Menü-Bereich; Schließen gibt ihm den Fokus zurück.
   let openerFocused = false;
@@ -233,6 +233,9 @@ test('visitors and all account roles can open search and reveal filters by mouse
     style: { setProperty() {} },
     setAttribute() {},
     showModal() { this.open = true; },
+    closest: selector => selector === 'dialog[open]' ? dialog : null,
+    matches: selector => selector === '[data-dialog-backdrop]:modal',
+    requestClose() { listeners.get('dialog:cancel')({ preventDefault() {} }); },
     close() { this.open = false; listeners.get('dialog:close')(); },
     addEventListener: on('dialog'),
     querySelectorAll: () => filterButtons,
@@ -262,8 +265,10 @@ test('visitors and all account roles can open search and reveal filters by mouse
       '[data-site-search-open]': button, 'dialog:modal': otherModal
     })[selector] ?? null,
     getElementById: id => id === 'external-game-link' ? { after() {} } : null,
+    addEventListener: on('document'),
     createElement: () => dialog
   };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../js/dialog.js'), 'utf8'), { window, document });
   vm.runInNewContext(fs.readFileSync(require.resolve('../js/site-search.js'), 'utf8'), {
     window, document, navigator: {},
     matchMedia: query => query.includes('any-pointer') ? stackedFilters : query === '(max-width: 768px)' ? mobile : { matches: false },
@@ -357,7 +362,7 @@ test('visitors and all account roles can open search and reveal filters by mouse
   input.value = 'PadelPost';
   listeners.get('button:click')();
   assert.equal(filterTray.inert, false);
-  listeners.get('dialog:click')({ target: dialog });
+  listeners.get('document:click')({ target: dialog });
   assert.equal(dialog.open, false);
   assert.equal(output.dataset.expanded, 'false');
   assert.equal(output.inert, true);
@@ -373,7 +378,7 @@ test('visitors and all account roles can open search and reveal filters by mouse
   listeners.get('button:click')();
   assert.equal(dialog.open, true);
   assert.equal(output.dataset.expanded, 'true');
-  listeners.get('mobile-close:click')();
+  listeners.get('document:click')({ target: mobileClose });
   assert.equal(dialog.open, false);
   assert.equal(openerFocused, true);
   listeners.get('button:click')();

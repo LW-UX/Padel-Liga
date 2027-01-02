@@ -72,6 +72,7 @@
     courtAccessHealth: null,
     resultTaskScope: 'relevant',
     resultTasks: [],
+    leagues: [],
     trainingTasks: [],
     courtBookings: [],
     courtCancellationTasks: [],
@@ -96,9 +97,6 @@
   let playerMatchDataPromise = null;
   let playerToolsTimer = null;
   const PLAYER_TOOLS_MAX_AGE = 10 * 60 * 1000;
-  let unscheduleTrigger = null;
-  let trainingDeleteTrigger = null;
-  let unrateTrigger = null;
   let accountMessageTimer = null;
   let accountTaskPromptTarget = null;
   let pendingAccountMatchFocus = null;
@@ -1501,8 +1499,8 @@
     </div>`;
   }
 
-  function leaguePlayerName(id) {
-    return state.players.find(p=>p.id===id)?.display_name || id;
+  function helperWarning(fixture) {
+    return fixture?.gap>120?`<p class="hint">Team-Elo-Abstand ${Number(fixture.gap).toLocaleString('de-DE')} · Grenze 120. Ihr könnt trotzdem spielen.</p>`:'';
   }
 
   function renderLeagueActions() {
@@ -1530,7 +1528,8 @@
           const offer=s.state==='open'&&!m.slots.some(p=>[p.owner_id,p.helper].includes(me));
           if(!offer && !(s.state==='offered'&&involved)) continue;
           cards.push(`<article class="account-task-card"><strong>${escapeHtml(d.title+' · '+m.label)}</strong>
-            <p>${escapeHtml(m.teams)}</p><p>${escapeHtml((offer?'Aushilfe gesucht':leaguePlayerName(s.helper))+' für '+leaguePlayerName(s.owner_id))}</p>
+            <p>${escapeHtml(m.teams)}</p><p>${escapeHtml((offer?'Aushilfe gesucht':getPlayerName(s.helper))+' für '+getPlayerName(s.owner_id))}</p>
+            ${helperWarning(m)}
             ${action(offer?'offer':'accept',offer?'Ich helfe aus':'Aushilfe bestätigen',d.id,m.id,s.owner_id)}</article>`);
         }
       }
@@ -1541,7 +1540,7 @@
   function lateHelper(task) {
     const {fixture,league}=task;
     if(!fixture?.slots || state.profile?.app_role==='admin') return '';
-    const options=ids=>ids.map(value=>({value,label:leaguePlayerName(value)}));
+    const options=ids=>ids.map(value=>({value,label:getPlayerName(value)}));
     const owners=fixture.slots.filter(s=>s.owner_id!==state.profile?.player_id&&['regular','open'].includes(s.state));
     if(!owners.length) return '';
     const available=league.players.filter(id=>!fixture.slots.some(s=>[s.owner_id,s.helper].includes(id)));
@@ -1631,7 +1630,7 @@
   function renderProposedResult(task, ownProposal = false) {
     const pending=task.fixture?.slots?.find(s=>s.state==='pending');
     return `<div class="result-proposal">
-      ${pending?'<strong>Aushilfe · '+escapeHtml((pending.guest||leaguePlayerName(pending.helper))+' für '+leaguePlayerName(pending.owner_id))+'</strong>':''}
+      ${pending?'<strong>Aushilfe · '+escapeHtml((pending.guest||getPlayerName(pending.helper))+' für '+getPlayerName(pending.owner_id))+'</strong>':''}
       <span>${ownProposal ? 'Dein Vorschlag' : 'Vorschlag des anderen Teams'}<br>${escapeHtml(formatMatchAt(task.proposed_match_at))}</span>
       <strong>${escapeHtml(task.proposed_sets)} · ${escapeHtml(task.proposed_result)}</strong>
     </div>`;
@@ -1700,6 +1699,7 @@
           ${renderResultTaskStatus(task)}
         </div>
         ${renderTaskMatchup(task)}
+        ${task.fixture?helperWarning(task.fixture):''}
         ${groupKey === 'future' ? `<div class="result-card-timing">${escapeHtml(formatMatchAt(task.proposed_match_at || task.match_at))}</div>` : ''}
         ${groupKey === 'future' ? `<div class="result-card-resources">
           <div class="racket-status" data-racket-status="match:${escapeHtml(task.match_id)}" data-racket-starts-at="${Date.parse(task.match_at) || 0}"${courtBookingWindowAttributes(linkedBooking)} hidden></div>
@@ -2994,6 +2994,7 @@
     state.playerToolsLoading = false;
     state.playerToolsError = null;
     state.resultTaskScope = 'relevant';
+    state.leagues = [];
     state.resultTasks = [];
     state.trainingTasks = [];
     state.courtBookings = [];
@@ -4337,45 +4338,6 @@ Dein Hanako-Leben-Squad`;
     }
   }
 
-  function openUnscheduleDialog(button) {
-    const dialog = document.getElementById('unschedule-match-dialog');
-    if (!dialog) return;
-    dialog.dataset.matchId = button.dataset.matchUnschedule;
-    unscheduleTrigger = button;
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('.secondary-button:not(.modal-close-button)[data-unschedule-close]')?.focus();
-  }
-
-  function closeUnscheduleDialog() {
-    document.getElementById('unschedule-match-dialog')?.close();
-  }
-
-  function openTrainingDeleteDialog(button) {
-    const dialog = document.getElementById('delete-training-dialog');
-    if (!dialog) return;
-    dialog.dataset.sessionId = button.dataset.trainingDelete;
-    trainingDeleteTrigger = button;
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('.secondary-button:not(.modal-close-button)[data-training-delete-close]')?.focus();
-  }
-
-  function closeTrainingDeleteDialog() {
-    document.getElementById('delete-training-dialog')?.close();
-  }
-
-  function openUnrateDialog(button) {
-    const dialog = document.getElementById('unrate-match-dialog');
-    if (!dialog) return;
-    dialog.dataset.matchId = button.dataset.matchCancel;
-    unrateTrigger = button;
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('.secondary-button:not(.modal-close-button)[data-unrate-close]')?.focus();
-  }
-
-  function closeUnrateDialog() {
-    document.getElementById('unrate-match-dialog')?.close();
-  }
-
   async function handleUnscheduleMatch(matchId, button) {
     if (button) button.disabled = true;
     setAuthMessage('Termin wird gelöscht …');
@@ -5015,11 +4977,6 @@ Dein Hanako-Leben-Squad`;
         chooseReplacementCourtBooking(accountTaskPromptTarget);
         return;
       }
-      if (event.target.closest('[data-account-task-prompt-close]')) {
-        document.getElementById('account-task-prompt-dialog')?.close();
-        accountTaskPromptTarget = null;
-        return;
-      }
       if (event.target.closest('[data-account-tasks-retry]')) {
         void refreshPlayerTools({ force: true });
         return;
@@ -5028,10 +4985,6 @@ Dein Hanako-Leben-Squad`;
       if (resultScopeButton && state.profile?.app_role === 'admin') {
         state.resultTaskScope = resultScopeButton.dataset.accountResultScope === 'all' ? 'all' : 'relevant';
         render();
-        return;
-      }
-      if (event.target.closest('[data-auth-close]')) {
-        closeAuthDialog();
         return;
       }
       if (event.target.closest('[data-account-auth-message-dismiss]')) {
@@ -5118,10 +5071,6 @@ Dein Hanako-Leben-Squad`;
         window.PadelMobileDialogPages?.slideMenuIn();
         return;
       }
-      if (event.target.closest('[data-player-invite-close]')) {
-        closePlayerInviteDialog();
-        return;
-      }
       if (event.target.closest('[data-player-invite-copy-link]')) {
         await copyPlayerInviteText(state.invitationDraft?.actionLink, 'Einladungslink wurde kopiert.');
         return;
@@ -5185,36 +5134,18 @@ Dein Hanako-Leben-Squad`;
       }
       const unscheduleButton = event.target.closest('[data-match-unschedule]');
       if (unscheduleButton) {
-        openUnscheduleDialog(unscheduleButton);
-        return;
-      }
-      if (event.target.closest('[data-unschedule-close]')) {
-        closeUnscheduleDialog();
-        return;
-      }
-      if (event.target.closest('[data-unschedule-confirm]')) {
-        const dialog = document.getElementById('unschedule-match-dialog');
-        const matchId = dialog?.dataset.matchId;
-        const trigger = unscheduleTrigger;
-        closeUnscheduleDialog();
-        if (matchId) await handleUnscheduleMatch(matchId, trigger);
+        const matchId = unscheduleButton.dataset.matchUnschedule;
+        if (matchId && await window.PadelDialog.confirm('unschedule-match-dialog')) {
+          await handleUnscheduleMatch(matchId, unscheduleButton);
+        }
         return;
       }
       const cancelMatchButton = event.target.closest('[data-match-cancel]');
       if (cancelMatchButton) {
-        openUnrateDialog(cancelMatchButton);
-        return;
-      }
-      if (event.target.closest('[data-unrate-close]')) {
-        closeUnrateDialog();
-        return;
-      }
-      if (event.target.closest('[data-unrate-confirm]')) {
-        const dialog = document.getElementById('unrate-match-dialog');
-        const matchId = dialog?.dataset.matchId;
-        const trigger = unrateTrigger;
-        closeUnrateDialog();
-        if (matchId) await handleCancelMatch(matchId, trigger);
+        const matchId = cancelMatchButton.dataset.matchCancel;
+        if (matchId && await window.PadelDialog.confirm('unrate-match-dialog')) {
+          await handleCancelMatch(matchId, cancelMatchButton);
+        }
         return;
       }
       const scoreStep = event.target.closest('[data-result-score-step]');
@@ -5309,19 +5240,10 @@ Dein Hanako-Leben-Squad`;
       }
       const deleteTrainingButton = event.target.closest('[data-training-delete]');
       if (deleteTrainingButton) {
-        openTrainingDeleteDialog(deleteTrainingButton);
-        return;
-      }
-      if (event.target.closest('[data-training-delete-close]')) {
-        closeTrainingDeleteDialog();
-        return;
-      }
-      if (event.target.closest('[data-training-delete-confirm]')) {
-        const dialog = document.getElementById('delete-training-dialog');
-        const sessionId = dialog?.dataset.sessionId;
-        const trigger = trainingDeleteTrigger;
-        closeTrainingDeleteDialog();
-        if (sessionId) await deleteScheduledTraining(sessionId, trigger);
+        const sessionId = deleteTrainingButton.dataset.trainingDelete;
+        if (sessionId && await window.PadelDialog.confirm('delete-training-dialog')) {
+          await deleteScheduledTraining(sessionId, deleteTrainingButton);
+        }
         return;
       }
       const editTrainingButton = event.target.closest('[data-training-edit]');
@@ -5479,9 +5401,7 @@ Dein Hanako-Leben-Squad`;
       }
       if (event.key === 'Escape') closeTrainingPickerMenus();
     });
-    document.getElementById('auth-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closeAuthDialog();
-    });
+
     // Ein Tab der unteren Leiste verlässt das Konto. Erst nach dessen Zurück-Schritt wechselt die Navigation
     // den Bereich, damit der Zurück-Schritt nicht den neuen Bereich zurücknimmt. Der darunterliegende Bereich bleibt dabei stehen.
     document.addEventListener('click', event => {
@@ -5503,12 +5423,7 @@ Dein Hanako-Leben-Squad`;
       window.addEventListener('popstate', () => setTimeout(navigate), { once: true });
       setTimeout(navigate, 600);
     }, true);
-    document.getElementById('account-task-prompt-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) {
-        event.currentTarget.close();
-        accountTaskPromptTarget = null;
-      }
-    });
+
     document.getElementById('account-task-prompt-dialog')?.addEventListener('close', () => {
       accountTaskPromptTarget = null;
     });
@@ -5539,30 +5454,6 @@ Dein Hanako-Leben-Squad`;
     document.addEventListener('visibilitychange', () => {
       void loadHallAccessCodes();
       if (!document.hidden && document.getElementById('auth-dialog')?.open) void loadCourtAccessHealth();
-    });
-    document.getElementById('player-invite-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closePlayerInviteDialog();
-    });
-    document.getElementById('unschedule-match-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closeUnscheduleDialog();
-    });
-    document.getElementById('unschedule-match-dialog')?.addEventListener('close', event => {
-      delete event.currentTarget.dataset.matchId;
-      unscheduleTrigger = null;
-    });
-    document.getElementById('delete-training-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closeTrainingDeleteDialog();
-    });
-    document.getElementById('delete-training-dialog')?.addEventListener('close', event => {
-      delete event.currentTarget.dataset.sessionId;
-      trainingDeleteTrigger = null;
-    });
-    document.getElementById('unrate-match-dialog')?.addEventListener('click', event => {
-      if (event.target === event.currentTarget) closeUnrateDialog();
-    });
-    document.getElementById('unrate-match-dialog')?.addEventListener('close', event => {
-      delete event.currentTarget.dataset.matchId;
-      unrateTrigger = null;
     });
     window.addEventListener('padel:live-status-changed', renderResultTasks);
     resetScheduleTimeFields();

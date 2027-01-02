@@ -979,7 +979,6 @@
     new MutationObserver(() => window.PadelMobileDialogPages.sync())
       .observe(dialog, { attributes: true, attributeFilter: ['open'] });
   }
-  dialog.querySelector('.site-search-close').addEventListener('click', closeSearch);
   stackedFilters.addEventListener?.('change', () => {
     if (dialog.open && filterTray.contains(document.activeElement)) filtersRevealed = true;
     syncFilterTray();
@@ -989,10 +988,6 @@
     if (searchField.contains(event.target)) revealFilters();
   });
   dialog.addEventListener('click', event => {
-    if (event.target === dialog) {
-      closeSearch();
-      return;
-    }
     const control = event.target.closest('[data-search-filter]');
     if (!control) return;
     selectFilter(control.dataset.searchFilter);

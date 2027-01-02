@@ -69,9 +69,10 @@
   }
   const viewerClass = (player, selectedPlayerId) => player?.playerId === selectedPlayerId ? ' viewer-player' : '';
   function playerBlock(p, selectedPlayerId) {
+    if (p.guest) return `<span class="match-detail-player"><span class="match-detail-player-name">${esc(p.guest)}</span><small class="hint">Aushilfe · Gast</small></span>`;
     return `<button type="button" class="match-detail-player player-profile-link" data-player-profile-id="${esc(p.playerId)}">
       <span class="match-detail-player-photo" aria-hidden="true"><img class="match-detail-player-image" ${playerImages.attributes(p.playerId)} alt="" data-detail-player-image><span class="match-detail-player-emoji"${playerImages.fallbackAttribute(p.playerId)}>${esc(playerEmoji(p))}</span></span>
-      <span class="match-detail-player-name${viewerClass(p, selectedPlayerId)}">${esc(p.displayName)}</span>${p.elo ? `<small class="hint match-detail-player-elo">${number(p.elo.before)} Elo</small>` : ''}</button>`;
+      <span class="match-detail-player-name${viewerClass(p, selectedPlayerId)}">${esc(p.displayName)}${p.helper?' (Aushilfe)':''}</span>${p.elo ? `<small class="hint match-detail-player-elo">${number(p.elo.before)} Elo</small>` : ''}</button>`;
   }
   function renderHead(data, selectedPlayerId) {
     const teamOneProbability = data.probability == null ? null : Math.round(data.probability * 100);
@@ -759,6 +760,10 @@
   }
   function render(data, selectedPlayerId = null, forecastOptions = {}) {
     const head = renderHead(data, selectedPlayerId) + renderAccountAction(data, forecastOptions);
+    if (data.players.some(p=>p.guest)) {
+      return head + renderMatchForecast(data, forecastOptions.forecast, forecastOptions)
+        + '<p class="match-statistics-note">Gastspiel ohne persönliche Wertung. Die übrigen Spieler erhalten ihre regulären Punkte und Elo.</p>';
+    }
     if (data.availability === 'basic') return `${head}<p class="match-statistics-note">Die ausführliche Vorschau folgt näher am Spieltag.</p>`;
     const forecast = Object.prototype.hasOwnProperty.call(forecastOptions, 'forecast')
       ? renderMatchForecast(data, forecastOptions.forecast, forecastOptions)
@@ -1345,6 +1350,13 @@
       setPlayedOrder(data);
       document.getElementById('detail-view-context').textContent = headerMeta(data);
       activeData = data;
+      if (seasonMatch?.slots?.some(s=>s.helper)) {
+        const players = data.players.map(p=>{
+          const slot = seasonMatch.slots.find(s=>s.helper && seasonMatch['team'+s.team].playerIds[s.position-1]===p.playerId);
+          return slot ? {...p, helper:true, guest:slot.guest} : p;
+        });
+        activeData = {...data, players, probability:players.some(p=>p.guest)?null:data.probability};
+      }
       forecastMessage = 'Tipps werden geladen …';
       renderActiveContent();
       if (direct) { schedulePrefetch(token); return; }

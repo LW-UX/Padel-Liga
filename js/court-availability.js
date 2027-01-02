@@ -883,7 +883,6 @@
 
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
   dialog.addEventListener('click', event => {
-    if (event.target === dialog || event.target.closest('[data-court-close]')) { close(); return; }
     if (event.target.closest('[data-court-booking-show]') && availableBookings.length) {
       const booking = availableBookings[0];
       revealBookingId = Number(booking.booking_id);

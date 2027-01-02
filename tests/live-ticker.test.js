@@ -93,10 +93,10 @@ test('finishing a live match refreshes the regular account tasks', () => {
 test('discarding a live ticker uses the styled page dialog instead of a browser confirmation', () => {
   assert.match(index, /<dialog class="dialog" id="live-cancel-dialog"/);
   assert.match(index, /id="live-cancel-title">Liveticker verwerfen\?<\/h2>/);
-  assert.match(index, /class="secondary-button"[^>]*data-live-cancel-close>Abbrechen<\/button>/);
-  assert.match(index, /class="primary-button"[^>]*data-live-cancel-confirm>Liveticker verwerfen<\/button>/);
-  assert.match(ticker, /function openCancelDialog\(cancelButton\)/);
-  assert.match(ticker, /cancelConfirm[\s\S]*cancel_live_match/);
+  assert.match(index, /id="live-cancel-dialog"[\s\S]*?<form class="player-email-actions" method="dialog">\s*<button class="secondary-button" type="button" autofocus data-dialog-close>Abbrechen<\/button>/);
+  assert.match(index, /class="primary-button"[^>]*value="confirm">Liveticker verwerfen<\/button>/);
+  assert.match(ticker, /const version = Number\(cancel\.dataset\.liveVersion\)/);
+  assert.match(ticker, /if \(!await window\.PadelDialog\.confirm\('live-cancel-dialog'\)\) return;\s*await runRpc\('cancel_live_match'/);
   assert.doesNotMatch(ticker, /window\.confirm\(/);
 });
 

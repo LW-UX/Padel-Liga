@@ -89,3 +89,10 @@ Diese Datei ist die kanonische Quelle für Rollen, Registrierung, Einladungen, B
 - Der Adminbereich im Konto von PadelLiga und PadelTipp öffnet `/admin/` in einem neuen Tab. Der bisherige Dialog „Spielerzugänge“ bleibt im Konto verfügbar. PadelAdmin nutzt dieselbe Anmeldung. Die Rolle `admin` wird bei jedem Verwaltungszugriff serverseitig geprüft. Bei Abmeldung oder festgestelltem Rechteverlust wird die private Ansicht geleert.
 - Der Einstieg zeigt alle Wettbewerbe und offenen Aufgaben. Die seitliche Navigation führt zu Wettbewerben, Spielern, Vorlagen und über die Wettbewerbsauswahl zu den Teilnehmern. Öffentliche Seiten und vorhandene Adressen bleiben erhalten.
 - Neue Spielerprofile benötigen kein Benutzerkonto. Sie bleiben bis zur Freigabe ihrer ersten Liga privat. Eine Vormerkung oder Profilanlage löst keine Einladung aus. Änderungen der öffentlichen Stammdaten bestehender Spieler beeinflussen weder die Kontoverknüpfung noch den offiziellen Elo-Verlauf.
+
+## Anmeldung und Nachrücken in der klassischen Liga
+
+- Der Admin besetzt Startplätze manuell, lädt vorgemerkte Spieler zur Zusage im Konto ein oder öffnet die Anmeldung für Spielerkonten mit Frist. Die Partienübersicht zeigt Zusagen, Angebote und freie Aushilfsplätze. Einladungen zu einer Liga sind von Einladungen zur Kontoerstellung getrennt.
+- Bei Überbelegung folgen die 20 Plätze und die Warteliste der gewählten Reihenfolge nach Anmeldezeit, Los, Elo, Vorsaisonplatz oder manueller Vergabe. Ein einmal gezogenes Los bleibt auch bei erneuter Anmeldung erhalten.
+- Vor der Spielplanfreigabe kann die nächste Person automatisch mit Hinweis im Konto nachrücken, ein befristetes Angebot erhalten oder vom Admin ausgewählt werden. Absage oder Ablauf des Angebots gibt den Platz für die nächste Person frei. Reservierte und bestätigte Plätze zählen gemeinsam gegen die Kapazität.
+- Bei einer nachgetragenen Aushilfe bestätigt die Gegenseite die tatsächliche Besetzung gemeinsam mit dem Ergebnis. Diese Vorschläge sind von der automatischen Bestätigung nach 48 Stunden ausgenommen.

@@ -245,6 +245,10 @@
     for (const d of current) {
       if (d.pending) tasks.push(line(d.title,`${d.pending} Ergebnisse zu bestätigen`,
         '<a class="secondary-button" href="../?konto=1">Zum Konto</a>'));
+      if (d.managed && d.roster.length<20 && d.entries.some(e=>e.state==='waiting') && !d.schedule)
+        tasks.push(line(d.title,'Freier Platz · Warteliste prüfen',button('Zur Vergabe','detail',d.id)));
+      if (d.managed && d.schedule && !d.blockers.length)
+        tasks.push(line(d.title,'Bereit zum Abschluss',button('Prüfen','detail',d.id)));
       if (!d.schedule && !d.games) tasks.push(line(d.title,'Spielplan ausstehend',button('Ansehen','detail',d.id)));
     }
     for (const d of drafts()) tasks.push(line(d.title,'Entwurf prüfen',button('Bearbeiten','edit',d.id)));
@@ -318,6 +322,7 @@
 
 
   function modal(title,body,footer,submit) {
+    dialog.toggleAttribute('data-dialog-backdrop',footer.includes('data-dialog-close'));
     dialog.innerHTML = `<button class="secondary-button modal-close-button" type="button" aria-label="Dialog schließen" data-dialog-close="icon"></button>
       <form class="dialog-card"><h2 id="editor-heading">${esc(title)}</h2>
       ${body}<p id="issue" role="alert" hidden></p><footer>${footer}</footer></form>`;
@@ -449,6 +454,10 @@
             questions:Object.fromEntries(v.getAll('question').map(k=>[k,Number(v.get(k))])),
             places:Number(v.get('places')),games:Number(v.get('games')),finish:v.get('finish'),tips:v.has('tips')}
         };
+        if (!data.classicLeague && (payload.rules.registration!=='manual' || payload.rules.finish==='manual' ||
+            Object.keys(payload.rules.questions).length)) {
+          throw new Error('Anmeldung, Bonusfragen und manueller Abschluss brauchen die Datenbankfreigabe für Phase 1.2.');
+        }
         const revision = await rpc('save',{p_id:doc.id,p_revision:doc.revision,p_data:payload});
         if (intent==='review') {
           const savedDoc = {...payload,revision,id:doc.id};
@@ -498,6 +507,7 @@
     if (!canRelease(r)) reasons.push('Diese Variante ist derzeit nur als Entwurf verfügbar.');
     const manual=r.registration==='manual';
     if (!d.roster.length && r.registration!=='open') reasons.push('Bitte Spieler auswählen.');
+    if (!data.classicLeague && (r.registration!=='manual' || r.finish==='manual' || Object.keys(r.questions).length)) reasons.push('Datenbankfreigabe für Phase 1.2 fehlt.');
     if (manual && d.roster.length>20) reasons.push('Maximal 20 Zusagen.');
     if (r.registration==='open' && !d.deadline) reasons.push('Anmeldefrist fehlt.');
     if (!manual && r.allocation==='rank' && !d.predecessor) reasons.push('Die Platzierung erfordert eine Folgesaison.');
@@ -578,7 +588,14 @@
       (canDraw?button('Auslosung vorbereiten','draw','','primary-button'):'')+
       (job?.report&&job.status!=='stale'?button('Prüfbericht','report','','primary-button'):'')+
       (['queued','paused','running'].includes(job?.status)?button('Stand aktualisieren','refresh'):''))]);
-    if(!d.schedule) return signup+draw;
+    if(!d.schedule) {
+      const count=d.roster.length;
+      const games=Math.ceil(count*6/4);
+      const flexible=count>0 && count<20 ? `<p class="hint">Für die klassische Auslosung fehlen ${20-count} Zusagen.
+        Rechnerisch wären mit ${count} Spielern mindestens ${games} Partien und ${4*games-6*count} Aushilfseinsätze nötig.
+        Bei sechs Spieltagen wären es ${6*Math.ceil(count/4)} Partien und ${6*(4*Math.ceil(count/4)-count)} Aushilfseinsätze.</p>` : '';
+      return signup+draw+flexible;
+    }
     const days=[...new Set(d.fixtures.map(m=>m.day))].map(day=>{
       const w=d.windows?.[day-1];
       return `<details><summary>${day}. Spieltag${w?' · '+date(w[0])+' – '+date(w[1]):''}</summary>`+
@@ -587,7 +604,8 @@
           m.cancelled?'':button(m.result?'Korrigieren':'Bearbeiten','fixture',m.id))).join('')+'</details>';
     });
     const waiting=d.entries.filter(e=>e.state==='waiting').length;
-    return draw+'<div class="stack">'+days.join('')+'</div>'+section('Abschluss',[
+    const deadline=d.rules.registration!=='manual' && !d.fixtures.some(m=>m.result)?button('Frist ändern','deadline'):'';
+    return draw+deadline+'<div class="stack">'+days.join('')+'</div>'+section('Abschluss',[
       line(d.blockers.length?d.blockers.length+' offene Punkte':'Alle Partien entschieden',finish[d.rules.finish],
         d.blockers.length?'':button('Liga abschließen','complete','','primary-button')),
       d.roster.length+waiting<d.places?button('Endrunde verkleinern','reduce'):'',
@@ -682,10 +700,12 @@
   }
   const register=(d,action,player='',value=null)=>rpc('league_registration',{p_season:d.id,p_action:action,p_player:player,p_value:value});
   function decision(title,body,label,work) {
-    return modal(title,body,submitButton(label),async (_,v)=>{
+    const form=modal(title,body,'<button type="button" class="secondary-button" data-dialog-close autofocus>Abbrechen</button>'+submitButton(label),async (_,v)=>{
       await work(v);
       await saved('Änderung gespeichert.','detail');
     });
+    form.querySelector('[data-dialog-close]').focus({preventScroll:true});
+    return form;
   }
   const leagueActions={
     draw:drawEditor,report,fixture,

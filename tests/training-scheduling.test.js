@@ -149,9 +149,9 @@ test('training player pickers disable players already selected in another slot',
 test('scheduled training deletion uses the branded confirmation dialog', () => {
   assert.doesNotMatch(account, /window\.confirm\('Soll dieser Trainingstermin wirklich gelöscht werden\?'/);
   assert.match(index, /<dialog class="dialog" id="delete-training-dialog"[^>]*aria-labelledby="delete-training-title"[^>]*aria-describedby="delete-training-description">/);
-  assert.match(index, /Soll dieser Trainingstermin wirklich gelöscht werden\?[\s\S]*data-training-delete-close>Abbrechen<\/button>[\s\S]*class="danger-button"[^>]*data-training-delete-confirm>Termin löschen<\/button>/);
-  assert.match(account, /function openTrainingDeleteDialog\(button\)/);
-  assert.match(account, /data-training-delete-confirm[\s\S]*deleteScheduledTraining\(sessionId, trigger\)/);
+  assert.match(index, /Soll dieser Trainingstermin wirklich gelöscht werden\?[\s\S]*autofocus data-dialog-close>Abbrechen<\/button>[\s\S]*class="danger-button"[^>]*value="confirm">Termin löschen<\/button>/);
+  assert.match(account, /deleteTrainingButton\.dataset\.trainingDelete/);
+  assert.match(account, /await window\.PadelDialog\.confirm\('delete-training-dialog'\)\) \{\s*await deleteScheduledTraining\(sessionId, deleteTrainingButton\)/);
 });
 
 test('due training results allow the actual participants to replace scheduled players', () => {
