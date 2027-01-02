@@ -644,6 +644,24 @@ function hydrateTeam(team, playersById) {
 
 function hydrateMatch(match, playersById) {
   const matchTime = match.matchAt ? getBerlinDateTimeParts(match.matchAt) : null;
+  const team = side => {
+    const value = hydrateTeam(match['team'+side], playersById);
+    if (!match.slots?.length) return value;
+    const slots = match.slots.filter(slot => slot.team === side);
+    value.rankingIds = [];
+    value.personalIds = [];
+    slots.forEach(slot => {
+      const index = slot.position - 1;
+      const id = value.playerIds[index];
+      if (slot.helper) {
+        value.spieler[index] = (slot.guest || value.spieler[index]) + ' (Aushilfe)';
+      } else {
+        value.personalIds.push(id);
+        value.rankingIds.push(slot.owner || id);
+      }
+    });
+    return value;
+  };
   return {
     ...match,
     // Die Oberfläche nutzt vorerst diese bisherigen Feldnamen. Die gepflegten
@@ -654,8 +672,8 @@ function hydrateMatch(match, playersById) {
     ergebnis: match.result ?? null,
     saetze: match.sets ?? null,
     sieger: match.winner ?? null,
-    team1: hydrateTeam(match.team1, playersById),
-    team2: hydrateTeam(match.team2, playersById)
+    team1: team(1),
+    team2: team(2)
   };
 }
 
@@ -775,6 +793,7 @@ function hydrateSeasonData(rawSeason) {
     participantIds.add(participant.playerId);
     return {
       ...player,
+      withdrawn: Boolean(participant.withdrawn),
       leagueId: resolveLeagueId(
         participant,
         leagueConfig,
@@ -862,7 +881,7 @@ function hydrateSeasonData(rawSeason) {
     ...completeSeason,
     allPlayers,
     allMatches,
-    players: allPlayers.filter(player => player.leagueId === leagueConfig.defaultLeagueId),
+    players: allPlayers.filter(player => !player.withdrawn && player.leagueId === leagueConfig.defaultLeagueId),
     matches: allMatches.filter(match => match.leagueId === leagueConfig.defaultLeagueId)
   };
 }
@@ -1054,6 +1073,16 @@ function applySeasonMetadata() {
   const calculatorUnavailable = cupSeason || displayPhase === 'completed';
 
   document.title = title;
+  const signup = document.getElementById('league-signup');
+  if (signup) {
+    const info = PADEL_DATA.registration;
+    signup.hidden = !info || PADEL_DATA.competition.regularScheduleLocked || displayPhase==='completed';
+    if (!signup.hidden) {
+      signup.querySelector('p').textContent = info.mode==='manual' ? 'Der Spielplan wird vorbereitet.'
+        : 'Anmeldung in der Partienübersicht' + (info.deadline?' bis '+new Date(info.deadline).toLocaleString('de-DE'):'');
+      signup.querySelector('button').onclick = () => window.PadelKonto.openDialog({tab:'games'});
+    }
+  }
   document.querySelectorAll('#hero-orgs, [data-home-organizations]').forEach(element => {
     element.textContent = organizationLabel;
   });
@@ -1552,6 +1581,7 @@ function getPlayerProfileSeasonPayload(seasonId) {
 }
 
 function getPlayerProfileSeasonMatchTeam(match, playerId) {
+  if (match.slots?.some(s => s.helper && match['team'+s.team].playerIds?.[s.position-1]===playerId)) return null;
   const teamOneIds = match.team1?.playerIds || [];
   const teamTwoIds = match.team2?.playerIds || [];
   if (teamOneIds.includes(playerId)) return 1;
@@ -4429,14 +4459,15 @@ function scrollToTopInstantly() {
 
 // ── RANKING ───────────────────────────────────────────────────────
 function getPlayerStats(player, matches = PADEL_DATA.matches) {
+  const credited = team => team.rankingIds ? team.rankingIds.includes(player.id) : team.spieler.includes(player.name);
   const played = matches.filter(m =>
     countsForRanking(m) &&
     m.sieger !== null &&
-    (m.team1.spieler.includes(player.name) || m.team2.spieler.includes(player.name))
+    (credited(m.team1) || credited(m.team2))
   );
   let siege = 0, punkte = 0, spielDiff = 0, myGames = 0, oppGames = 0, saetzeDiff = 0;
   played.forEach(m => {
-    const inT1 = m.team1.spieler.includes(player.name);
+    const inT1 = credited(m.team1);
     const won = (inT1 && m.sieger === 1) || (!inT1 && m.sieger === 2);
     const [s1, s2] = m.saetze.split(':').map(Number);
     const mySetCount = inT1 ? s1 : s2;
@@ -5180,8 +5211,8 @@ function getAllTimeMatchContribution(match) {
   };
 
   return {
-    team1: { playerIds: match.team1.playerIds },
-    team2: { playerIds: match.team2.playerIds },
+    team1: { playerIds: match.team1.personalIds || match.team1.playerIds },
+    team2: { playerIds: match.team2.personalIds || match.team2.playerIds },
     matchWeight,
     team1Wins: match.sieger === 1 ? matchWeight : 0,
     team2Wins: match.sieger === 2 ? matchWeight : 0,

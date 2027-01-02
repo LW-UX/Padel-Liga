@@ -1501,6 +1501,59 @@
     </div>`;
   }
 
+  function leaguePlayerName(id) {
+    return state.players.find(p=>p.id===id)?.display_name || id;
+  }
+
+  function renderLeagueActions() {
+    const me=state.profile?.player_id;
+    const action=(code,label,season,match='',owner='')=>
+      `<button type="button" class="secondary-button" data-league-action="${code}" data-season="${escapeHtml(season)}"
+        data-fixture="${escapeHtml(match)}" data-owner="${escapeHtml(owner)}">${label}</button>`;
+    return state.leagues.map(d=>{
+      const cards=[];
+      if(!d.released) {
+        const deadline=d.state==='offered'?d.expires:d.deadline;
+        const eligible=!deadline || Date.parse(deadline)>Date.now();
+        const text=d.notice || ({invited:'Du bist eingeladen.',waiting:'Angemeldet · Platzvergabe steht aus.',
+          confirmed:'Du hast einen Startplatz.'}[d.state] || 'Offene Anmeldung');
+        const joined=['confirmed','waiting'].includes(d.state);
+        cards.push(`<article class="account-task-card"><strong>${escapeHtml(d.title)}</strong><p>${escapeHtml(text)}
+          ${deadline?' · bis '+escapeHtml(formatMatchAt(deadline)):''}</p><div class="result-entry-buttons">
+          ${eligible&&!joined&&(d.state!=='left'||d.open)?action('join','Verbindlich zusagen',d.id):''}
+          ${joined||['invited','offered'].includes(d.state)?action('leave',joined?'Abmelden':'Absagen',d.id):''}</div></article>`);
+      }
+      for(const m of d.fixtures) {
+        if(m.result||m.cancelled||!m.slots) continue;
+        const involved=m.slots.some(s=>s.owner_id===me && s.state==='regular');
+        for(const s of m.slots) {
+          const offer=s.state==='open'&&!m.slots.some(p=>[p.owner_id,p.helper].includes(me));
+          if(!offer && !(s.state==='offered'&&involved)) continue;
+          cards.push(`<article class="account-task-card"><strong>${escapeHtml(d.title+' · '+m.label)}</strong>
+            <p>${escapeHtml(m.teams)}</p><p>${escapeHtml((offer?'Aushilfe gesucht':leaguePlayerName(s.helper))+' für '+leaguePlayerName(s.owner_id))}</p>
+            ${action(offer?'offer':'accept',offer?'Ich helfe aus':'Aushilfe bestätigen',d.id,m.id,s.owner_id)}</article>`);
+        }
+      }
+      return cards.join('');
+    }).join('');
+  }
+
+  function lateHelper(task) {
+    const {fixture,league}=task;
+    if(!fixture?.slots || state.profile?.app_role==='admin') return '';
+    const options=ids=>ids.map(value=>({value,label:leaguePlayerName(value)}));
+    const owners=fixture.slots.filter(s=>s.owner_id!==state.profile?.player_id&&['regular','open'].includes(s.state));
+    if(!owners.length) return '';
+    const available=league.players.filter(id=>!fixture.slots.some(s=>[s.owner_id,s.helper].includes(id)));
+    return `<details><summary>Aushilfe nachtragen</summary>
+      ${renderTrainingPicker({name:'absent',label:'Ausfall',value:'',menuId:'absent-'+task.match_id,
+        options:[{value:'',label:'Kein Ausfall'},...options(owners.map(s=>s.owner_id))]})}
+      ${renderTrainingPicker({name:'substitute',label:'Aushilfe',value:'',menuId:'sub-'+task.match_id,
+        options:[{value:'',label:'Gast'},...options(available)]})}
+      <label>Name bei Gast<input type="text" name="guestName" maxlength="60"></label>
+      <p>Die Gegenseite bestätigt die Aushilfe zusammen mit dem Ergebnis.</p></details>`;
+  }
+
   function renderResultForm(task, counter = false, collapsed = false, allowUnschedule = false, allowCancel = false) {
     const initialResult = counter ? task.proposed_result : '';
     const matchFormat = task.match_format || 'best-of-three';
@@ -1515,6 +1568,7 @@
           ${renderScheduleTimeField('playedTime', getResultFormTime(task))}
         </div>
       </div>
+      ${!counter && task.fixture ? lateHelper(task) : ''}
       ${renderScoreCounters(initialResult, matchFormat)}
       <div class="result-entry-actions">
         <div class="result-entry-summary" data-result-summary aria-live="polite">Satzergebnis wird automatisch berechnet.</div>
@@ -1575,7 +1629,9 @@
   }
 
   function renderProposedResult(task, ownProposal = false) {
+    const pending=task.fixture?.slots?.find(s=>s.state==='pending');
     return `<div class="result-proposal">
+      ${pending?'<strong>Aushilfe · '+escapeHtml((pending.guest||leaguePlayerName(pending.helper))+' für '+leaguePlayerName(pending.owner_id))+'</strong>':''}
       <span>${ownProposal ? 'Dein Vorschlag' : 'Vorschlag des anderen Teams'}<br>${escapeHtml(formatMatchAt(task.proposed_match_at))}</span>
       <strong>${escapeHtml(task.proposed_sets)} · ${escapeHtml(task.proposed_result)}</strong>
     </div>`;
@@ -1716,7 +1772,8 @@
     const isAdmin = state.profile?.app_role === 'admin';
     const groups = getPlayerResultTaskGroups(getVisibleResultTasks(), Date.now(), isAdmin);
     const visibleTrainingTasks = state.trainingTasks.filter(isTrainingTaskVisible);
-    renderResultTaskGroups(document.getElementById('result-task-list'), groups, visibleTrainingTasks);
+    renderResultTaskGroups(target, groups, visibleTrainingTasks);
+    if (state.leagues?.length) target?.insertAdjacentHTML('afterbegin',renderLeagueActions());
     renderAccountSectionNav();
     visibleTrainingTasks.forEach(task => {
       if (isScheduledTrainingTask(task)) {
@@ -2843,13 +2900,14 @@
     state.trainingTasks = [];
     state.courtBookings = [];
     state.players = [];
+    state.leagues = [];
     if (!isPlayerAccount() || !state.extendedPlayerFeatures) return;
-
-    const [playersResponse, resultResponse, trainingTaskResponse, courtBookingsResponse] = await Promise.all([
+    const [playersResponse, resultResponse, trainingTaskResponse, courtBookingsResponse, leagues] = await Promise.all([
       state.client.from('players').select('id, display_name, initials, company').order('display_name'),
       state.client.rpc('get_my_result_tasks', { p_season_id: null }),
       state.client.rpc('get_my_training_tasks'),
-      state.client.rpc('get_my_court_bookings', { p_date: null })
+      state.client.rpc('get_my_court_bookings', { p_date: null }),
+      state.client.rpc('my_leagues')
     ]);
     if (state.playerToolsVersion !== version) return;
     const courtRpcMissing = response => response.error && (
@@ -2878,6 +2936,11 @@
         }));
     }
     state.players = playersResponse.data || [];
+    state.leagues = Array.isArray(leagues?.data)?leagues.data.filter(d=>Array.isArray(d.fixtures)):[];
+    for(const league of state.leagues) for(const fixture of league.fixtures) {
+      const task=completeResultTasks.find(t=>t.match_id===fixture.id);
+      if(task) Object.assign(task,{league,fixture});
+    }
     state.resultTasks = completeResultTasks;
     state.trainingTasks = trainingTaskResponse.data || [];
     state.courtBookings = courtBookingsResponse.error ? [] : courtBookingsResponse.data || [];
@@ -4371,7 +4434,9 @@ Dein Hanako-Leben-Squad`;
       }
       button.disabled = true;
       setAuthMessage('Ergebnis wird gespeichert …');
-      const { error } = await state.client.rpc('submit_match_result', {
+      const absent=form.elements?.absent?.value;
+      const { error } = await state.client.rpc(absent?'league_submit_result':'submit_match_result', {
+        ...(absent?{p_owner:absent,p_helper:form.elements.substitute.value||null,p_guest:form.elements.guestName.value||null}:{}),
         p_match_id: form.dataset.resultSubmit,
         p_result_details: resultDetails,
         p_actual_sets: actualSets,
@@ -5098,6 +5163,23 @@ Dein Hanako-Leben-Squad`;
           form.hidden = !form.hidden;
           scheduleToggle.textContent = form.hidden ? 'Termin ändern' : 'Termin schließen';
           scheduleRacketCheck(form);
+        }
+        return;
+      }
+      const leagueButton=event.target.closest('[data-league-action]');
+      if(leagueButton) {
+        const {leagueAction,season,fixture,owner}=leagueButton.dataset;
+        leagueButton.disabled=true;
+        try {
+          const {error}=fixture?
+            await state.client.rpc('league_helper',{p_match:fixture,p_owner:owner,p_action:leagueAction}):
+            await state.client.rpc('league_registration',{p_season:season,p_action:leagueAction});
+          if(error) throw error;
+          await refresh();
+          setAuthMessage('Änderung gespeichert.','success');
+        } catch(error) {
+          leagueButton.disabled=false;
+          setAuthMessage(error.message,'error');
         }
         return;
       }

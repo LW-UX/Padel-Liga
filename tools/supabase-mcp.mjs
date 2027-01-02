@@ -182,6 +182,10 @@ if (command === 'list-tools') {
   let files = await readFunctionFiles(functionPath);
   if (!files.some((file) => file.name === 'index.ts')) fail('Der Function-Einstieg index.ts fehlt.');
   let entrypointPath = 'index.ts';
+  if (argument === 'league-draw') {
+    const { edgeGenerator } = await import('./league-schedule/edge.mjs');
+    files.push({ name: 'generator.js', content: await edgeGenerator() });
+  }
   if (['court-access-code', 'send-match-notifications'].includes(argument)) {
     files = files.map(file => ({ ...file, name: `${argument}/${file.name}` }));
     const shared = ['_shared/playtomic-access-code.ts', '_shared/playtomic-session.ts'];

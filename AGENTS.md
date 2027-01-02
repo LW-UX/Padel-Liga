@@ -18,6 +18,16 @@ Bei fachübergreifenden Aufgaben sind alle betroffenen Dateien zu lesen. Konto-S
 
 Wenn eine neue Produkt-, Daten- oder Prozessentscheidung getroffen oder geändert wird, muss die kanonische Bereichsdatei im selben Arbeitsschritt aktualisiert werden. Eine Aussage gehört nur dann dorthin, wenn sie nach einer normalen Datenänderung weiterhin gelten soll. Veränderliche Bestandszahlen, konkrete Datensätze und andere Momentaufnahmen gehören in Datenbank, Code oder Tests; nur betriebsrelevanter Gegenwartsstand gehört in `docs/PROJECT_STATUS.md`. Überholte Statusmeldungen werden gelöscht und nicht dokumentarisch archiviert. Frühere Zustände werden bei Bedarf aus Git, Migrationen und Tests rekonstruiert. Technische Implementierungsdetails ohne dauerhafte fachliche Bedeutung werden nicht als Projektentscheidung dokumentiert.
 
+## Bestehende Oberfläche wiederverwenden
+
+Vor jeder UI-Änderung `docs/project-decisions/branding.md` lesen und die vorhandene Umsetzung an mindestens einer vergleichbaren Stelle prüfen. Gemeinsame Gestaltung, Markup und Bedienlogik zusammen betrachten. Einstiegspunkte:
+
+- `style.css` enthält Partiekarten (`.match-card`), Buttons (`.primary-button`, `.secondary-button`), Navigation (`.site-nav`) und Auswahlschalter (`.toggle`).
+- Für Dialoge die vorhandenen `.dialog` und `.dialog-card`, das Schließen-X aus `dialog.css` und das Verhalten aus `js/dialog.js` nutzen. Beispiel: `#unschedule-match-dialog` in `index.html`. Fachliche Aktionen bleiben beim aufrufenden Bereich.
+- Dropdowns nutzen `.secondary-button--dropdown`, `.picker-menu` und `.picker-option`. Zwischen normaler Auswahl und integrierter Suche unterscheiden. Beispiele für beide Varianten stehen bei `renderTrainingPicker` in `js/account.js` und `renderLivePicker` in `js/live-ticker.js`.
+
+Passende Bausteine verpflichtend weiterverwenden. Fehlende Eigenschaften bei Bedarf zentral ergänzen. Nur funktional oder durch das Layout nötige Abweichungen lokal belassen und kurz begründen. Vor Abschluss den eigenen Diff auf kopierte Symbole, Stilregeln und doppelte Bedienlogik prüfen. Diese Verweise bei einer Verlagerung der Bausteine aktualisieren.
+
 ## Zusammenarbeit mit dem Nutzer
 
 Der Nutzer arbeitet ausschließlich über Codex und verwendet kein Terminal. Fordere ihn nicht dazu auf, Shell-, CLI-, Git- oder Datenbankbefehle selbst auszuführen. Führe notwendige und autorisierte Befehle mit den verfügbaren Werkzeugen selbst aus. Bitte den Nutzer nur um unvermeidbare sichtbare Freigaben, Anmeldungen oder fachliche Entscheidungen und erkläre diese ohne technische Vorkenntnisse vorauszusetzen.
