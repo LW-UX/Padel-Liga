@@ -1,5 +1,5 @@
-/* Auch in Wrapped verfügbar, unabhängig vom Layout des Buttons. */
-[data-dialog-close="icon"]::before {
+/* ::before bleibt für die unsichtbare Klickfläche des Buttons frei. */
+[data-dialog-close="icon"]::after {
   content: "";
   display: block;
   width: 20px;

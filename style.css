@@ -163,6 +163,38 @@
       width: 38px;
       padding: 0;
     }
+    .radio-group {
+      display: grid;
+      gap: 0.125rem;
+      min-width: 0;
+      border: 0;
+    }
+    .radio-group > legend {
+      margin-bottom: 0.4rem;
+      color: var(--dim);
+      font-size: var(--text-sm);
+      font-weight: 500;
+    }
+    .radio-group > .radio-option {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-height: 32px;
+      color: var(--text);
+      font-size: var(--text-sm);
+      cursor: var(--cursor-pointer);
+    }
+    .radio-option > input[type="radio"] {
+      flex: none;
+      width: 1.1rem;
+      height: 1.1rem;
+      accent-color: var(--accent);
+      cursor: inherit;
+    }
+    .radio-option:has(> input:disabled) {
+      opacity: 0.55;
+      cursor: var(--cursor-default);
+    }
     /* Auswahlgruppen zeigen die Rückmeldung über ihre eigene Auswahlfläche. */
     @media (prefers-reduced-motion: no-preference) {
       :is(
@@ -1920,6 +1952,7 @@
       padding-right: 1.8rem;
     }
     /* Auswahlpfeil aller Auswahlfelder. */
+    .dropdown-headings summary::after,
     .secondary-button--dropdown::after,
     .viewer-combobox::after,
     .training-picker-search-control::after {

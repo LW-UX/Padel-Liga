@@ -30,16 +30,24 @@
   const options = (values, value) => Object.entries(values).map(([v,label]) =>
     `<option value="${esc(v)}" ${String(value) === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
   function select(name,label,values,value) {
-    const source = Array.isArray(values);
-    const count = source ? values.length : Object.keys(values).length;
-    const items = source ? competitionOptions(values,value) : options(values,value);
-    const buttons = name!=='picker' && count>0 && count<=4;
-    return `<div class="training-picker"><label id="${name}-label"${buttons?'':` for="${name}-toggle"`}>${esc(label)}</label>
+    const competitionsList = Array.isArray(values);
+    if (!competitionsList && name !== 'format') {
+      const entries = Object.entries(values);
+      if (entries.length > 0 && entries.length <= 4) {
+        const selected = entries.find(([key]) => key === String(value)) || entries[0];
+        return `<fieldset class="radio-group"><legend>${esc(label)}</legend>
+          ${entries.map(([key, text]) => `<label class="radio-option">
+            <input type="radio" name="${name}" value="${esc(key)}"${key === selected[0] ? ' checked' : ''}>
+            ${esc(text)}</label>`).join('')}</fieldset>`;
+      }
+    }
+    const items = competitionsList ? competitionOptions(values,value) : options(values,value);
+    return `<div class="training-picker"><label id="${name}-label" for="${name}-toggle">${esc(label)}</label>
       <select name="${name}" hidden>${name==='picker'?'<option value="">Alle Wettbewerbe</option>':''}${items}</select>
-      ${buttons ? `<div class="toggle" role="group" aria-labelledby="${name}-label"></div>` : `<button type="button" class="secondary-button secondary-button--dropdown" id="${name}-toggle"
+      <button type="button" class="secondary-button secondary-button--dropdown" id="${name}-toggle"
         aria-labelledby="${name}-label ${name}-toggle" aria-haspopup="listbox" aria-expanded="false"
         aria-controls="${name}-menu" popovertarget="${name}-menu"></button>
-      <div class="picker-menu" id="${name}-menu" popover role="listbox" aria-labelledby="${name}-label"></div>`}
+      <div class="picker-menu" id="${name}-menu" popover role="listbox" aria-labelledby="${name}-label"></div>
     </div>`;
   }
   const input = (name,label,value,attrs = '') =>
@@ -54,33 +62,11 @@
   // Das Formular behält seine Werte und Änderungsereignisse auch bei dynamischen Optionen.
   function updatePickers(root) {
     for (const field of root.querySelectorAll('select')) {
-      const control = field.nextElementSibling;
-      if (control.matches('button')) {
-        control.textContent = field.selectedOptions[0]?.label || 'Keine Auswahl';
-        control.disabled = !field.length;
-        continue;
-      }
-      if (!control.childElementCount) {
-        control.innerHTML = [...field.options].map(item =>
-          `<button type="button" value="${esc(item.value)}">${esc(item.label)}</button>`).join('');
-      }
-      control.querySelectorAll('button').forEach((button,index) => {
-        const item = field.options[index];
-        button.disabled = item.disabled;
-        button.classList.toggle('active',item.selected);
-        button.setAttribute('aria-pressed',String(item.selected));
-      });
+      const toggle = field.nextElementSibling;
+      toggle.textContent = field.selectedOptions[0]?.label || 'Keine Auswahl';
+      toggle.disabled = !field.length;
     }
   }
-
-  dialog.addEventListener('click',event => {
-    const choice = event.target.closest('.toggle button');
-    if (!choice || choice.disabled || choice.classList.contains('active')) return;
-    const field = choice.parentElement.previousElementSibling;
-    field.value = choice.value;
-    updatePickers(choice.closest('.training-picker'));
-    field.dispatchEvent(new Event('change',{bubbles:true}));
-  });
 
   function openPicker(menu) {
     const toggle = menu.previousElementSibling;
@@ -371,8 +357,10 @@
         await rpc('player',{p_id:id||null,p_revision:p.revision||0,p_data:Object.fromEntries(values)});
         await saved('Spielerprofil gespeichert.','players');
       });
-    if (!p.published) form.elements.reference.onchange=event=>{
-      if (event.target.value) form.elements.elo.value=suggestions[Number(event.target.value.slice(1))][1];
+    if (!p.published) form.onchange=event=>{
+      if (event.target.name === 'reference' && event.target.value) {
+        form.elements.elo.value = suggestions[Number(event.target.value.slice(1))][1];
+      }
     };
   }
 
@@ -479,7 +467,7 @@
       const sizes = [2,4,8,16,32,64,128].filter(n => n===128 ? mode==='cup' && rotating : n!==2 || !rotating);
       f.places.innerHTML=options({0:'Keine',...Object.fromEntries(sizes.map(n=>[n,'Top '+n]))},prev);
       if (f.sets.value!=='best3' && f.scoring.value==='fip') f.scoring.value='liga';
-      f.scoring.querySelector('[value=fip]').disabled=f.sets.value!=='best3';
+      form.querySelector('[name=scoring][value=fip]').disabled=f.sets.value!=='best3';
       updatePickers(form);
       f.weight.readOnly=['league','cup'].includes(mode);
       if (f.weight.readOnly) f.weight.value=100;

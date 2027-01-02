@@ -25,12 +25,8 @@ button:disabled { opacity: .5; cursor: default; }
 #sidebar .training-picker { margin-block: 2rem 1rem; }
 .training-picker { gap: .4rem; }
 #origin:empty { display: none; }
-#editor .training-picker:has(.toggle button:nth-of-type(4)) { grid-column: 1/-1; }
-#editor .toggle { min-width: 0; min-height: 42px; }
-#editor .toggle button { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; overflow-wrap: anywhere; }
-#origin .toggle { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
-/* Gemeinsame, rahmenlose Beschriftung für Auswahllisten und Aufklappbereiche. */
-#workspace .training-picker .secondary-button--dropdown, #editor .training-picker .secondary-button--dropdown, summary {
+/* Hier folgt der gemeinsame Auswahlpfeil direkt der variabel langen Beschriftung. */
+:is(#workspace, #editor) .training-picker .secondary-button--dropdown, summary {
   display: block;
   width: fit-content;
   max-width: 100%;
@@ -51,17 +47,13 @@ button:disabled { opacity: .5; cursor: default; }
   list-style: none;
 }
 summary::-webkit-details-marker { display: none; }
-summary::after, .training-picker .secondary-button--dropdown::after {
-  content: '';
+.dropdown-headings summary::after, .training-picker .secondary-button--dropdown::after {
   display: inline-block;
   position: static;
   width: 7px;
   height: 7px;
   margin-left: .55rem;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
   transform: translateY(-30%) rotate(45deg);
-  transition: transform 160ms ease;
 }
 details[open] > summary::after, .training-picker.open .secondary-button--dropdown::after { transform: rotate(225deg); }
 :is(summary, .training-picker .secondary-button--dropdown, .picker-option):focus-visible { outline-color: var(--dim); }
@@ -97,7 +89,7 @@ strong, dd, h1, h2, label { overflow-wrap: anywhere; }
 .pill.draft::before { background: var(--accent); }
 .pill.upcoming::before { background: var(--accent2); }
 label { display: grid; gap: .4rem; min-width: 0; font-size: var(--text-sm); font-weight: 500; color: var(--dim); }
-input:not([type=checkbox]) { min-width: 0; width: 100%; max-width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: var(--input-radius); padding: .6rem .7rem; background: var(--surface); color: var(--text); }
+input:not([type=checkbox], [type=radio]) { min-width: 0; width: 100%; max-width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: var(--input-radius); padding: .6rem .7rem; background: var(--surface); color: var(--text); }
 input[type=date] { color-scheme: dark; }
 input:focus { border-color: var(--accent); }
 input[type=checkbox] { width: 1.1rem; height: 1.1rem; flex-shrink: 0; accent-color: var(--accent); }
@@ -128,24 +120,13 @@ details[open] summary { margin-bottom: .9rem; }
   .metric { padding: .8rem .55rem; border-radius: var(--container-radius-sm); }
   .metric span { font-size: .78rem; hyphens: auto; overflow-wrap: anywhere; }
   .metric strong { font-size: var(--text-heading); }
-  input:not([type=checkbox]) { font-size: 1rem; }
+  input:not([type=checkbox], [type=radio]) { font-size: 1rem; }
   .line .actions { width: 100%; }
   #editor .fields { grid-template-columns: minmax(0,1fr); }
   .summary { gap: .75rem; }
 }
-@media (max-width: 480px) {
-  #editor .toggle button { min-height: 36px; }
-  #editor .toggle:has(button:nth-of-type(4)), #origin .toggle, #editor [name=way] + .toggle {
-    --dropdown-radius: var(--input-radius);
-    display: grid;
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2,minmax(0,1fr));
-  }
-  #editor [name=way] + .toggle, #origin .toggle:not(:has(button:nth-of-type(4))) { grid-template-columns: 1fr; }
-}
 .stack { display: grid; gap: 1rem; margin-block: 1rem; }
 .bonus-row { display: grid; grid-template-columns: minmax(0,1fr) 5rem; gap: .75rem; align-items: center; padding-bottom: .45rem; }
 input[type=datetime-local] { color-scheme: dark; }
-#editor .toggle button { white-space: normal; }
 #editor .dialog-card > *, #editor .stack, #editor details { min-width: 0; }
 #editor .dialog-card { grid-template-columns: minmax(0,1fr); }
