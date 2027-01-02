@@ -34,7 +34,7 @@
     element.id = 'profile-image-editor';
     element.setAttribute('aria-labelledby', 'profile-image-editor-title');
     element.innerHTML = `
-      <button class="secondary-button modal-close-button" type="button" data-profile-image-editor-cancel aria-label="Zuschnitt schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <button class="secondary-button modal-close-button" type="button" aria-label="Zuschnitt schließen" data-dialog-close="icon"></button>
       <div class="dialog-card">
         <div class="eyebrow">Konto</div>
         <h2 id="profile-image-editor-title">Profilbild zuschneiden</h2>

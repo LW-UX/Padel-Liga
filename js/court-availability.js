@@ -218,10 +218,11 @@
 
   const dialog = document.createElement('dialog');
   dialog.id = 'court-availability-dialog';
+  dialog.setAttribute('data-dialog-backdrop', '');
   dialog.className = 'dialog dialog--page';
   dialog.setAttribute('aria-labelledby', 'court-availability-title');
   dialog.innerHTML = `<div class="dialog-card court-dialog-card">
-    <button class="secondary-button modal-close-button" type="button" data-court-close aria-label="Freie Plätze schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+    <button class="secondary-button modal-close-button" type="button" aria-label="Freie Plätze schließen" data-dialog-close="icon"></button>
     <header>
       <div class="eyebrow" data-court-context></div>
       <h2 id="court-availability-title">Lucky Star Padel <span class="court-title-separator">· </span><span class="court-title-subtitle">Freie Plätze</span></h2>

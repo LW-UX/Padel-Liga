@@ -38,7 +38,8 @@
       } catch (error) { /* Ohne Speicher bleibt das veröffentlichte Branding. */ }
     })();
   </script>
-  <link rel="stylesheet" href="../wrapped.css?v=2026-12-26-abzeichen">
+  <link rel="stylesheet" href="../dialog.css?v=2027-01-02-dialog">
+  <link rel="stylesheet" href="../wrapped.css?v=2027-01-02-dialog">
   <script defer src="../js/branding-preview.js?v=2026-12-27-designauswahl"></script>
   <script defer src="../data/supabase-config.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -54,7 +55,7 @@
     <div class="scene" id="scene" aria-live="polite"></div>
     <div class="bars" id="bars" aria-hidden="true"></div>
     <button class="secondary-button modal-close-button pause-button" type="button" id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="icon-pause" d="M8 6v12M16 6v12"/><path class="icon-play" d="M8 6l10 6-10 6z"/></svg></button>
-    <button class="secondary-button modal-close-button" type="button" id="close" aria-label="Wrapped schließen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+    <button class="secondary-button modal-close-button" type="button" id="close" aria-label="Wrapped schließen" data-dialog-close="icon"></button>
     <button type="button" class="round-button step step-back" id="back" aria-label="Zurück" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button type="button" class="round-button step step-next" id="next" aria-label="Weiter" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </main>
