@@ -677,6 +677,20 @@
     }
   }
 
+  const accountSectionIcons = {
+    'account-display-name': 'user',
+    'account-profile-image-title': 'camera',
+    'account-admin-title': 'shield',
+    'account-games-review-title': 'check',
+    'account-games-past-title': 'edit',
+    'account-games-future-title': 'calendar',
+    'account-games-planned-title': 'list',
+    'account-availability-title': 'clock',
+    'account-calendar-title': 'calendar',
+    'account-notification-title': 'mail',
+    'account-branding-title': 'palette'
+  };
+
   // Das Desktop-Menü bündelt Profil, Profilbild und Admin unter „Konto“.
   function renderAccountSectionNav() {
     const nav = document.querySelector('.account-section-nav');
@@ -687,12 +701,12 @@
     // Der erste Punkt einer Gruppe springt zu deren Seitenüberschrift, damit „Einstellungen“ beziehungsweise „Partienübersicht“ sichtbar bleibt.
     // Wie mobil an der Partienübersicht steht die Zahl offener Aufgaben hinter „Zu bestätigen“ und „Ergebnis eintragen“.
     const counts = getResultTaskGroupCounts();
-    const item = (heading, anchor = '') => {
-      const label = heading.textContent.trim();
+    const item = (heading, anchor = '', label = heading.textContent.trim()) => {
+      const icon = window.PadelMenuIcon(accountSectionIcons[heading.id]);
       const count = counts[heading.closest('[data-result-task-group]')?.dataset.resultTaskGroup] || 0;
       const badge = count ? `<span class="auth-task-badge account-section-count" aria-hidden="true">${count}</span>` : '';
       const ariaLabel = count ? ` aria-label="${escapeHtml(`${label} · ${count} offen`)}"` : '';
-      return `<button type="button" data-account-section="${escapeHtml(heading.id)}"${anchor ? ` data-account-anchor="${anchor}"` : ''}${ariaLabel}><span>${escapeHtml(label)}</span>${badge}</button>`;
+      return `<button type="button" class="menu-item-with-icon" data-account-section="${escapeHtml(heading.id)}"${anchor ? ` data-account-anchor="${anchor}"` : ''}${ariaLabel}>${icon}<span>${escapeHtml(label)}</span>${badge}</button>`;
     };
     const group = (title, headings, anchor) => `<h3>${escapeHtml(title)}</h3>${headings.map((heading, index) => item(heading, index ? '' : anchor)).join('')}`;
     const profile = document.getElementById('account-display-name');
@@ -701,7 +715,7 @@
     const games = Array.from(document.querySelectorAll('#result-task-list > .match-group > h3')).filter(visible);
     const settings = Array.from(document.querySelectorAll('.account-settings > .match-group h3')).filter(visible);
     const markup = [
-      visible(profile) ? `<h3>Konto</h3><button type="button" data-account-section="account-display-name" data-account-anchor="account-profile-title">Profil</button>${profileSections.map(heading => item(heading)).join('')}` : '',
+      visible(profile) ? `<h3>Konto</h3>${item(profile, 'account-profile-title', 'Profil')}${profileSections.map(heading => item(heading)).join('')}` : '',
       group('Partienübersicht', games, 'account-games-title'),
       visible(document.getElementById('account-settings-title')) ? group('Einstellungen', settings, 'account-settings-title') : ''
     ].join('');

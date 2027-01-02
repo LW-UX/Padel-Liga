@@ -7090,7 +7090,7 @@ function renderInfoSection(section, id) {
   const intro = section.intro ? `<p>${section.intro} ${link}</p>` : '';
   const paragraphs = renderParagraphs(section.paragraphs);
   const groups = (section.groups || []).map(group => `<div class="info-group info-anchor" id="${window.PadelSearchCore.infoGroupAnchor(section.title, group.title)}">
-    <h4>${group.title}</h4>
+    <h4 class="section-subtitle">${group.title}</h4>
     ${renderParagraphs(group.paragraphs)}
     ${group.courtAvailability ? courtLink : ''}
     ${group.items ? `<ul class="clean-list">${group.items.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
@@ -7182,32 +7182,44 @@ function revealSearchTarget() {
 window.PadelLigaRevealSearchTarget = revealSearchTarget;
 window.addEventListener('hashchange', revealSearchTarget);
 
-function getInfoArticleMenuTitle(article) {
-  if (article.spieltag === 'abschluss') return article.title;
-  if (Number(article.spieltag) === 8) return `F4: ${article.title}`;
-  if (Number.isInteger(Number(article.spieltag))) return `S${article.spieltag}: ${article.title}`;
-  return article.title;
+function getInfoArticleMenuCode(article) {
+  const matchday = Number(article.spieltag);
+  if (matchday === 8) return 'F4';
+  return Number.isInteger(matchday) && matchday > 0 ? `S${matchday}` : '';
 }
 
 function renderInfos() {
   const articles = PADEL_DATA.articles || [];
+  const icon = window.PadelMenuIcon;
+  const sectionIcons = {
+    spielregeln: 'book',
+    zaehlweise: 'tally',
+    platzbuchung: 'court',
+    ergebnismeldung: 'clipboard',
+    punktevergabe: 'ranking'
+  };
   const sectionLinks = [
-    { id: 'kurzinfo', title: 'Kurzinfo' },
-    ...PADEL_INFO.sections.map(section => ({ id: sectionId(section.title), title: section.title }))
+    { id: 'kurzinfo', title: 'Kurzinfo', icon: 'info' },
+    ...PADEL_INFO.sections.map(section => {
+      const id = sectionId(section.title);
+      return { id, title: section.title, icon: sectionIcons[id] || 'info' };
+    })
   ];
-  const articleLinks = articles.map(article => ({
-      id: `artikel-${article.spieltag}`,
-      title: getInfoArticleMenuTitle(article)
-    }));
+  const articleLinks = articles.map(article => {
+    const code = getInfoArticleMenuCode(article);
+    const label = code ? ` aria-label="${escapeHtml(`${code}: ${article.title}`)}"` : '';
+    const marker = code
+      ? `<span class="menu-item-icon menu-item-code" aria-hidden="true">${code}</span>`
+      : icon(article.spieltag === 'abschluss' ? 'flag' : 'newspaper');
+    return `<a href="#artikel-${escapeHtml(article.spieltag)}" class="is-sub menu-item-with-icon"${label}>${marker}<span>${escapeHtml(article.title)}</span></a>`;
+  });
 
   document.getElementById('info-menu').innerHTML = `<div class="info-menu-list">
-    ${sectionLinks.map(link => `<a href="#${link.id}">${link.title}</a>`).join('')}
+    ${sectionLinks.map(link => `<a href="#${link.id}" class="menu-item-with-icon">${icon(link.icon)}<span>${link.title}</span></a>`).join('')}
     <div class="info-menu-submenu">
-      <a href="#artikel" class="info-menu-padelpost-link">PadelPost</a>
+      <a href="#artikel" class="info-menu-padelpost-link menu-item-with-icon">${icon('newspaper')}<span>PadelPost</span></a>
       <div class="info-menu-subitems" id="info-menu-padelpost">
-        ${articleLinks.length
-          ? articleLinks.map(link => `<a href="#${link.id}" class="is-sub">${link.title}</a>`).join('')
-          : '<a href="#artikel" class="is-sub">Archiv</a>'}
+        ${articleLinks.join('') || `<a href="#artikel" class="is-sub menu-item-with-icon">${icon('newspaper')}<span>Archiv</span></a>`}
       </div>
     </div>
   </div>`;

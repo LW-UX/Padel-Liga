@@ -18,35 +18,112 @@
   const canRelease = r => r.format === 'league' && r.partners === 'rotating' && r.theme !== 'cup'
     && r.sets === 'tiebreak' && r.scoring === 'liga' && r.finish === 'automatic'
     && [0,4,8].includes(Number(r.places));
-  const paths = {
-    dashboard: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-    competitions: 'M7 3h10v6a5 5 0 0 1-10 0z M7 5H3v2q0 5 5 5M17 5h4v2q0 5-5 5M12 14v6m-5 1h10',
-    players: 'M3 20v-1a6 6 0 0 1 12 0v1M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q6 3 0 7m1 3q4 1 3 6',
-    templates: 'M8 3h12v14H8z M4 7v14h12',
-    detail: 'M4 5h16M4 12h16M4 19h16',
-    add: 'M12 4v16M4 12h16'
-  };
+  const icon = window.PadelMenuIcon;
   let client, data, userId, selected, busy = false, generation = 0, page = 'dashboard';
   const drafts = () => data.documents.filter(d => d.kind === 'draft');
   const templates = () => data.documents.filter(d => d.kind === 'template');
   const competitions = () => [...drafts(), ...data.seasons];
   const find = id => [...data.documents, ...data.seasons].find(d => d.id === id);
   const person = id => data.players.find(p => p.id === id);
-  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
   const button = (label, action, id = '', style = 'secondary-button') =>
     `<button type="button" class="${style}" data-action="${action}" data-id="${esc(id)}">${esc(label)}</button>`;
   const options = (values, value) => Object.entries(values).map(([v,label]) =>
     `<option value="${esc(v)}" ${String(value) === v ? 'selected' : ''}>${esc(label)}</option>`).join('');
   const select = (name,label,values,value) =>
-    `<label>${esc(label)}<select name="${name}">${options(values,value)}</select></label>`;
+    `<div class="training-picker"><label id="${name}-label" for="${name}-toggle">${esc(label)}</label>
+      <select name="${name}" hidden>${typeof values==='string' ? values : options(values,value)}</select>
+      <button type="button" class="secondary-button secondary-button--dropdown" id="${name}-toggle"
+        aria-labelledby="${name}-label ${name}-toggle" aria-haspopup="listbox" aria-expanded="false"
+        aria-controls="${name}-menu" popovertarget="${name}-menu"></button>
+      <div class="picker-menu" id="${name}-menu" popover role="listbox" aria-labelledby="${name}-label"></div>
+    </div>`;
   const input = (name,label,value,attrs = '') =>
     `<label>${esc(label)}<input name="${name}" required value="${esc(value)}" ${attrs}></label>`;
-  const section = (title,rows,empty) => `<section><h2>${esc(title)}</h2>${rows.join('') || `<p>${esc(empty)}</p>`}</section>`;
+  const section = (title,rows,empty) => `<section><h2 class="section-subtitle">${esc(title)}</h2>${rows.join('') || `<p>${esc(empty)}</p>`}</section>`;
   const line = (title,note,actions = '') => `<div class="line"><div><strong>${esc(title)}</strong>
     <small>${esc(note)}</small></div><div class="actions">${actions}</div></div>`;
   const summary = rows => `<dl class="summary">${rows.map(([key,val]) =>
     `<div><dt>${esc(key)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>`;
   const date = d => d ? new Date(d.slice(0,10)+'T12:00:00').toLocaleDateString('de-DE') : 'Datum offen';
+
+  // Das Formular behält seine Werte und Änderungsereignisse auch bei dynamischen Optionen.
+  function updatePickers(root) {
+    for (const field of root.querySelectorAll('select')) {
+      const toggle = field.nextElementSibling;
+      toggle.textContent = field.selectedOptions[0]?.label || 'Keine Auswahl';
+      toggle.disabled = !field.length;
+    }
+  }
+
+  function openPicker(menu) {
+    const toggle = menu.previousElementSibling;
+    const field = toggle.previousElementSibling;
+    const option = item => `<button type="button" class="picker-option${item.selected?' active':''}"
+      role="option" aria-selected="${item.selected}" tabindex="-1" data-index="${item.index}"
+      ${item.disabled?'disabled':''}>${esc(item.label)}</button>`;
+    menu.innerHTML = [...field.children].map(item => item.matches('optgroup') ?
+      `<div role="group" aria-label="${esc(item.label)}"><h3 aria-hidden="true">${esc(item.label)}</h3>
+        ${[...item.children].map(option).join('')}</div>` : option(item)).join('');
+
+    requestAnimationFrame(() => {
+      if (!menu.matches(':popover-open')) return;
+      positionPicker(menu);
+      const active = menu.querySelector('.active') || menu.querySelector(':enabled');
+      active?.focus({preventScroll:true});
+      if (active) menu.scrollTop = active.offsetTop - (menu.clientHeight-active.offsetHeight)/2;
+    });
+
+    menu.onclick = event => {
+      const choice = event.target.closest('[role=option]');
+      if (!choice || choice.disabled) return;
+      field.selectedIndex = Number(choice.dataset.index);
+      toggle.textContent = field.selectedOptions[0].label;
+      menu.hidePopover();
+      toggle.focus({preventScroll:true});
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+  }
+
+  document.addEventListener('beforetoggle',event => {
+    const menu = event.target;
+    if (!menu.matches('.picker-menu')) return;
+    const open = event.newState==='open';
+    menu.parentElement.classList.toggle('open',open);
+    menu.previousElementSibling.setAttribute('aria-expanded',String(open));
+    if (open) openPicker(menu);
+  },true);
+  document.addEventListener('keydown',event => {
+    const picker = event.target.closest('.training-picker');
+    if (!picker || !['ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const menu = picker.querySelector('.picker-menu');
+    if (!menu.matches(':popover-open')) return menu.showPopover();
+    const items = [...menu.querySelectorAll('[role=option]:enabled')];
+    const index = items.indexOf(event.target) + (event.key==='ArrowDown'?1:-1);
+    items[event.key==='Home'?0:event.key==='End'?items.length-1:(index+items.length)%items.length]?.focus();
+  });
+  // Das Menü darf am Dialogrand über dessen scrollbaren Inhalt hinausragen.
+  function positionPicker(menu) {
+    const { left, width, bottom } = menu.parentElement.getBoundingClientRect();
+    const top = bottom - menu.previousElementSibling.offsetHeight;
+    if (bottom < 0 || top > innerHeight) return menu.hidePopover();
+    const below = innerHeight - bottom - 16;
+    menu.style.width = width+'px';
+    const above = menu.scrollHeight + 2 > below && top > innerHeight-bottom;
+    Object.assign(menu.style,{
+      left:left+'px', top:above?'auto':bottom+8+'px', bottom:above?innerHeight-top+8+'px':'auto',
+      maxHeight:Math.min(360,above?top-16:below)+'px'
+    });
+  }
+  window.addEventListener('resize',()=>$('.picker-menu:popover-open')?.hidePopover());
+  document.addEventListener('scroll',event => {
+    const menu = $('.picker-menu:popover-open');
+    if (menu && event.target!==menu && event.target.contains(menu)) positionPicker(menu);
+  },true);
+  document.addEventListener('focusin',event => {
+    const menu = $('.picker-menu:popover-open');
+    if (menu && !menu.parentElement.contains(event.target)) menu.hidePopover();
+  });
 
   function deny(text) {
     generation++;
@@ -120,6 +197,14 @@
     return d.active ? ['active','Aktiv'] : ['upcoming','Vorbereitet'];
   }
 
+  function competitionOptions(list, current) {
+    return ['Vorlagen','Aktiv','Vorbereitet','Entwurf','Abgeschlossen'].map(group => {
+      const items = list.filter(d => (d.kind==='template' ? 'Vorlagen' : status(d)[1]) === group);
+      return items.length ? `<optgroup label="${group}">${items.map(d =>
+        `<option value="${esc(d.id)}" ${current===d.id?'selected':''}>${esc(d.title)}</option>`).join('')}</optgroup>` : '';
+    }).join('');
+  }
+
   function row(d) {
     const [state,label] = status(d);
     const r = rulesFor(d);
@@ -168,17 +253,20 @@
     const current = selected && find(selected);
     if (page === 'detail' && !current) page = 'dashboard';
     const titles = {dashboard:'Übersicht',competitions:'Wettbewerbe',players:'Spieler',templates:'Vorlagen'};
-    $('#sidebar').innerHTML = `<nav aria-label="Verwaltung">${Object.entries(titles).map(([k,v]) =>
-      `<button type="button" data-action="${k}" ${page===k?'aria-current="page"':''}>${icon(k)}${v}</button>`).join('')}</nav>
-      <label>Wettbewerb auswählen<select id="picker"><option value="">Alle Wettbewerbe</option>${
-        competitions().map(d => `<option value="${esc(d.id)}" ${selected===d.id?'selected':''}>${esc(d.title)} · ${status(d)[1]}</option>`).join('')}</select></label>
-      ${current ? `<nav aria-label="Wettbewerb"><button data-action="detail" data-id="${esc(current.id)}" ${page==='detail'?'aria-current="page"':''}>${icon('detail')}Details und Teilnehmer</button></nav>` : ''}
+    const navItem = (key, label, iconName = key, id = '') =>
+      `<button type="button" class="menu-item-with-icon${page === key ? ' active' : ''}" data-action="${key}" data-id="${esc(id)}"${page === key ? ' aria-current="page"' : ''}>${icon(iconName)}<span>${esc(label)}</span></button>`;
+    $('#sidebar').innerHTML = `<nav class="site-nav" aria-label="Verwaltung">${Object.entries(titles).map(([key,label]) =>
+      navItem(key,label)).join('')}</nav>
+      ${select('picker','Wettbewerb auswählen','<option value="">Alle Wettbewerbe</option>'+competitionOptions(competitions(),selected))}
+      ${current ? `<nav class="site-nav" aria-label="Wettbewerb">${navItem('detail','Details und Teilnehmer','list',current.id)}</nav>` : ''}
       <button data-action="refresh" class="subtle">Aktualisieren</button>`;
-    const list = page==='players';
-    const action = list ? 'Spieler hinzufügen' : 'Wettbewerb erstellen';
+    updatePickers($('#sidebar'));
+    const list = page === 'players';
+    const canCreate = !current && (page === 'dashboard' || page === 'competitions');
     const title = page==='detail' ? current.title : titles[page];
-    let html = `<header><h1 class="page-title">${esc(title)}</h1>
-      <button class="primary-button" data-action="${list?'player':'new'}">${icon('add')}${action}</button></header>`;
+    const action = list ? 'Spieler hinzufügen' : 'Wettbewerb erstellen';
+    let html = `<header class="sh"><h1 class="page-title">${esc(title)}</h1>
+      ${list || canCreate ? `<button class="primary-button" data-action="${list ? 'player' : 'new'}">${icon('add')}${action}</button>` : ''}</header>`;
     if (page==='dashboard') html += dashboard();
     if (page==='detail') html += detail(current);
     if (page==='competitions') html += section('Entwürfe',drafts().map(row),'Keine Entwürfe vorhanden.')
@@ -202,16 +290,17 @@
 
 
   function modal(title,body,footer,submit) {
-    dialog.innerHTML = `<form><header><h2 id="editor-heading">${esc(title)}</h2>
-      <button class="subtle" type="button" aria-label="Schließen" data-action="close">×</button></header>
+    dialog.innerHTML = `<button class="secondary-button modal-close-button" type="button" aria-label="Dialog schließen" data-action="close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6 18 18M18 6 6 18"/></svg></button>
+      <form class="dialog-card"><h2 id="editor-heading">${esc(title)}</h2>
       ${body}<p id="issue" role="alert" hidden></p><footer>${footer}</footer></form>`;
     const form = dialog.querySelector('form');
     form.onsubmit = event => {
       event.preventDefault();
       run(() => submit(form,new FormData(form),event.submitter?.value));
     };
+    updatePickers(form);
     if (!dialog.open) dialog.showModal();
-    dialog.scrollTop = 0;
+    form.scrollTop = 0;
     return form;
   }
 
@@ -257,8 +346,8 @@
     const adapt = () => {
       const mode = form.elements.way.value;
       const list = sources.filter(d => mode!=='successor' || d.completed);
-      $('#origin').innerHTML = mode==='new' ? '' : select('source','Ausgangswettbewerb',
-        Object.fromEntries(list.map(d => [d.id,(d.kind==='template'?'Vorlage · ':'')+d.title])));
+      $('#origin').innerHTML = mode==='new' ? '' : select('source','Ausgangswettbewerb',competitionOptions(list));
+      updatePickers(form);
       $('#explain').textContent = mode==='new' ? 'Starte mit den bewährten Ligaregeln und passe sie bei Bedarf an.' :
         !list.length ? 'Noch keine passende Vorlage oder Saison vorhanden.' :
         mode==='copy' ? 'Übernimmt die Einstellungen ohne Termine, Teilnehmer oder Ergebnisse.' :
@@ -332,6 +421,7 @@
       f.places.innerHTML=options({0:'Keine',...Object.fromEntries(sizes.map(n=>[n,'Top '+n]))},prev);
       if (f.sets.value!=='best3' && f.scoring.value==='fip') f.scoring.value='liga';
       f.scoring.querySelector('[value=fip]').disabled=f.sets.value!=='best3';
+      updatePickers(form);
       f.weight.readOnly=['league','cup'].includes(mode);
       if (f.weight.readOnly) f.weight.value=100;
       if (!template) $('#count').textContent=`Spieler vormerken (${form.querySelectorAll('[name=players]:checked').length})`;
@@ -404,7 +494,7 @@
         });
     }
     if (action==='detail') selected=id;
-    if (action==='dashboard') selected=null;
+    if (action==='dashboard' || action==='competitions') selected=null;
     page=action;
     render();
   }
@@ -414,7 +504,10 @@
     if (control) run(()=>act(control.dataset.action,control.dataset.id));
   });
   document.addEventListener('change',event=>{
-    if (event.target.id==='picker') run(()=>act(event.target.value?'detail':'dashboard',event.target.value));
+    if (event.target.name==='picker') run(()=>{
+      act(event.target.value?'detail':'dashboard',event.target.value);
+      $('#picker-toggle').focus({preventScroll:true});
+    });
   });
   document.addEventListener('input',event=>{
     if (event.target.id==='search') renderPlayers(event.target.value);

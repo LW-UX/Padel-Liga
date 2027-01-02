@@ -24,6 +24,7 @@ Diese Datei ist die kanonische Quelle für Saisonidentitäten, Datenquellen, Sai
 
 ## Wettbewerbserstellung in PadelAdmin
 
+- „Wettbewerb erstellen“ steht in der allgemeinen Übersicht und in der Wettbewerbsübersicht. Beide Übersichten beginnen ohne ausgewählten Wettbewerb.
 - Ein Admin kann einen privaten Entwurf per Schnellstart, Vorlage, Kopie oder als Folgesaison anlegen. Erweiterte Einstellungen ergänzen die Vorgaben. Vorlagen enthalten ausschließlich wiederverwendbare Regeln. Kopien übernehmen weder Teilnehmer noch Ergebnisse oder Tipps. Die Folgesaison verweist auf den abgeschlossenen Vorgänger und merkt die bisherigen Teilnehmer unverbindlich vor.
 - Vor der Freigabe werden Regeln und Teilnehmer zusammengefasst. Bei manueller Besetzung bestätigt der Admin die Zusagen ausdrücklich. Die Freigabe speichert Saison, Teilnehmer und Startwerte gemeinsam. Sie ändert weder die aktive Standardsaison noch den Spielplan. Die neue Saison ist über die bestehende Auswahl erreichbar. Noch nicht unterstützte Varianten verbleiben als private Entwürfe.
 - Die erste verbindliche Anmeldung oder der erste Tipp einschließlich Bonusantwort sperrt Satzformat, Tabellenpunkte, Elo-Gewichtung und Endrundengröße dauerhaft. Eine zurückgenommene Zusage oder ein gelöschter Tipp hebt die Sperre nicht auf. Bei einer vollständig manuell besetzten Liga liegt die erste Zusage spätestens bei ihrer Veröffentlichung vor.

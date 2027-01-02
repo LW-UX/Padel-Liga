@@ -305,11 +305,6 @@
         white-space: normal;
         overflow-wrap: anywhere;
       }
-      .account-section-nav.site-nav > button:has(> .account-section-count) {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-      }
       .account-section-nav .account-section-count {
         position: static;
         flex: none;

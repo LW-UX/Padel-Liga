@@ -626,6 +626,28 @@
       color: var(--menu-active-text, var(--accent));
       background: var(--menu-selection-bg);
     }
+    .menu-item-with-icon {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .menu-item-icon {
+      flex: 0 0 1.25rem;
+      width: 1.25rem;
+      height: 1.25rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .menu-item-code {
+      display: grid;
+      place-items: center;
+      font-size: var(--text-xs);
+      font-weight: 700;
+      white-space: nowrap;
+    }
     @media (hover: hover) {
       :is(.site-nav, .auth-mode-toggle) > :is(button, a[data-section]):hover:where(:not(:disabled, [aria-disabled="true"])) {
         color: var(--accent);
@@ -3307,7 +3329,10 @@
       transition: transform 0.2s ease;
     }
     .info-group { margin-top: 1rem; }
-    .info-group h4 { font-size: var(--text-base); margin-bottom: 0.65rem; }
+    .section-subtitle {
+      font: 700 var(--text-base) var(--font-body);
+      margin-bottom: 0.65rem;
+    }
     .info-group p > .text-link { margin-top: 0; }
     .info-note {
       font-size: var(--text-sm);
@@ -5637,6 +5662,7 @@
         line-height: 1.2;
         text-align: left;
       }
+      .info-menu .menu-item-icon { display: none; }
       .info-menu a.active {
         color: var(--menu-active-text, var(--accent));
         background: linear-gradient(var(--menu-selection-bg), var(--menu-selection-bg)) var(--surface);
