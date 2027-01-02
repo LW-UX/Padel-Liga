@@ -154,7 +154,8 @@
       ['PadelTipp',r.tips?'Aktiv':'Aus'],['Endrunde',r.places?`Top ${r.places}`:'–'],
       ...(d.rules ? [['Partien pro Person',r.games],['Elo',r.weight+' %'],['Satzformat',sets[r.sets]],['Tabellenpunkte',scoring[r.scoring]]] : []),
       ...(!d.kind ? [['Offene Partien',d.open+' von '+d.games],['Ausstehende Bestätigungen',d.pending]] : []),
-      ...((d.predecessor||d.source) ? [['Vorgänger',find(d.predecessor||d.source)?.title]] : [])
+      ...((d.predecessor||d.source) ? [['Vorgänger',find(d.predecessor||d.source)?.title]] : []),
+      ...data.seasons.filter(s => s.source === d.id).map(s => ['Folgesaison',s.title])
     ])}</section>` +
       (d.locked ? '<p class="note">Die Zusagen sind verbindlich. Die sportlichen Regeln sind gesperrt.</p>' : '') +
       section(`${d.kind?'Vorgemerkt':'Teilnehmer'} (${d.roster.length})`,d.roster.map(id => {

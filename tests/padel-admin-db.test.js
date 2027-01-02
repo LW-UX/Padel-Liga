@@ -29,6 +29,7 @@ test('PadelAdmin isolates drafts, checks roles and publishes a roster atomically
     insert into players values ('z','Unrated','U','Club',null);
   `);
   await db.exec(migration);
+  await db.exec(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20270101230000_winter_2026_predecessor.sql'), 'utf8'));
   const call = async (fn, ...args) => (await db.query(
     'select public.' + fn + '(' + args.map((_,i) => '$'+(i+1)).join(',') + ') as result', args)).rows[0].result;
   const overview = () => call('padel_admin_overview');
@@ -86,6 +87,11 @@ test('PadelAdmin isolates drafts, checks roles and publishes a roster atomically
   await db.exec('set role authenticated');
   await assert.rejects(save(3,doc),/veröffentlicht/);
   await assert.rejects(call('padel_admin_discard',id,3),/geändert/);
+  await db.exec(`reset role;
+    insert into seasons(id,label) values ('2026','Sommer 2026'),('winter-2026','Winter 2026'),('cup-2027','Cup 2027');
+    set role authenticated`);
+  const seasons = (await overview()).seasons;
+  assert.deepEqual(seasons.filter(s => s.source).map(s => [s.id,s.source]), [['winter-2026','2026']]);
   await db.exec("reset role; update profiles set app_role='player'; set role authenticated");
   await assert.rejects(save(3,doc),/Adminrechte/);
   await assert.rejects(call('padel_admin_player',pid,1,player),/Adminrechte/);
