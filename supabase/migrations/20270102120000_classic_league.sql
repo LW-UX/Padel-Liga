@@ -104,11 +104,17 @@ $$;
 create trigger league_companies after insert or delete on public.season_players for each row execute function private.update_companies();
 revoke all on function private.update_companies() from public,anon,authenticated;
 
+-- Shared by the registration queue and individual confirmations.
+create function private.capacity(r jsonb) returns int language sql immutable set search_path='' as $$
+  select case when r->>'format'='cup' then (r->>'places')::int * case r->>'partners' when 'fixed' then 2 else 1 end else 20 end;
+$$;
+revoke all on function private.capacity(jsonb) from public,anon,authenticated;
+
 create function private.enrol(sid text,pid text) returns void language plpgsql set search_path='' as $$
 declare rating int := private.padel_admin_elo(pid);
 begin
   if rating is null then raise exception 'Bitte zuerst die Elo festlegen.'; end if;
-  if (select count(*) from public.season_players where season_id=sid)>=20 then raise exception 'Alle 20 Plätze sind belegt.'; end if;
+  if (select count(*) from public.season_players where season_id=sid)>=(select private.capacity(rules) from private.admin_competitions where season_id=sid) then raise exception 'Alle Plätze sind belegt.'; end if;
   insert into public.season_players(season_id,league_id,player_id,start_elo) values(sid,'main',pid,rating);
   update private.league_entries set state='confirmed',expires=null,notice='Dein Startplatz ist bestätigt.'
     where season_id=sid and player_id=pid;
@@ -119,7 +125,7 @@ $$;
 create or replace function public.padel_admin_publish(p_id uuid,p_revision integer,p_confirmed boolean)
 returns text language plpgsql security definer set search_path='' as $$
 declare
-  d private.admin_competitions; sid text; places int; pid text; mode text; q jsonb;
+  d private.admin_competitions; sid text; places int; pid text; mode text; q jsonb; cup boolean;
 begin
   perform private.require_padel_admin();
   select * into d from private.admin_competitions where id=p_id and kind='draft' for update;
@@ -130,10 +136,11 @@ begin
   places:=(d.rules->>'places')::int;
   mode:=coalesce(d.rules->>'registration','manual');
   q:=coalesce(d.rules->'questions','{}');
-  if d.rules->>'format'<>'league' or d.rules->>'partners'<>'rotating' or d.rules->>'games'<>'6'
+  cup:=d.rules->>'format'='cup' and d.rules ? 'ko';
+  if not cup and (d.rules->>'format'<>'league' or d.rules->>'partners'<>'rotating' or d.rules->>'games'<>'6'
     or d.rules->>'theme'='cup' or d.rules->>'sets'<>'tiebreak' or d.rules->>'scoring'<>'liga'
-    or places not in (0,4,8) then raise exception 'Diese Variante bleibt ein Entwurf.'; end if;
-  if d.starts_on is null or (mode='manual' and cardinality(d.roster) not between 1 and 20)
+    or (places not in (0,4,8) and not (places=16 and d.rules ? 'ko'))) then raise exception 'Diese Variante bleibt ein Entwurf.'; end if;
+  if d.starts_on is null or (mode='manual' and cardinality(d.roster) not between 1 and private.capacity(d.rules))
     or (mode='invite' and cardinality(d.roster)=0)
     or (mode='open' and d.deadline is null) or d.deadline<=now()
     or (mode<>'manual' and d.rules->>'allocation'='rank' and d.predecessor is null)
@@ -142,14 +149,14 @@ begin
     raise exception 'Start, Teilnehmer, Vorgänger und Fristen prüfen. Finalfragen brauchen eine Endrunde.';
   end if;
   sid:=to_char(d.starts_on,'YYYY')||'-'||case d.rules->>'theme'
-    when 'summer' then 'sommer' when 'winter' then 'winter' else 'liga' end;
+    when 'cup' then 'cup' when 'summer' then 'sommer' when 'winter' then 'winter' else 'liga' end;
   if exists(select from public.seasons where id in (sid,split_part(sid,'-',2)||'-'||split_part(sid,'-',1))
        or (sid='2026-sommer' and id='2026')) then sid:=sid||'-'||left(d.id::text,8); end if;
   insert into public.seasons(id,label,title,starts_on,visual_theme,tournament_mode,qualification_places,
       predictions_enabled,is_active,results_entry_enabled,regular_schedule_locked)
     values(sid,d.title,d.title,d.starts_on,d.rules->>'theme',
-      case places when 4 then 'direct_final_four' when 8 then 'top8_semifinals' else 'none' end,
-      places,(d.rules->>'tips')::boolean or q<>'{}',false,false,false);
+      case when cup then 'knockout_redraw' when places=4 then 'direct_final_four' when places>=8 then 'top8_semifinals' else 'none' end,
+      case when cup then 0 else places end,(d.rules->>'tips')::boolean or q<>'{}',false,false,false);
   insert into public.leagues(season_id,id,label,is_default) values(sid,'main',d.title,true);
   update private.admin_competitions set season_id=sid,allocated=mode='manual' or d.rules->>'allocation'='order',
     updated_at=now(),updated_by=auth.uid() where id=d.id;
@@ -193,7 +200,7 @@ begin
     where season_id=sid and state='offered' and expires<=now();
   if (initial and d.rules->>'allocation'='manual') or (not initial and d.rules->>'promotion'='manual') then return; end if;
   for pid in select player_id from private.league_entries where season_id=sid and state='waiting'
-    order by priority,joined_at,player_id limit (select greatest(0,20-count(*)) from private.league_entries
+    order by priority,joined_at,player_id limit (select greatest(0,private.capacity(d.rules)-count(*)) from private.league_entries
       where season_id=sid and state in ('confirmed','offered')) loop
     if not initial and d.rules->>'promotion'='ask' then
       update private.league_entries set state='offered',expires=now()+interval '48 hours',
@@ -223,7 +230,7 @@ begin
     return;
   end if;
   if exists(select from public.seasons where id=p_season and regular_schedule_locked) then raise exception 'Spielplan bereits veröffentlicht.'; end if;
-  if p_action='places' and d.locked_at is null and p_value in ('0','4','8') then
+  if p_action='places' and d.rules->>'format'='league' and d.locked_at is null and (p_value in ('0','4','8') or (p_value='16' and d.rules ? 'ko')) then
     if p_value='0' and d.rules->'questions' ?| array['champion','final_four_players'] then raise exception 'Finalfragen benötigen eine Endrunde.'; end if;
     update public.seasons set qualification_places=p_value::int,tournament_mode=case p_value when '0' then 'none'
       when '4' then 'direct_final_four' else 'top8_semifinals' end where id=p_season;
@@ -264,7 +271,7 @@ begin
     insert into private.league_entries(season_id,player_id,state) values(p_season,pid,'invited')
       on conflict(season_id,player_id) do update set state='invited',notice=null;
     if p_action='confirm' then
-      if (select count(*) from private.league_entries where season_id=p_season and state in ('confirmed','offered'))>=20 then
+      if (select count(*) from private.league_entries where season_id=p_season and state in ('confirmed','offered'))>=private.capacity(d.rules) then
         raise exception 'Alle Plätze vergeben oder reserviert.'; end if;
       perform private.enrol(p_season,pid);
     end if;
@@ -285,7 +292,7 @@ begin
     update private.league_draws set status=case when report is not null then 'solved' else 'queued' end where season_id=p_season;
     return case when j.report is not null then 'solved' else 'queued' end;
   end if;
-  if d.rules->>'games'<>'6' or not d.allocated or (select count(*) from public.season_players where season_id=p_season)<>20
+  if d.rules->>'format'<>'league' or d.rules->>'games'<>'6' or not d.allocated or (select count(*) from public.season_players where season_id=p_season)<>20
     or jsonb_array_length(p_players) is distinct from 20
     or (select count(distinct p->>'id') from jsonb_array_elements(p_players) p
       join public.season_players sp on sp.season_id=p_season and sp.player_id=p->>'id'
@@ -811,7 +818,7 @@ begin
   end if;
   return payload||jsonb_build_object(
     'registration',jsonb_build_object('mode',d.rules->>'registration','deadline',d.deadline,'locked',d.locked_at),
-    'matchTips',(d.rules->>'tips')::bool,
+    'matchTips',(d.rules->>'tips')::bool,'knockout',(d.rules->'ko')-'source',
     'participants',coalesce((select jsonb_agg(p||jsonb_build_object('withdrawn',coalesce(e.state='left',false),
       'currentElo',coalesce((p->>'endElo')::int,private.padel_admin_elo(p->>'playerId'))) order by n)
       from jsonb_array_elements(payload->'participants') with ordinality t(p,n)
@@ -1020,10 +1027,14 @@ $$;
 create function private.league_blockers(sid text) returns jsonb language sql stable set search_path='' as $$
   with fixtures as (select * from public.matches where season_id=sid), problems as (
     select null::text mid,'Spielplan oder Endrunde unvollständig' reason from public.seasons s
-      where s.id=sid and (not regular_schedule_locked or tournament_mode not in ('none','direct_final_four','top8_semifinals')
+      where s.id=sid and (not regular_schedule_locked or case when tournament_mode='knockout_redraw' then
+        (select count(*) from fixtures)<>(select private.capacity(rules)/2-1+case when rules#>>'{ko,final}'='four' then 2 else 0 end from private.admin_competitions where season_id=sid)
+        or exists(select from fixtures where cancelled_at is not null)
+        else tournament_mode not in ('none','direct_final_four','top8_semifinals')
         or (select count(*) from fixtures where competition_stage='league')<>30
-        or (select count(*) from fixtures where competition_stage='semifinal')<>case when qualification_places=8 then 2 else 0 end
-        or (select count(*) from fixtures where competition_stage='final_four')<>case when qualification_places>0 then 3 else 0 end)
+        or (select count(*) from fixtures where competition_stage='semifinal')<>case when qualification_places>=8 then 2 else 0 end
+        or (select count(*) from fixtures where competition_stage='quarterfinal')<>case when qualification_places=16 then 4 else 0 end
+        or (select count(*) from fixtures where competition_stage='final_four')<>case when qualification_places>0 then 3 else 0 end end)
     union all
     select m.id,coalesce(m.display_label,m.id)||' · '||case
       when exists(select from public.result_proposals where match_id=m.id and status='pending') then 'Bestätigung fehlt'
@@ -1192,7 +1203,7 @@ alter function public.padel_admin_overview() set schema private;
 create function public.padel_admin_overview() returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare base jsonb:=private.padel_admin_overview();
 begin
-  return jsonb_set(base||'{"classicLeague":true}'::jsonb,'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
+  return jsonb_set(base||'{"classicLeague":true}'::jsonb||jsonb_build_object('knockout',to_regprocedure('private.ko_advance(text)') is not null)::jsonb,'{seasons}',coalesce((select jsonb_agg(case when d.id is null then item else
     item||jsonb_build_object('managed',true,'allocated',d.allocated,'reason',d.lock_reason,'deadline',d.deadline,
       'roster',array(select sp.player_id from public.season_players sp left join private.league_entries e using(season_id,player_id)
         where sp.season_id=d.season_id and e.state is distinct from 'left' order by sp.player_id),
@@ -1236,13 +1247,13 @@ begin
   perform private.require_padel_admin();
   d:=private.active_league(p_season);
   select count(*) into available from private.league_entries where season_id=p_season and state in ('confirmed','offered','waiting');
-  if p_places is distinct from (case when available>=4 then 4 else 0 end) or available>=(d.rules->>'places')::int
+  if d.rules->>'format'<>'league' or p_places is distinct from (case when available>=8 then 8 when available>=4 then 4 else 0 end) or available>=(d.rules->>'places')::int
     or not exists(select from public.matches where season_id=p_season and actual_sets is not null)
     or exists(select from public.season_tournament_players where season_id=p_season)
     then raise exception 'Verkleinerung nur bei nicht besetzbarer Endrunde vor der Qualifikation möglich.'; end if;
   delete from public.matches where season_id=p_season and competition_stage<>'league';
   perform private.final_schedule(p_season,p_places);
-  update public.seasons set qualification_places=p_places,tournament_mode=case p_places when 4 then 'direct_final_four' else 'none' end where id=p_season;
+  update public.seasons set qualification_places=p_places,tournament_mode=case p_places when 8 then 'top8_semifinals' when 4 then 'direct_final_four' else 'none' end where id=p_season;
   update private.admin_competitions set rules=jsonb_set(rules,'{places}',to_jsonb(p_places)) where id=d.id;
 end;
 $$;
